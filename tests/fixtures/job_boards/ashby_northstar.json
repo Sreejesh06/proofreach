@@ -1,0 +1,25 @@
+{
+  "jobs": [
+    {
+      "title": "Backend Infrastructure Engineering Intern",
+      "jobUrl": "https://jobs.ashbyhq.com/northstar/backend-infra-intern-01",
+      "isListed": true,
+      "employmentType": "Intern",
+      "publishedAt": "2026-11-18T09:30:00Z"
+    },
+    {
+      "title": "Internal Systems Architect",
+      "jobUrl": "https://jobs.ashbyhq.com/northstar/internal-systems-02",
+      "isListed": true,
+      "employmentType": "FullTime",
+      "publishedAt": "2026-11-10T12:00:00Z"
+    },
+    {
+      "title": "Unlisted Data Engineering Intern",
+      "jobUrl": "https://jobs.ashbyhq.com/northstar/unlisted-intern-03",
+      "isListed": false,
+      "employmentType": "Intern",
+      "publishedAt": "2026-11-20T08:00:00Z"
+    }
+  ]
+}
