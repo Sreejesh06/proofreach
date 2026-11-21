@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+credentials.json
+token.json
+outreach.db
+*.db-journal
+*.db-wal
+
+profile.json
+research/
+streak_import_*.csv
+tracker.csv
+
+# demo videos are attached to releases, not committed
+docs/*.mp4
+
+# eval dataset: real founder names and pages, kept out of the public repo
+evals/data/
