@@ -1,0 +1,106 @@
+"""Application settings loaded from environment / .env."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parent.parent
+
+DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+)
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=ROOT / ".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
+    llm_provider: Literal["gemini", "anthropic"] = "gemini"
+    gemini_api_key: str = ""
+    # A named model, not a "-latest" alias: an alias can start answering as a different model overnight,
+    # which changes drafts and makes eval scores impossible to compare. Update it when Google retires it.
+    gemini_model: str = "gemini-3.5-flash-lite"
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-haiku-5-5"
+    apollo_api_key: str = ""
+    # With an Apollo key: skip companies Apollo says have more than this many employees (before scraping,
+    # so they cost no LLM call). Companies Apollo knows nothing about are kept. 0 turns the check off.
+    max_employees: int = 100
+    # USD per million tokens, from your provider's pricing page; 0 shows tokens only (e.g. on a free tier)
+    llm_price_input_per_m: float = 0.0
+    llm_price_output_per_m: float = 0.0
+
+    google_credentials_file: Path = Path("credentials.json")
+    google_token_file: Path = Path("token.json")
+    db_path: Path = Path("outreach.db")
+    research_dir: Path = Path("research")
+    create_research_gdoc: bool = False
+    gdocs_bin: str = ""
+
+    http_timeout: float = 15.0
+    user_agent: str = DEFAULT_USER_AGENT
+    hn_lookback_days: int = 62
+    launchhn_lookback_days: int = 120
+    yc_max_team_size: int = 25  # YC directory: skip companies larger than this
+    # YC directory: only companies listing one of these regions, comma-separated (e.g. "India,Remote").
+    # Names must match YC's own region names exactly (case doesn't matter). Empty means every region.
+    yc_regions: str = ""
+    # Rank leads from every source by region, comma-separated, most wanted first (e.g. "India,Remote"):
+    # companies listing the first come first, then the second, then the rest. Nothing is dropped. Only
+    # YC lists regions; HN's roles count as "Remote"; Launch HN and Product Hunt leads count as "the rest".
+    prefer_regions: str = ""
+    log_level: str = "INFO"
+    headless: bool = False  # set on servers/CI: never open a browser for Gmail sign-in
+    allow_guessed_emails: bool = False  # draft to {first}@domain guesses with no evidence (most bounce or go unread)
+    # Draft to a generic inbox (hello@, info@, contact@, team@)? "no_founder" (default): only when the site
+    # names no founder; when it does, the company goes under "Needs a contact" so you can reach the founder
+    # directly. "always": the old behaviour. "never": never. founders@ always counts as the founders' own.
+    generic_inbox: Literal["always", "no_founder", "never"] = "no_founder"
+    # Read the company's public Greenhouse/Lever/Ashby board for open internships and name one in the draft
+    check_job_boards: bool = True
+    # Skip companies the model says clearly don't sell software (hardware makers, services such as clinics
+    # or laundry, energy producers). When unsure the model answers "software", so those are kept.
+    skip_non_software: bool = True
+    # Don't name an internship first posted more than this many days ago (openings often stay listed long
+    # after anyone reads applications). 0 turns the limit off. Roles whose board gives no date are kept.
+    max_role_age_days: int = 60
+    # Read your own job-alert emails (Naukri and LinkedIn so far) and list each new opening in the run digest with its
+    # apply link. Needs Gmail's read-only scope, so the first run after turning this on signs you in again.
+    job_alerts: bool = False
+    job_alert_days: int = 3  # how far back to look for alert emails
+    # After each real run, check which drafts you sent and which got a reply or bounced (`status` shows it).
+    # Sent, replies and bounces need read access, used only if your Gmail token already has it (JOB_ALERTS=1
+    # gives it); without it, only "draft gone" is seen. 0 turns the tracker off.
+    track_mailbox: bool = True
+    # One follow-up draft, in the same Gmail conversation, for companies you emailed this many days ago that
+    # haven't replied (needs the tracker's read access). 0 turns follow-ups off.
+    follow_up_after_days: int = 7
+    follow_ups_per_run: int = 5  # at most this many follow-up drafts per run, oldest first
+    # A LinkedIn connection note (at most this many characters) and an after-accept message for each named
+    # founder, to paste yourself (`python main.py linkedin`). 200 fits a free account's note; 300 with
+    # Premium. 0 turns them off. seedreach never logs in to or automates LinkedIn.
+    linkedin_note_max: int = 200
+    # Keep only titles that say intern/internship/new grad/co-op. 0 keeps every role the portal sent.
+    job_alert_internships_only: bool = True
+    # Optional run summary after `run` to Telegram and/or Discord (company names and counts only);
+    # unset means no message
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+    discord_webhook_url: str = ""
+
+    @field_validator("google_credentials_file", "google_token_file", "db_path", "research_dir")
+    @classmethod
+    def _anchor_to_root(cls, value: Path) -> Path:
+        return value if value.is_absolute() else ROOT / value
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
