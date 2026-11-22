@@ -1,0 +1,27 @@
+name: Bug report
+description: Report a reproducible defect in the CLI, MCP server, Typst renderer, or Studio UI
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Redact API keys, OAuth tokens, `profile.json` personal details, and private email addresses before posting.
+        Report security vulnerabilities privately per `SECURITY.md`.
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Exact `proofreach` or `proofreach-mcp` command, flags, and observed vs. expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Terminal traceback or output
+      description: Relevant stack trace or error message (with sensitive values redacted).
+      render: text
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "macOS / Linux, Python 3.11 / 3.13, install method (uv / pipx / source)"
