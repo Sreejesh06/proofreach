@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "proofreach"
+version = "0.1.0"
+description = "Research seed startups from public issues and docs, compile 1-page Typst engineering notes, and stage plain-text Gmail drafts."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Sreejesh S" }]
+keywords = ["outreach", "startups", "typst", "mcp", "cli", "open-source", "developer-tools"]
+dependencies = [
+    "typer>=0.12",
+    "rich>=13.7",
+    "httpx>=0.27",
+    "beautifulsoup4>=4.12",
+    "feedparser>=6.0",
+    "dnspython>=2.6",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "google-genai>=1.0,<3",
+    "anthropic>=0.40",
+    "google-auth>=2.30",
+    "google-auth-oauthlib>=1.2",
+    "google-api-python-client>=2.130",
+    "typst>=0.12",
+    "pypdf>=5.0",
+    "mcp>=1.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pyyaml>=6.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/Sreejesh06/proofreach"
+Repository = "https://github.com/Sreejesh06/proofreach"
+Changelog = "https://github.com/Sreejesh06/proofreach/blob/main/CHANGELOG.md"
+Sponsor = "https://github.com/sponsors/Sreejesh06"
+
+[project.scripts]
+proofreach = "main:main"
+proofreach-mcp = "src.mcp_server:main"
+
+[tool.setuptools]
+py-modules = ["main"]
+
+[tool.setuptools.packages.find]
+include = ["src*"]
+
+[tool.setuptools.package-data]
+src = ["themes/*.typ", "static/fonts/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
