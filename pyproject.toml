@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "proofreach"
-version = "0.1.0"
+version = "0.2.0"
 description = "Research seed startups from public issues and docs, compile 1-page Typst engineering notes, and stage plain-text Gmail drafts."
 readme = "README.md"
 license = { text = "MIT" }
