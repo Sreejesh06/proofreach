@@ -1,0 +1,2359 @@
+from __future__ import annotations
+
+import ast
+import base64
+import dataclasses
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+import src.outreach.gmail_client as gmail_client
+from src.config import Settings
+from src.db import Database
+from src.enrichment import email_finder
+from src.enrichment.email_finder import EmailFinder
+from src.intelligence.extractor import CompanyProfile
+from src.intelligence.scraper import _parse
+from src.config import ROOT
+from src.outreach.generator import generate_email
+from src.profile import ProfileError, load_profile
+from src.sourcing.hacker_news import parse_job_comment
+from src.utils import domain_of, normalize_url
+
+
+def _company(domain: str, **kw) -> CompanyProfile:
+    base = dict(
+        company_name="Shiplog", one_line_summary="Changelogs.", core_domain=domain,
+        founder_first_name="Ada", founder_last_name=None,
+        personalized_hook="I was curious how Shiplog diffs release notes across monorepo packages.",
+    )
+    return CompanyProfile(**{**base, **kw})
+
+
+# ---- utils ------------------------------------------------------------
+def test_domain_normalisation():
+    assert domain_of("useshiplog.com") == "useshiplog.com"
+    assert domain_of("https://www.app.foo.co.uk/x") == "foo.co.uk"
+    assert domain_of("https://foo.vercel.app") == "foo.vercel.app"
+    with pytest.raises(ValueError):
+        normalize_url("not a url")
+
+
+# ---- db ---------------------------------------------------------------
+def test_db_dedupes_domain_and_email(tmp_path: Path):
+    db = Database(tmp_path / "t.db")
+    assert db.queue("a.com", "https://a.com", "manual") is True
+    assert db.queue("a.com", "https://a.com", "manual") is False
+    assert not db.is_known("a.com")  # queued is not "done"
+    db.mark_drafted("a.com", "https://a.com", "manual", company_name="A", founder_name=None,
+                    founder_email="Ada@a.com", email_source="apollo", draft_id="d1")
+    assert db.is_known("a.com") and db.email_taken("ada@a.com")
+    db.mark_skipped("b.com", "https://b.com", "hn", "no email")
+    assert db.is_known("b.com")
+    assert db.stats() == {"total": 2, "queued": 0, "drafted": 1, "skipped": 1}
+
+
+# ---- profile + generator ----------------------------------------------
+PROFILE = load_profile(ROOT / "profile.example.json")
+LONG = dataclasses.replace(PROFILE, email_style="long")
+
+
+@pytest.mark.parametrize("domain,expected", [
+    ("DevTools", ["ExampleScan"]),
+    ("Fintech", ["ExamplePay"]),
+    ("AI Agents", ["ExampleAgent"]),
+    ("Other", ["ExampleCRM"]),
+])
+def test_generator_matches_domain(domain: str, expected: list[str]):
+    for profile in (PROFILE, LONG):
+        body = generate_email(_company(domain), profile).body
+        for needle in expected + ["https://example.dev", "github.com/example", "Alex Example"]:
+            assert needle in body
+    assert "ExampleCo" in generate_email(_company(domain), LONG).body  # experience is long-only
+
+
+def test_generator_is_plain_text_even_with_markdown_input():
+    c = _company("Other", company_name="**Acme** #1", personalized_hook="I wondered about `x` and **y**.")
+    draft = generate_email(c, PROFILE)
+    assert not re.search(r"[*#`]", draft.body + draft.subject)
+
+
+def test_generator_greeting_and_empty_optional_fields():
+    for profile in (PROFILE, LONG):
+        body = generate_email(_company("Other", founder_first_name=None), profile).body
+        assert body.startswith("Hi Shiplog team,")
+        assert "Phone" not in body and body.rstrip().endswith("Alex Example")  # phone is blank in the example
+
+
+def test_short_email_is_short_with_one_project_and_one_ask():
+    from src.outreach.generator import DEFAULT_ASK, _first_sentence
+
+    body = generate_email(_company("DevTools"), PROFILE).body
+    assert len(body.split()) <= 130 and body.count("\n\n") == 5  # 6 sections
+    assert DEFAULT_ASK.replace("{company}", "Shiplog") in body and "linkedin.com" not in body  # two links only
+    custom = dataclasses.replace(PROFILE, ask="Could I help {company} as an intern this summer?")
+    assert "Could I help Shiplog as an intern this summer?" in generate_email(_company("DevTools"), custom).body
+    assert _first_sentence("I built X on OSV.dev feeds. It also does Y.") == "I built X on OSV.dev feeds."
+    assert _first_sentence("No full stop here") == "No full stop here"
+    assert len(generate_email(_company("DevTools"), LONG).body.split()) > len(body.split())
+
+
+def test_profile_validation(tmp_path: Path):
+    with pytest.raises(ProfileError, match="not found"):
+        load_profile(tmp_path / "missing.json")
+    bad = tmp_path / "p.json"
+    bad.write_text('{"name": "A"}', encoding="utf-8")
+    with pytest.raises(ProfileError, match="Missing required"):
+        load_profile(bad)
+    bad.write_text('{"nme": "A"}', encoding="utf-8")
+    with pytest.raises(ProfileError, match="Unknown field"):
+        load_profile(bad)
+    good = json.loads((ROOT / "profile.example.json").read_text(encoding="utf-8"))
+    bad.write_text(json.dumps({**good, "email_style": "medium"}), encoding="utf-8")
+    with pytest.raises(ProfileError, match="email_style"):
+        load_profile(bad)
+    bad.write_text(json.dumps({**good, "projects": {**good["projects"], "Other": []}}), encoding="utf-8")
+    with pytest.raises(ProfileError, match="empty: Other"):
+        load_profile(bad)
+
+
+# ---- email finder -----------------------------------------------------
+def _finder() -> EmailFinder:
+    return EmailFinder(Settings(apollo_api_key=""))
+
+
+
+def test_a_site_cannot_add_recipients_through_a_mailto():
+    from src.intelligence.scraper import _parse
+
+    html = """<a href="mailto:evil@attacker.example,hello@acme.com">mail</a>
+    <a href="mailto:ada%40acme.com?subject=hi">Ada</a><a href="mailto:bob@acme.com;%20eve@acme.com">two</a>
+    <a href="mailto:not an address">x</a>"""
+    page, _ = _parse(html, "https://acme.com")
+    assert page.mailtos == ["evil@attacker.example", "hello@acme.com", "ada@acme.com", "bob@acme.com",
+                            "eve@acme.com"]
+
+    # the joined string from before is never usable as one address, and off-domain parts are dropped
+    f = _finder()
+    r = f.find("acme.com", "Acme", None, None, ["evil@attacker.example,hello@acme.com"])
+    assert r is None
+    r = f.find("acme.com", "Acme", None, None, page.mailtos)
+    assert r.email in {"hello@acme.com", "bob@acme.com", "eve@acme.com", "ada@acme.com"} and "," not in r.email
+    assert f.find("acme.com", "Acme", None, None, ["hello@notacme.com"]) is None  # suffix is not enough
+    assert f.find("acme.com", "Acme", None, None, ["hello@mail.acme.com"]).email == "hello@mail.acme.com"
+
+def test_mailto_prefers_founder_and_skips_support():
+    f = _finder()
+    r = f.find("x.com", "X", "Ada", None, ["support@x.com", "ada@x.com", "bob@other.com"])
+    assert (r.email, r.source) == ("ada@x.com", "mailto")
+    r = f.find("x.com", "X", None, None, ["support@x.com", "hello@x.com"])
+    assert r.email == "hello@x.com" and r.confidence == "generic"
+    assert f.find("x.com", "X", None, None, ["support@x.com"]) is None
+
+
+def test_heuristic_requires_mx(monkeypatch: pytest.MonkeyPatch):
+    f = _finder()
+    monkeypatch.setattr(email_finder, "has_mx", lambda d: True)
+    r = f.find("x.com", "X", "Zoë", None, [])
+    assert r.email == "zoe@x.com" and r.is_guess
+    monkeypatch.setattr(email_finder, "has_mx", lambda d: False)
+    assert f.find("x.com", "X", "Ada", None, []) is None
+
+
+def test_email_finder_order_and_site_pattern(monkeypatch: pytest.MonkeyPatch):
+    f = _finder()
+    monkeypatch.setattr(email_finder, "has_mx", lambda d: True)
+    # the founder's own address on the site beats everything else
+    r = f.find("x.com", "X", "Ada", "Lovelace", ["maria.lopez@x.com", "ada@x.com", "hello@x.com"])
+    assert (r.email, r.confidence) == ("ada@x.com", "on site")
+    # someone else's first.last address shows the format: the founder's address follows it
+    r = f.find("x.com", "X", "Ada", "Lovelace", ["maria.lopez@x.com", "hello@x.com"])
+    assert (r.email, r.confidence, r.is_guess) == ("ada.lovelace@x.com", "pattern from site", False)
+    r = f.find("x.com", "X", "Ada", None, ["maria@x.com"])
+    assert (r.email, r.confidence) == ("ada@x.com", "pattern from site")
+    # first.last needs a last name; without one, fall back to what the site prints
+    assert f.find("x.com", "X", "Ada", None, ["maria.lopez@x.com"]).email == "maria.lopez@x.com"
+    assert f.find("x.com", "X", "Ada", None, ["hello@x.com"]).confidence == "generic"
+    assert f.find("x.com", "X", "Ada", None, ["jobs@x.com"]).is_guess
+
+
+# ---- scraper / sourcing parsing ---------------------------------------
+def test_short_email_always_includes_the_resume():
+    with_cv = dataclasses.replace(PROFILE, resume="https://drive.example/cv.pdf")
+    body = generate_email(_company("DevTools"), with_cv).body
+    assert "Resume: https://drive.example/cv.pdf" in body
+    assert "linkedin.com" not in body  # still only two of portfolio/GitHub/LinkedIn
+    assert len(body.split()) <= 140
+    no_cv = dataclasses.replace(PROFILE, resume="")
+    assert "Resume:" not in generate_email(_company("DevTools"), no_cv).body
+
+
+def test_scraper_extracts_text_meta_mailto_and_about_links():
+    html = """<html><head><title>Shiplog</title><meta name="description" content="Changelogs"></head>
+    <body><script>x()</script><h1>Ship notes</h1><a href="mailto:ada@shiplog.io?subject=hi">mail</a>
+    <a href="/about">About</a><p>Built by Ada Lovelace.</p></body></html>"""
+    page, extra = _parse(html, "https://shiplog.io")
+    assert page.title == "Shiplog" and page.meta["description"] == "Changelogs"
+    assert "ada@shiplog.io" in page.mailtos and "x()" not in page.text
+    assert extra == ["https://shiplog.io/about"]
+
+
+
+def test_scraper_ranks_team_pages_first_and_skips_noise():
+    html = """<a href="/contact">Contact</a><a href="/about/careers">Careers</a><a href="/blog/2025/launch">Post</a>
+    <a href="/about">About</a><a href="/vision">Vision</a><a href="/our-team">Our Team</a>
+    <a href="/ueber-uns">Über uns</a><a href="/authors/ada">Ada, Co-founder</a><a href="https://other.dev/team">x</a>
+    <a href="/use-cases">How teams use Shiplog</a>"""
+    _, extra = _parse(html, "https://shiplog.io")
+    assert extra == [
+        "https://shiplog.io/our-team", "https://shiplog.io/ueber-uns", "https://shiplog.io/authors/ada",
+        "https://shiplog.io/about", "https://shiplog.io/vision", "https://shiplog.io/contact",
+    ]
+
+
+def test_scraper_keeps_extra_pages_when_the_first_page_is_long():
+    from src.intelligence import scraper as sc
+
+    pages = {
+        "https://shiplog.io": f"<p>{'feature ' * 4000}</p><a href='/team'>Team</a>",
+        "https://shiplog.io/team": "<p>Ada Lovelace, Co-founder and CEO.</p>",
+    }
+
+    class Client:
+        def get(self, url):
+            from types import SimpleNamespace as NS
+            return NS(text=pages[url.rstrip("/")], url=url, headers={"content-type": "text/html"},
+                      raise_for_status=lambda: None)
+
+    page = sc.Scraper(Settings(), client=Client()).fetch("https://shiplog.io")
+    assert "Ada Lovelace, Co-founder" in page.text and len(page.text) <= sc.MAX_TEXT_CHARS
+    assert page.truncated and page.pages == ["https://shiplog.io", "https://shiplog.io/team"]
+
+
+def test_scraper_excerpt_keeps_the_founder_section_of_a_long_page():
+    from src.intelligence.scraper import _excerpt
+
+    text = "product " * 1000 + "Ada Lovelace, Co-founder"
+    assert "Co-founder" in _excerpt(text, 3000) and len(_excerpt(text, 3000)) <= 3000
+    assert _excerpt("Founder Ada. " + "x" * 5000, 3000).startswith("Founder Ada")
+
+def test_hn_comment_parsing():
+    good = ('Acme | Backend Python Intern | REMOTE | https://acme.dev<p>We build agents. '
+            '<a href="https://acme.dev/jobs">jobs</a> <a href="https://jobs.lever.co/acme">lever</a>')
+    lead = parse_job_comment(good)
+    assert lead and lead.url == "https://acme.dev/jobs" and lead.name_hint == "Acme"
+    assert parse_job_comment("Acme | Sales | REMOTE <a href='https://acme.dev'>x</a>") is None  # no matching role
+    assert parse_job_comment("Acme | Python | Onsite NYC <a href='https://acme.dev'>x</a>") is None  # not remote
+    assert parse_job_comment("Acme | Python | Remote <a href='https://jobs.lever.co/a'>x</a>") is None  # only job board
+
+
+# ---- gmail safety -----------------------------------------------------
+def test_gmail_client_never_sends():
+    tree = ast.parse(Path(gmail_client.__file__).read_text(encoding="utf-8"))
+    attrs = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    assert "send" not in attrs
+    assert {"drafts", "create"} <= attrs
+
+
+def test_raw_message_roundtrip():
+    raw = gmail_client.build_raw_message("a@b.com", "Hi", "Body line\n")
+    decoded = base64.urlsafe_b64decode(raw).decode()
+    assert "To: a@b.com" in decoded and "Subject: Hi" in decoded and "Body line" in decoded
+
+
+# ---- extractor providers ----------------------------------------------
+GOOD = {
+    "company_name": "Shiplog", "one_line_summary": "Changelogs.", "core_domain": "DevTools",
+    "founder_first_name": " ", "founder_last_name": None, "personalized_hook": "I wondered about **diffs**.",
+}
+
+
+def _page():
+    from src.intelligence.scraper import ScrapedPage
+    return ScrapedPage(url="https://x.com", domain="x.com", text="hello")
+
+
+def test_extractor_gemini_retries_bad_json_then_validates():
+    import json
+    from types import SimpleNamespace as NS
+    from src.intelligence.extractor import Extractor
+
+    replies = iter([NS(text="not json"), NS(text=json.dumps(GOOD))])
+
+    class Models:
+        @staticmethod
+        def generate_content(**kw):
+            assert kw["config"].response_mime_type == "application/json"
+            return next(replies)
+
+    client = NS(models=Models)
+    ex = Extractor(Settings(llm_provider="gemini"), client=client)
+    c = ex.extract(_page())
+    assert c.founder_first_name is None and "*" not in c.personalized_hook
+
+
+def test_extractor_gemini_retries_a_timeout_and_reports_a_lasting_one(monkeypatch: pytest.MonkeyPatch):
+    import json
+    import httpx
+    from types import SimpleNamespace as NS
+    import src.intelligence.extractor as extractor
+    from src.intelligence.extractor import ExtractionError, Extractor
+
+    monkeypatch.setattr(extractor.time, "sleep", lambda s: None)
+    replies = iter([httpx.ReadTimeout("slow"), NS(text=json.dumps(GOOD))])
+
+    def generate_content(**kw):
+        reply = next(replies)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    ex = Extractor(Settings(llm_provider="gemini"), client=NS(models=NS(generate_content=generate_content)))
+    assert ex.extract(_page()).company_name  # retried, not crashed
+
+    def always_slow(**kw):
+        raise httpx.ConnectTimeout("down")
+
+    ex = Extractor(Settings(llm_provider="gemini"), client=NS(models=NS(generate_content=always_slow)))
+    with pytest.raises(ExtractionError):  # the pipeline records this as an error and moves on
+        ex.extract(_page())
+
+
+def test_extractor_anthropic_tool_call():
+    from types import SimpleNamespace as NS
+    from src.intelligence.extractor import Extractor
+
+    client = NS(messages=NS(create=lambda **kw: NS(content=[NS(type="tool_use", input=GOOD)])))
+    c = Extractor(Settings(llm_provider="anthropic"), client=client).extract(_page())
+    assert c.core_domain == "DevTools"
+
+
+def test_extractor_requires_key_for_chosen_provider():
+    from src.intelligence.extractor import Extractor, ExtractionError
+    with pytest.raises(ExtractionError, match="GEMINI_API_KEY"):
+        Extractor(Settings(llm_provider="gemini", gemini_api_key=""))
+    with pytest.raises(ExtractionError, match="ANTHROPIC_API_KEY"):
+        Extractor(Settings(llm_provider="anthropic", anthropic_api_key=""))
+
+
+def test_gmail_headless_never_opens_browser(tmp_path: Path):
+    client = gmail_client.GmailDraftClient(tmp_path / "credentials.json", tmp_path / "token.json", headless=True)
+    with pytest.raises(gmail_client.GmailError, match="HEADLESS"):
+        client.ensure_authenticated()
+
+
+def test_run_reads_past_known_leads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """A growing database must not stall runs: known companies are skipped for free."""
+    import src.pipeline as pipeline
+    from src.sourcing.base import BaseSourcingProvider, Lead
+
+    db = Database(tmp_path / "t.db")
+    for i in range(30):
+        db.mark_skipped(f"old{i}.com", f"https://old{i}.com", "hn", "seen before")
+
+    class FakeHN(BaseSourcingProvider):
+        name = "hn"
+
+        def iter_leads(self):
+            for i in range(30):
+                yield Lead(url=f"https://old{i}.com", source="hn")
+            yield Lead(url="https://fresh.io", source="hn")
+
+    monkeypatch.setattr(pipeline, "build_providers", lambda settings, source: [FakeHN()])
+    pipe = pipeline.Pipeline.__new__(pipeline.Pipeline)
+    pipe.settings, pipe.db, pipe.dry_run = Settings(), db, True
+    processed = []
+    pipe.process = lambda url, src, hint=None, force=False: processed.append(url) or pipeline.Result(
+        domain_of(url), "drafted", "ok")
+
+    pipe.run(limit=1)
+    assert processed == ["https://fresh.io"]
+    assert FakeHN().fetch(3) == [Lead(url=f"https://old{i}.com", source="hn") for i in range(3)]
+
+
+# ---- extra sources: YC directory, Launch HN, mixing ---------------------
+class _FakeResponse:
+    def __init__(self, data):
+        self._data = data
+
+    def raise_for_status(self):
+        return None
+
+    def json(self):
+        return self._data
+
+
+def test_yc_selects_small_active_hiring_remote_first():
+    from src.sourcing.yc_directory import select_companies
+
+    base = {"status": "Active", "isHiring": True, "stage": "Early", "regions": [], "launched_at": 1}
+    companies = [
+        {**base, "name": "Old", "website": "https://old.dev", "team_size": 5, "launched_at": 100},
+        {**base, "name": "New", "website": "https://new.dev", "team_size": 5, "launched_at": 900},
+        {**base, "name": "Remote", "website": "https://remote.dev", "team_size": 5, "regions": ["Fully Remote"]},
+        {**base, "name": "Big", "website": "https://big.dev", "team_size": 400},
+        {**base, "name": "Gone", "website": "https://gone.dev", "team_size": 3, "status": "Inactive"},
+        {**base, "name": "NoSite", "website": "", "team_size": 3},
+        {**base, "name": "Unknown", "website": "https://unknown.dev", "team_size": None, "stage": "Growth"},
+    ]
+    picked = [c["name"] for c in select_companies(companies, max_team_size=25)]
+    assert picked == ["Remote", "New", "Old"]
+
+
+def test_yc_regions_match_whole_names_case_insensitively():
+    from src.sourcing.yc_directory import parse_regions, select_companies
+
+    assert parse_regions(" India , Remote,,") == {"india", "remote"}
+    assert parse_regions("") == set()
+
+    base = {"status": "Active", "isHiring": True, "team_size": 5, "launched_at": 1}
+    companies = [
+        {**base, "name": "Bengaluru", "website": "https://b.dev", "regions": ["India", "South Asia"]},
+        {**base, "name": "Anywhere", "website": "https://a.dev", "regions": ["Remote", "Partly Remote"]},
+        {**base, "name": "Hybrid", "website": "https://h.dev", "regions": ["Partly Remote"]},
+        {**base, "name": "SF", "website": "https://s.dev", "regions": ["America / Canada"]},
+        {**base, "name": "NoRegion", "website": "https://n.dev"},
+    ]
+
+    def names(regions):
+        return sorted(c["name"] for c in select_companies(companies, 25, regions))
+
+    assert names(parse_regions("India,Remote")) == ["Anywhere", "Bengaluru"]  # "Partly Remote" isn't "Remote"
+    assert names(parse_regions("partly remote")) == ["Anywhere", "Hybrid"]
+    assert names(set()) == names(None) == ["Anywhere", "Bengaluru", "Hybrid", "NoRegion", "SF"]
+
+
+def test_yc_provider_filters_by_region_and_warns_on_unknown_names(caplog):
+    from src.sourcing.yc_directory import YCDirectoryProvider
+
+    base = {"status": "Active", "isHiring": True, "team_size": 4}
+    data = [
+        {**base, "name": "Desi", "website": "https://desi.dev", "regions": ["India", "South Asia"]},
+        {**base, "name": "Yank", "website": "https://yank.dev", "regions": ["United States of America"]},
+    ]
+    client = type("C", (), {"get": lambda self, url: _FakeResponse(data)})()
+    with caplog.at_level("WARNING"):
+        leads = YCDirectoryProvider(Settings(yc_regions="India, Indai"), client=client).fetch(5)
+    assert [l.name_hint for l in leads] == ["Desi"]
+    warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert warnings == ["YC_REGIONS: no hiring YC company lists indai; check the spelling"]
+
+
+def test_yc_provider_yields_leads_and_tolerates_outages():
+    import httpx
+    from src.sourcing.yc_directory import YCDirectoryProvider
+
+    data = [{"name": "Acme", "website": "https://acme.dev", "status": "Active", "isHiring": True,
+             "team_size": 4, "batch": "Fall 2026", "one_liner": "Agents for X"}]
+    client = type("C", (), {"get": lambda self, url: _FakeResponse(data)})()
+    leads = YCDirectoryProvider(Settings(), client=client).fetch(5)
+    assert [(l.url, l.source, l.name_hint) for l in leads] == [("https://acme.dev", "yc", "Acme")]
+    assert "Fall 2026" in leads[0].context
+
+    def boom(self, url):
+        raise httpx.ConnectError("offline")
+    down = type("C", (), {"get": boom})()
+    assert YCDirectoryProvider(Settings(), client=down).fetch(5) == []
+
+
+def test_launch_hn_uses_company_links_only():
+    from src.sourcing.launch_hn import LaunchHNProvider, parse_launch
+
+    good = {"title": "Launch HN: Alter (YC S25) – Access control for agents", "url": "https://alterauth.com/"}
+    lead = parse_launch(good)
+    assert lead.url == "https://alterauth.com/" and lead.name_hint == "Alter" and lead.source == "launchhn"
+    assert parse_launch({"title": "Launch HN: Repo (YC W24) – thing", "url": "https://github.com/x/y"}) is None
+    assert parse_launch({"title": "Launch HN: Text (YC F26) – no link", "url": None}) is None
+
+    pages = {0: {"hits": [good, good], "nbPages": 1}}
+    client = type("C", (), {"get": lambda self, url, params: _FakeResponse(pages[params["page"]])})()
+    assert [l.url for l in LaunchHNProvider(Settings(), client=client).fetch(10)] == ["https://alterauth.com/"]
+
+
+def test_run_mixes_sources_and_skips_repeats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import src.pipeline as pipeline
+    from src.sourcing.base import BaseSourcingProvider, Lead
+
+    def source(name, urls):
+        class P(BaseSourcingProvider):
+            def iter_leads(self):
+                return (Lead(url=u, source=name) for u in urls)
+        P.name = name
+        return P()
+
+    providers = [source("yc", ["https://a.dev", "https://b.dev"]), source("hn", ["https://a.dev", "https://c.dev"])]
+    monkeypatch.setattr(pipeline, "build_providers", lambda settings, src: providers)
+    pipe = pipeline.Pipeline.__new__(pipeline.Pipeline)
+    pipe.settings, pipe.db, pipe.dry_run = Settings(), Database(tmp_path / "t.db"), True
+    processed = []
+    pipe.process = lambda url, src, hint=None, force=False: processed.append((src, url)) or pipeline.Result(
+        domain_of(url), "skipped", "x")
+
+    pipe.run(limit=5)
+    # turns alternate yc, hn, yc, hn; the second a.dev (from hn) is skipped as a repeat
+    assert processed == [("yc", "https://a.dev"), ("yc", "https://b.dev"), ("hn", "https://c.dev")]
+
+
+
+def test_region_preferences_parse_and_rank():
+    from src.sourcing.base import parse_preferences, region_rank
+
+    prefer = parse_preferences(" India , Remote,,india")
+    assert prefer == ("india", "remote")
+    assert region_rank(["South Asia", "India"], prefer) == 0
+    assert region_rank(["Remote", "India"], prefer) == 0  # the best match counts
+    assert region_rank(["America / Canada", "Remote"], prefer) == 1
+    assert region_rank(["Partly Remote"], prefer) == 2  # whole names only
+    assert region_rank([], prefer) == 2
+    assert region_rank(["India"], ()) == 0
+
+
+def test_yc_prefer_regions_ranks_without_dropping():
+    from src.sourcing.yc_directory import YCDirectoryProvider
+
+    base = {"status": "Active", "isHiring": True, "team_size": 5}
+    data = [
+        {**base, "name": "SF", "website": "https://s.dev", "regions": ["America / Canada"], "launched_at": 900},
+        {**base, "name": "Anywhere", "website": "https://a.dev", "regions": ["Remote"], "launched_at": 500},
+        {**base, "name": "Bengaluru", "website": "https://b.dev", "regions": ["India"], "launched_at": 100},
+        {**base, "name": "Delhi", "website": "https://d.dev", "regions": ["India", "Remote"], "launched_at": 200},
+    ]
+    client = type("C", (), {"get": lambda self, url: _FakeResponse(data)})()
+    leads = YCDirectoryProvider(Settings(prefer_regions="India,Remote"), client=client).fetch(10)
+    # India first (newest first within it), then Remote, then the rest; nothing dropped
+    assert [l.name_hint for l in leads] == ["Delhi", "Bengaluru", "Anywhere", "SF"]
+    assert leads[0].regions == ("India", "Remote")
+    # without a preference, the old order: remote-friendly first, then newest
+    plain = YCDirectoryProvider(Settings(), client=client).fetch(10)
+    assert [l.name_hint for l in plain] == ["Anywhere", "Delhi", "SF", "Bengaluru"]
+
+
+def test_ranked_interleave_takes_preferred_leads_first_and_stays_lazy():
+    from src.pipeline import ranked_interleave
+    from src.sourcing.base import Lead, parse_preferences, region_rank
+
+    def stream(name, regions_list):
+        for i, regions in enumerate(regions_list):
+            read.append(f"{name}{i}")
+            yield Lead(url=f"https://{name}{i}.dev", source=name, regions=regions)
+
+    read: list[str] = []
+    prefer = parse_preferences("India,Remote")
+    streams = [
+        stream("yc", [("India",), ("India",), ("Remote",), ()]),
+        stream("hn", [("Remote",), ("Remote",)]),
+        stream("ph", [(), ()]),
+    ]
+    leads = ranked_interleave(streams, lambda lead: region_rank(lead.regions, prefer))
+    first = next(leads)
+    assert first.url == "https://yc0.dev"
+    assert read == ["yc0", "hn0", "ph0"]  # one lead read ahead per source, no more
+    order = [first.url] + [l.url for l in leads]
+    assert [u.split("//")[1].split(".")[0] for u in order] == [
+        "yc0", "yc1",           # India
+        "hn0", "yc2", "hn1",    # Remote: sources take turns (yc just had two)
+        "ph0", "yc3", "ph1",    # the rest
+    ]
+
+
+def test_run_ranks_sources_only_when_prefer_regions_is_set(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import src.pipeline as pipeline
+    from src.sourcing.base import BaseSourcingProvider, Lead
+
+    def source(name, leads):
+        class P(BaseSourcingProvider):
+            def iter_leads(self):
+                return (Lead(url=u, source=name, regions=r) for u, r in leads)
+        P.name = name
+        return P()
+
+    def run(settings):
+        providers = [source("hn", [("https://h.dev", ("Remote",))]),
+                     source("yc", [("https://i.dev", ("India",)), ("https://u.dev", ())])]
+        monkeypatch.setattr(pipeline, "build_providers", lambda settings, src: providers)
+        pipe = pipeline.Pipeline.__new__(pipeline.Pipeline)
+        pipe.settings, pipe.db, pipe.dry_run = settings, Database(tmp_path / f"{id(settings)}.db"), True
+        processed = []
+        pipe.process = lambda url, src, hint=None, force=False: processed.append(url) or pipeline.Result(
+            domain_of(url), "skipped", "x")
+        pipe.run(limit=5)
+        return processed
+
+    assert run(Settings()) == ["https://h.dev", "https://i.dev", "https://u.dev"]
+    assert run(Settings(prefer_regions="India,Remote")) == ["https://i.dev", "https://h.dev", "https://u.dev"]
+
+
+
+def test_role_inboxes_are_never_used():
+    from src.enrichment.email_finder import EmailFinder, is_role_inbox
+
+    for local in ("refunds", "loansupport", "customercare", "billing", "support", "help", "noreply",
+                  "grievance.officer", "privacy-team", "sales"):
+        assert is_role_inbox(local), local
+    for local in ("aniket", "shashwat.s", "ada", "hello", "founders", "team"):
+        assert not is_role_inbox(local), local
+    # xPay's and ClickPe's sites print only support addresses: neither is drafted to as a person
+    personal, generic = EmailFinder._site_addresses(
+        "xpaycheckout.com", ["refunds@xpaycheckout.com", "loansupport@xpaycheckout.com"])
+    assert personal == [] and generic == []
+
+
+def test_yc_founders_are_read_from_the_company_page():
+    import html as html_mod
+    import json as json_mod
+    import httpx
+    from src.sourcing.yc_directory import yc_founders
+
+    props = {"component": "CompanyShowPage", "props": {"company": {"founders": [
+        {"full_name": "Rakshit Bansal", "title": "Founder"},
+        {"full_name": "Aniket Gupta", "title": "Founder/CEO"}]}}}
+    page = f'<div id="app" data-page="{html_mod.escape(json_mod.dumps(props))}"></div>'
+    ok = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, text=page)))
+    assert yc_founders("https://www.ycombinator.com/companies/xpay", ok) == [
+        ("Aniket Gupta", "Founder/CEO"), ("Rakshit Bansal", "Founder")]  # CEO first
+    down = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(503)))
+    assert yc_founders("https://www.ycombinator.com/companies/xpay", down) == []
+    junk = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, text="<html></html>")))
+    assert yc_founders("https://www.ycombinator.com/companies/xpay", junk) == []
+
+
+def test_yc_founder_turns_a_team_inbox_into_needs_contact(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import src.pipeline as pipeline
+    from types import SimpleNamespace as NS
+    from src.enrichment.email_finder import EmailResult
+
+    pipe = _traced_pipeline(tmp_path, "Shiplog builds changelogs.")  # the site names no founder
+    real = pipe.extractor.extract
+    pipe.extractor.extract = lambda page, hint: real(page, hint).model_copy(
+        update={"founder_first_name": None, "founder_last_name": None})
+    pipe.finder = NS(find=lambda *a: EmailResult("hello@useshiplog.com", "mailto", "generic"))
+    monkeypatch.setattr(pipeline, "yc_founders", lambda url, client: [("Aniket Gupta", "Founder/CEO")])
+    pipe.founder_pages = {"useshiplog.com": "https://www.ycombinator.com/companies/shiplog"}
+    r = pipe.process("https://useshiplog.com", "yc")
+    assert r.outcome == "skipped" and r.founder == "Aniket Gupta"
+    assert r.detail.startswith("needs contact: only a generic inbox (hello@useshiplog.com); reach Aniket Gupta")
+
+    pipe.founder_pages = {}  # not a YC lead: the team inbox is drafted as before ("Hi Shiplog team,")
+    assert pipe.process("https://useshiplog2.com", "hn").outcome == "drafted"
+
+
+# ---- CLI ---------------------------------------------------------------
+def test_cli_starts_and_lists_commands():
+    # Imported here so a broken main.py (e.g. a SyntaxError) fails this test by name.
+    from typer.testing import CliRunner
+
+    import main
+
+    result = CliRunner().invoke(main.app, ["--help"])
+    assert result.exit_code == 0, result.output
+    for command in ("run", "target", "add-target", "status"):
+        assert command in result.output
+
+
+def test_add_target_csv_import_and_skips_bad_rows(tmp_path: Path, monkeypatch):
+    from typer.testing import CliRunner
+
+    import main
+
+    db = Database(tmp_path / "test.db")
+    monkeypatch.setattr(main, "_db", lambda: db)
+
+    db.mark_drafted(
+        "already.com", "https://already.com", "manual",
+        company_name="Already", founder_name="Alice",
+        founder_email="alice@already.com", email_source="test", draft_id="1",
+    )
+
+    csv_file = tmp_path / "companies.csv"
+    # Encoded with BOM to verify utf-8-sig handling for Excel exports
+    csv_content = (
+        "company,url\n"
+        "Shiplog,https://useshiplog.com\n"
+        "Already Company,https://already.com\n"
+        "Broken Company,not a valid url\n"
+        "Empty URL,\n"
+        "Duplicate Shiplog,https://useshiplog.com\n"
+    )
+    csv_file.write_bytes(csv_content.encode("utf-8-sig"))
+
+    result = CliRunner().invoke(main.app, ["add-target", "--csv", str(csv_file)])
+    assert result.exit_code == 0, result.output
+    assert "queued  useshiplog.com" in result.output
+    assert "already tracked  already.com (drafted)" in result.output
+    assert "already tracked  useshiplog.com (queued)" in result.output
+    assert "Row 4: Not a valid website URL" in result.output
+    assert "Row 5: empty URL, skipping" in result.output
+    assert "Done: 1 queued, 2 already tracked, 2 invalid." in result.output
+
+    assert db.status_of("useshiplog.com") == "queued"
+    assert db.status_of("already.com") == "drafted"
+
+
+def test_add_target_csv_keeps_a_line_break_inside_a_cell(tmp_path: Path, monkeypatch):
+    from typer.testing import CliRunner
+
+    import main
+
+    db = Database(tmp_path / "test.db")
+    monkeypatch.setattr(main, "_db", lambda: db)
+    csv_file = tmp_path / "notes.csv"
+    # a "notes" cell with a line break in it, as a spreadsheet exports it (CRLF rows, quoted cell)
+    csv_file.write_bytes(b'notes,url\r\n"first line\r\nsecond line",https://site1.com\r\nplain,https://site2.com\r\n')
+
+    result = CliRunner().invoke(main.app, ["add-target", "--csv", str(csv_file)])
+    assert result.exit_code == 0, result.output
+    assert "Done: 2 queued, 0 already tracked, 0 invalid." in result.output
+    assert db.status_of("site1.com") == "queued" and db.status_of("site2.com") == "queued"
+
+
+def test_add_target_csv_website_column(tmp_path: Path, monkeypatch):
+    from typer.testing import CliRunner
+
+    import main
+
+    db = Database(tmp_path / "test.db")
+    monkeypatch.setattr(main, "_db", lambda: db)
+
+    csv_file = tmp_path / "targets.csv"
+    csv_file.write_text(
+        "Name,Website\n"
+        "Example,https://example.com\n",
+        encoding="utf-8",
+    )
+
+    result = CliRunner().invoke(main.app, ["add-target", "--csv", str(csv_file)])
+    assert result.exit_code == 0, result.output
+    assert "queued  example.com" in result.output
+    assert "Done: 1 queued, 0 already tracked, 0 invalid." in result.output
+    assert db.status_of("example.com") == "queued"
+
+
+def test_add_target_csv_errors_and_missing_args(tmp_path: Path, monkeypatch):
+    from typer.testing import CliRunner
+
+    import main
+
+    db = Database(tmp_path / "test.db")
+    monkeypatch.setattr(main, "_db", lambda: db)
+
+    runner = CliRunner()
+
+    # No arguments
+    res_no_args = runner.invoke(main.app, ["add-target"])
+    assert res_no_args.exit_code == 2
+    assert "Provide at least one URL or specify a CSV file with --csv" in res_no_args.output
+
+    # File not found
+    res_missing = runner.invoke(main.app, ["add-target", "--csv", str(tmp_path / "missing.csv")])
+    assert res_missing.exit_code == 1
+    assert "File not found" in res_missing.output
+
+    # Empty CSV
+    empty_csv = tmp_path / "empty.csv"
+    empty_csv.write_text("", encoding="utf-8")
+    res_empty = runner.invoke(main.app, ["add-target", "--csv", str(empty_csv)])
+    assert res_empty.exit_code == 1
+    assert "Empty CSV file" in res_empty.output
+
+    # No url/website column
+    no_col_csv = tmp_path / "no_col.csv"
+    no_col_csv.write_text("name,notes\nAcme,test\n", encoding="utf-8")
+    res_no_col = runner.invoke(main.app, ["add-target", "--csv", str(no_col_csv)])
+    assert res_no_col.exit_code == 1
+    assert "No 'url' or 'website' column found" in res_no_col.output
+
+
+def test_add_target_cli_urls(tmp_path: Path, monkeypatch):
+    from typer.testing import CliRunner
+
+    import main
+
+    db = Database(tmp_path / "test.db")
+    monkeypatch.setattr(main, "_db", lambda: db)
+
+    result = CliRunner().invoke(main.app, ["add-target", "https://site1.com", "not a url"])
+    assert result.exit_code == 0, result.output
+    assert "queued  site1.com" in result.output
+    assert "Not a valid website URL" in result.output
+    assert "Done: 1 queued, 0 already tracked, 1 invalid." in result.output
+    assert db.status_of("site1.com") == "queued"
+
+
+# ---- evals ---------------------------------------------------------------
+def test_eval_snapshot_saves_pages_once_and_keeps_corrections(tmp_path: Path):
+    from evals import snapshot as snap
+    from src.intelligence.scraper import ScrapedPage
+
+    class FakeScraper:
+        calls = 0
+
+        def fetch(self, url):
+            FakeScraper.calls += 1
+            return ScrapedPage(url=url, domain=domain_of(url), text="Shiplog by Ada.", mailtos=["ada@useshiplog.com"])
+
+    class FakeExtractor:
+        def extract(self, page, hint):
+            return _company("DevTools")
+
+    companies = [{"url": "https://useshiplog.com", "source": "hacker_news", "case": "normal", "name_hint": "Shiplog"}]
+    rows = snap.run(companies, FakeScraper(), FakeExtractor(), tmp_path, echo=None)
+    assert rows[0]["company_name"] == "Shiplog" and rows[0]["founder_first_name"] == "Ada"
+    assert rows[0]["emails_on_site"] == "ada@useshiplog.com" and rows[0]["checked"] == ""
+
+    # a human corrects the row; a second run reuses the saved page and keeps the correction
+    rows[0].update(core_domain="B2B SaaS", checked="yes")
+    snap.write_csv(tmp_path / "labels.csv", rows)
+    again = snap.run(companies, FakeScraper(), FakeExtractor(), tmp_path, echo=None)
+    assert FakeScraper.calls == 1
+    assert again[0]["core_domain"] == "B2B SaaS" and again[0]["checked"] == "yes"
+
+
+def test_eval_snapshot_records_failures_and_retries_them(tmp_path: Path):
+    from evals import snapshot as snap
+    from src.intelligence.extractor import ExtractionError
+    from src.intelligence.scraper import ScrapedPage
+
+    class Scraper:
+        def fetch(self, url):
+            return ScrapedPage(url=url, domain=domain_of(url), text="Shiplog.")
+
+    class FlakyExtractor:
+        def __init__(self, fail):
+            self.fail = fail
+
+        def extract(self, page, hint):
+            if self.fail:
+                raise ExtractionError("Gemini API error: 503")
+            return _company("DevTools")
+
+    companies = [{"url": "https://useshiplog.com"}]
+    first = snap.run(companies, Scraper(), FlakyExtractor(fail=True), tmp_path, echo=None)
+    assert first[0]["company_name"] == "" and "503" in first[0]["notes"]
+    second = snap.run(companies, Scraper(), FlakyExtractor(fail=False), tmp_path, echo=None)
+    assert second[0]["company_name"] == "Shiplog" and second[0]["notes"] == ""
+
+
+def test_eval_scoring_rules():
+    from evals.run_evals import domain_ok, founder_outcome, hook_rule_problems, norm_name
+
+    assert norm_name("Revieve Oy") == norm_name("revieve") and norm_name("Toolhouse AI") != norm_name("Toolhouse")
+    assert domain_ok("DevTools|AI Agents", "AI Agents") and not domain_ok("Other", "B2B SaaS")
+    assert founder_outcome(("", ""), (None, None)) == "correct"
+    assert founder_outcome(("", ""), ("Quinn", "Slack")) == "invented"
+    assert founder_outcome(("Derek", "Gregg"), ("Derek", None)) == "partial"
+    assert founder_outcome(("René", "Fergen"), (None, None)) == "missed"
+    assert founder_outcome(("Jacob", "Shen"), ("Kenny", "Stone")) == "wrong_person"
+    assert founder_outcome(("Jacob", "Shen"), ("Kenny", "Stone"), "Kenny Stone") == "correct"
+    assert founder_outcome(("Naftali", ""), ("Max", None), "Sam Bobb; Max") == "correct"
+    assert hook_rule_problems("I noticed X. I was curious how Y.") == ["more than one sentence"]
+    assert hook_rule_problems("I was curious how Shiplog v2.1 diffs notes.") == []
+
+
+def test_eval_score_saved_counts_wrong_websites_as_unsendable(tmp_path: Path):
+    import json
+
+    from evals.run_evals import score_saved, summarize
+
+    pred = _company("DevTools").model_dump()
+    labels = [
+        {"domain": "useshiplog.com", "right_website": "yes", "company_name": "Shiplog", "core_domain": "DevTools",
+         "founder_first_name": "Ada", "founder_last_name": "", "hook_ok": "yes"},
+        {"domain": "jobs.example", "right_website": "no", "company_name": "Shiplog", "core_domain": "DevTools",
+         "founder_first_name": "", "founder_last_name": "", "hook_ok": "yes"},
+    ]
+    for label in labels:
+        (tmp_path / f"{label['domain']}.json").write_text(json.dumps({"prediction": pred}), encoding="utf-8")
+    summary = summarize(score_saved(labels, tmp_path))
+    assert summary["company_name"] == 100.0 and summary["founder_correct"] == 100.0
+    assert summary["wrong_website_rows"] == 1 and summary["sendable"] == 50.0
+
+
+# ---- run traces -----------------------------------------------------------
+def test_extractor_counts_tokens_across_retries():
+    import json
+    from types import SimpleNamespace as NS
+    from src.intelligence.extractor import Extractor
+
+    usage = NS(prompt_token_count=1000, candidates_token_count=50, thoughts_token_count=None)
+    replies = iter([NS(text="not json", usage_metadata=usage), NS(text=json.dumps(GOOD), usage_metadata=usage)])
+    client = NS(models=NS(generate_content=lambda **kw: next(replies)))
+    ex = Extractor(Settings(llm_provider="gemini"), client=client)
+    ex.extract(_page())
+    assert (ex.usage.calls, ex.usage.input_tokens, ex.usage.output_tokens) == (2, 2000, 100)
+
+
+def _traced_pipeline(tmp_path: Path, founder_text: str):
+    from types import SimpleNamespace as NS
+    import src.pipeline as pipeline
+    from src.enrichment.email_finder import EmailResult
+    from src.intelligence.extractor import Usage
+    from src.intelligence.scraper import ScrapedPage
+
+    class FakeExtractor:
+        model, usage = "fake-model", Usage()
+
+        def extract(self, page, hint):
+            self.usage = Usage(calls=1, input_tokens=900, output_tokens=40)
+            return _company("DevTools")
+
+    pipe = pipeline.Pipeline.__new__(pipeline.Pipeline)
+    pipe.settings, pipe.db, pipe.dry_run, pipe.include_large = Settings(), Database(tmp_path / "t.db"), False, False
+    pipe.founder_pages, pipe.yc_client = {}, None
+    pipe.run_id, pipe.traces, pipe.profile = "run-1", [], PROFILE
+    pipe.scraper = NS(fetch=lambda url: ScrapedPage(
+        url=url, domain="useshiplog.com", text=founder_text, pages=[url, url + "/about"], truncated=True))
+    pipe.extractor = FakeExtractor()
+    pipe.finder = NS(find=lambda *a: EmailResult("ada@useshiplog.com", "heuristic", "pattern from site"))
+    pipe.gmail = NS(create_draft=lambda *a: "draft-1")
+    pipe.company_facts = NS(enabled=False, lookup=lambda domain: None)  # no Apollo key
+    return pipe
+
+
+
+def test_scraper_turns_a_redirect_to_a_bad_host_into_a_scrape_error():
+    import httpx
+
+    from src.intelligence.scraper import ScrapeError, Scraper
+
+    def handler(request):
+        if request.url.host == "acme.com":
+            return httpx.Response(302, headers={"location": "http://intranet/"})
+        return httpx.Response(200, html="<html><body>internal page</body></html>")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True)
+    with pytest.raises(ScrapeError, match="intranet"):
+        Scraper(Settings(), client=client).fetch("https://acme.com")
+
+
+def test_one_unexpected_error_does_not_stop_the_run(tmp_path: Path):
+    from src.intelligence.scraper import ScrapedPage
+
+    pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
+
+    def fetch(url):
+        if "broken" in url:
+            raise RuntimeError("boom")
+        return ScrapedPage(url=url, domain="useshiplog.com", text="Shiplog was started by Ada.", pages=[url])
+
+    pipe.scraper.fetch = fetch
+    pipe.db.queue("broken.dev", "https://broken.dev", "manual")
+    pipe.db.queue("useshiplog.com", "https://useshiplog.com", "manual")
+    results = pipe.run(limit=1, source="all")
+
+    assert [(r.domain, r.outcome) for r in results] == [("broken.dev", "error"), ("useshiplog.com", "drafted")]
+    assert "RuntimeError: boom" in results[0].detail
+    assert any(e["level"] == "ERROR" and e["domain"] == "broken.dev" for e in pipe.db.recent_events(5))
+    assert pipe.db.status_of("broken.dev") == "queued"  # an error is retried next run, never skipped
+
+def test_pipeline_records_a_trace_per_company(tmp_path: Path):
+    pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")  # first name only on the page
+    assert pipe.process("https://useshiplog.com", "hn").outcome == "drafted"
+    assert pipe.process("https://useshiplog.com", "hn").outcome == "duplicate"  # no second trace
+
+    (t,) = pipe.traces
+    assert (t.domain, t.outcome, t.pages, t.truncated, t.llm_calls, t.input_tokens) == (
+        "useshiplog.com", "drafted", 2, True, 1, 900)
+    assert t.founder_in_text is True and t.email_source == "heuristic (pattern from site)"
+    assert set(t.ms) == {"scrape", "extract", "email", "draft"}
+
+    (run,) = pipe.db.recent_runs()
+    assert (run["companies"], run["drafted"], run["input_tokens"], run["truncated"]) == (1, 1, 900, 1)
+
+
+def test_trace_flags_a_founder_the_page_never_names(tmp_path: Path):
+    from src.trace import name_in_text
+
+    pipe = _traced_pipeline(tmp_path, "Changelogs for monorepos.")
+    pipe.process("https://useshiplog.com", "hn")
+    assert pipe.traces[0].founder_in_text is False
+    assert pipe.db.recent_runs()[0]["founder_not_in_text"] == 1
+    assert name_in_text("Ada", "Lovelace", "by ada lovelace,") and name_in_text(None, None, "x") is None
+    assert not name_in_text("Ada", None, "Adam built it")
+
+
+def test_dry_run_traces_stay_in_memory(tmp_path: Path):
+    pipe = _traced_pipeline(tmp_path, "Ada")
+    pipe.dry_run = True
+    pipe.process("https://useshiplog.com", "hn")
+    assert len(pipe.traces) == 1 and pipe.db.recent_runs() == []
+
+
+# ---- reaching real people (v0.3.1) ------------------------------------------
+def test_display_name_drops_legal_endings():
+    from src.utils import display_name
+
+    assert display_name("Vernius Systems, Inc.") == "Vernius Systems"
+    assert display_name("Revieve Oy") == "Revieve"
+    assert display_name("Acme Pvt. Ltd.") == "Acme"
+    assert display_name("Coverage Cat") == "Coverage Cat" and display_name("Inc") == "Inc"
+    assert "Vernius Systems team" in generate_email(_company("Other", company_name="Vernius Systems, Inc.",
+                                                            founder_first_name=None), PROFILE).body
+
+
+def test_guessed_address_is_not_drafted_unless_allowed(tmp_path: Path):
+    from types import SimpleNamespace as NS
+    from src.enrichment.email_finder import EmailResult
+
+    pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
+    pipe.finder = NS(find=lambda *a: EmailResult("ada@useshiplog.com", "heuristic", "guess"))
+    r = pipe.process("https://useshiplog.com", "hn")
+    assert r.outcome == "skipped" and r.detail.startswith("needs contact: guessed ada@useshiplog.com")
+    (row,) = pipe.db.needs_contact()
+    assert row["domain"] == "useshiplog.com" and row["founder_name"] == "Ada"
+
+    (tmp_path / "allowed").mkdir()
+    pipe = _traced_pipeline(tmp_path / "allowed", "Shiplog was started by Ada.")
+    pipe.settings = Settings(allow_guessed_emails=True)
+    pipe.finder = NS(find=lambda *a: EmailResult("ada@useshiplog.com", "heuristic", "guess"))
+    assert pipe.process("https://useshiplog.com", "hn").outcome == "drafted"
+
+
+def test_founder_not_on_the_page_is_not_used(tmp_path: Path):
+    seen = {}
+    pipe = _traced_pipeline(tmp_path, "Changelogs for monorepos.")  # the page never names Ada
+    real_find = pipe.finder.find
+    pipe.finder.find = lambda domain, company, first, last, mailtos: seen.update(first=first) or real_find()
+    r = pipe.process("https://useshiplog.com", "hn")
+    assert seen["first"] is None and r.draft.body.startswith("Hi Shiplog team,")
+
+
+def test_non_company_pages_are_skipped(tmp_path: Path):
+    from src.utils import non_company_kind
+
+    assert non_company_kind("axmed.teamtailor.com") == "job_board" and non_company_kind("jobs.acme.com") == "job_board"
+    assert non_company_kind("techcrunch.com") == "news" and non_company_kind("github.com") == "other"
+    assert non_company_kind("useshiplog.com") is None and non_company_kind("teamtailor.com.evil.dev") is None
+    assert parse_job_comment("Acme | Python | Remote <a href='https://techcrunch.com/acme-raises'>x</a>") is None
+
+    pipe = _traced_pipeline(tmp_path, "Ada")
+    fetched = []
+    pipe.scraper.fetch = lambda url: fetched.append(url)
+    r = pipe.process("https://axmed.teamtailor.com/jobs/1-ai-engineer", "hn")
+    assert r.outcome == "skipped" and "job-board page" in r.detail and fetched == []  # no scrape, no LLM
+
+
+def test_model_flagged_article_is_skipped(tmp_path: Path):
+    pipe = _traced_pipeline(tmp_path, "Ada")
+    real = pipe.extractor.extract
+    pipe.extractor.extract = lambda page, hint: real(page, hint).model_copy(update={"page_type": "news"})
+    r = pipe.process("https://some-blog.dev/acme-raises", "hn")
+    assert r.outcome == "skipped" and "a news article about Shiplog" in r.detail
+
+
+def test_model_flagged_growth_large_company_is_skipped(tmp_path: Path):
+    pipe = _traced_pipeline(tmp_path, "Ada")
+    real = pipe.extractor.extract
+    pipe.extractor.extract = lambda page, hint: real(page, hint).model_copy(update={"stage": "growth/large"})
+    r = pipe.process("https://useshiplog.com", "hn")
+    assert r.outcome == "skipped" and "is growth/large stage" in r.detail
+
+
+def test_early_and_unknown_stages_are_not_skipped(tmp_path: Path):
+    pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
+    real = pipe.extractor.extract
+    from types import SimpleNamespace as NS
+    from src.enrichment.email_finder import EmailResult
+
+    for i, stage in enumerate(("unknown", "pre-seed/seed", "early")):
+        pipe.extractor.extract = lambda page, hint, s=stage: real(page, hint).model_copy(update={"stage": s})
+        pipe.finder = NS(find=lambda *a, idx=i: EmailResult(f"founder{idx}@example.com", "heuristic", "pattern from site"))
+        r = pipe.process(f"https://stage-test-{i}.dev", "hn")
+        assert r.outcome == "drafted"
+
+
+def test_include_large_flag_allows_growth_large_company(tmp_path: Path):
+    pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
+    pipe.include_large = True
+    real = pipe.extractor.extract
+    pipe.extractor.extract = lambda page, hint: real(page, hint).model_copy(update={"stage": "growth/large"})
+    r = pipe.process("https://useshiplog.com", "hn")
+    assert r.outcome == "drafted"
+
+
+def test_non_software_companies_are_skipped_before_any_lookup(tmp_path: Path):
+    pipe = _traced_pipeline(tmp_path, "Ada")
+    real = pipe.extractor.extract
+    looked_up = []
+    from src.enrichment.email_finder import EmailResult
+    pipe.finder.find = lambda *a: looked_up.append(a) or EmailResult("ada@useshiplog.com", "heuristic", "pattern from site")
+    pipe.extractor.extract = lambda page, hint: real(page, hint).model_copy(
+        update={"business_type": "services", "core_domain": "Other",
+                "one_line_summary": "Mobile MRI scans for clinics."})
+    r = pipe.process("https://useshiplog.com", "hn")
+    assert r.outcome == "skipped" and looked_up == []
+    assert r.detail.startswith("not a software company: sells a service (Mobile MRI scans for clinics.)")
+
+    pipe.settings = Settings(skip_non_software=False)  # opted out: drafted as before
+    assert pipe.process("https://useshiplog2.com", "hn").outcome == "drafted" and len(looked_up) == 1
+
+
+def test_a_device_in_a_software_domain_is_kept():
+    from src.intelligence.extractor import clearly_not_software
+
+    # rhem.ai, an AI wellness device: the model sometimes says "hardware" but files it under AI Agents
+    assert not clearly_not_software(_company("AI Agents", business_type="hardware"))
+    assert clearly_not_software(_company("Other", business_type="hardware"))  # e.g. a reactor maker
+    assert not clearly_not_software(_company("Other"))  # software, just not in a listed domain
+
+
+def test_profile_keywords_pick_the_paragraph_whatever_the_model_says(tmp_path: Path):
+    cricket = _company("Other", one_line_summary="Live cricket scoring for local clubs.")
+    assert "ExampleScore" in generate_email(cricket, PROFILE).body  # "cricket" is a Sports keyword
+    assert "ExampleScore" in generate_email(_company("B2B SaaS", one_line_summary="Sports analytics."), PROFILE).body
+    # whole words only: "transport" is not "sport"; and no keyword means the model's domain decides
+    assert "ExampleCRM" in generate_email(_company("Other", one_line_summary="Transport routing."), PROFILE).body
+    assert "ExampleScan" in generate_email(_company("DevTools"), PROFILE).body
+    assert "ExampleCRM" in generate_email(cricket, dataclasses.replace(PROFILE, keywords={})).body
+
+    bad = json.loads((ROOT / "profile.example.json").read_text("utf-8"))
+    bad["keywords"] = {"Chess": ["chess"]}  # no "Chess" entry under projects
+    (tmp_path / "p.json").write_text(json.dumps(bad), encoding="utf-8")
+    with pytest.raises(ProfileError, match="keywords"):
+        load_profile(tmp_path / "p.json")
+
+
+def test_a_keyword_topic_is_kept_even_when_it_is_hardware(tmp_path: Path):
+    pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
+    real = pipe.extractor.extract
+    pipe.extractor.extract = lambda page, hint: real(page, hint).model_copy(
+        update={"business_type": "hardware", "core_domain": "Other",
+                "one_line_summary": "A cricket bat sensor with a coaching app."})
+    assert pipe.process("https://useshiplog.com", "hn").outcome == "drafted"
+
+
+def test_business_type_defaults_to_software():
+    # an answer without the field (an older model reply, or one that leaves it out) is kept, never skipped
+    assert _company("DevTools").business_type == "software"
+    assert CompanyProfile(**{**_company("DevTools").model_dump(exclude={"business_type"})}).business_type == "software"
+    assert "business_type" in CompanyProfile.model_json_schema()["properties"]
+    with pytest.raises(Exception):
+        _company("DevTools", business_type="biotech")
+
+
+def test_eval_reports_software_startups_the_model_would_skip():
+    from evals.run_evals import score_row, summarize
+
+    def row(domain, label_type, pred_type, pred_domain="Other"):
+        label = {"domain": domain, "company_name": "Shiplog", "core_domain": "DevTools",
+                 "founder_first_name": "Ada", "founder_last_name": "", "business_type": label_type}
+        pred = {**_company("DevTools").model_dump(), "business_type": pred_type, "core_domain": pred_domain}
+        return score_row(label, pred, None)
+
+    summary = summarize([row("a.dev", "", "software"), row("b.dev", "software", "hardware"),
+                         row("rhem.ai", "software", "hardware", "AI Agents"),  # kept: a software domain
+                         row("rinse.com", "services", "services"), row("oklo.com", "hardware", "software")])
+    assert summary["software_skipped"] == ["b.dev"]
+    assert summary["non_software_caught"] == "1 of 2"
+
+
+def test_eval_reports_the_mean_and_range_across_runs():
+    from evals.run_evals import spread
+
+    runs = [{"sendable": 70.0, "founder_correct": 92.6, "founder_outcomes": {"invented": 1}, "core_domain": 88.9},
+            {"sendable": 53.3, "founder_correct": 88.9, "founder_outcomes": {}, "core_domain": 81.5}]
+    text = spread(runs)
+    assert "Across 2 runs" in text
+    assert "mean 61.6%   range 53.3-70%" in text  # ready to send
+    assert "mean 0.5   range 0-1" in text  # invented founders, as a count
+
+
+def test_eval_reports_startups_the_model_would_skip_as_large():
+    from evals.run_evals import score_row, summarize
+
+    def row(domain, large, stage):
+        label = {"domain": domain, "company_name": "Shiplog", "core_domain": "DevTools",
+                 "founder_first_name": "Ada", "founder_last_name": "", "large": large}
+        return score_row(label, {**_company("DevTools").model_dump(), "stage": stage}, None)
+
+    summary = summarize([row("tiny.dev", "", "growth/large"), row("big.com", "yes", "growth/large"),
+                         row("huge.com", "yes", "unknown"), row("seed.dev", "no", "early")])
+    assert summary["startups_skipped_as_large"] == ["tiny.dev"]
+    assert summary["large_caught"] == "1 of 2"
+    # answers without a stage (main today) score as "nothing skipped"
+    assert summarize([row("x.dev", "", None)])["startups_skipped_as_large"] == []
+
+
+def test_eval_scores_wrong_website_catches():
+    from evals.run_evals import score_row, summarize
+
+    label = {"domain": "jobs.example", "right_website": "no", "company_name": "Shiplog", "core_domain": "DevTools",
+             "founder_first_name": "", "founder_last_name": ""}
+    caught = score_row(label, {**_company("DevTools").model_dump(), "page_type": "job_board"}, None)
+    missed = score_row(label, _company("DevTools").model_dump(), None)
+    assert summarize([caught, missed])["wrong_website_caught"] == 50.0
+
+
+# ---- job boards in the draft (#13) -----------------------------------------
+def test_draft_names_the_role_before_the_ask_and_stays_short():
+    from src.outreach.generator import DEFAULT_ASK
+
+    ask = DEFAULT_ASK.replace("{company}", "Shiplog")
+    body = generate_email(_company("DevTools"), PROFILE, role="Software Engineering Intern, Backend").body
+    assert f"I saw your Software Engineering Intern, Backend opening. {ask}" in body
+    assert len(body.split()) <= 140
+    assert "opening" not in generate_email(_company("DevTools"), PROFILE).body  # no role, no mention
+    long = generate_email(_company("DevTools"), LONG, role="AI Intern").body
+    assert "I saw your AI Intern opening. I'm " in long
+    messy = generate_email(_company("DevTools"), PROFILE, role="  **ML**   Intern\n(Remote) ").body
+    assert "I saw your ML Intern (Remote) opening." in messy  # still plain text
+
+
+def test_pipeline_names_an_open_role_from_the_job_board(tmp_path: Path):
+    from types import SimpleNamespace as NS
+    from src.enrichment.job_boards import Board, BoardCheck, Role
+    from src.intelligence.scraper import ScrapedPage
+
+    pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
+    pipe.scraper = NS(fetch=lambda url: ScrapedPage(
+        url=url, domain="useshiplog.com", text="Shiplog was started by Ada.", pages=[url],
+        job_boards=[Board("ashby", "shiplog")]))
+    seen = []
+
+    def check(boards):
+        seen.append(boards)
+        return BoardCheck(roles=[Role("Finance Intern", "u1", "ashby:shiplog"),
+                                 Role("Backend Engineering Intern", "u2", "ashby:shiplog")])
+    pipe.boards = NS(check=check)
+
+    result = pipe.process("https://useshiplog.com", "hn")
+    assert result.outcome == "drafted" and result.detail.endswith("; role: Backend Engineering Intern")
+    assert "I saw your Backend Engineering Intern opening." in result.draft.body
+    assert seen == [[Board("ashby", "shiplog")]] and "jobs" in pipe.traces[0].ms
+
+    (tmp_path / "off").mkdir()
+    off = _traced_pipeline(tmp_path / "off", "Shiplog was started by Ada.")
+    off.scraper, off.boards = pipe.scraper, pipe.boards
+    off.settings = Settings(check_job_boards=False)  # switched off: the board isn't read
+    assert "opening" not in off.process("https://useshiplog.com", "hn").draft.body and len(seen) == 1
+
+
+# ---- generic inboxes -------------------------------------------------------
+def _inbox_pipeline(tmp_path: Path, name: str, page_text: str, address: str, mode: str = "no_founder"):
+    from types import SimpleNamespace as NS
+    from src.enrichment.email_finder import EmailResult
+
+    (tmp_path / name).mkdir()
+    pipe = _traced_pipeline(tmp_path / name, page_text)
+    pipe.settings = Settings(generic_inbox=mode)
+    pipe.finder = NS(find=lambda *a: EmailResult(address, "mailto", "generic"))
+    return pipe
+
+
+def test_generic_inbox_with_a_named_founder_goes_to_needs_contact(tmp_path: Path):
+    named = "Shiplog was started by Ada."  # the founder is on the page, so the greeting would be "Hi Ada,"
+    pipe = _inbox_pipeline(tmp_path, "named", named, "hello@useshiplog.com")
+    r = pipe.process("https://useshiplog.com", "hn")
+    assert r.outcome == "skipped" and r.detail == (
+        "needs contact: only a generic inbox (hello@useshiplog.com); reach Ada directly")
+    (row,) = pipe.db.needs_contact()
+    assert (row["domain"], row["founder_name"]) == ("useshiplog.com", "Ada")
+
+    # founders@ reaches the founders, so it's still drafted
+    assert _inbox_pipeline(tmp_path, "f", named, "founders@useshiplog.com").process(
+        "https://useshiplog.com", "hn").outcome == "drafted"
+    # "always" restores the old behaviour
+    assert _inbox_pipeline(tmp_path, "a", named, "hello@useshiplog.com", "always").process(
+        "https://useshiplog.com", "hn").outcome == "drafted"
+
+
+def test_generic_inbox_without_a_named_founder(tmp_path: Path):
+    unnamed = "Changelogs for monorepos."  # no founder on the page: "Hi Shiplog team,"
+    drafted = _inbox_pipeline(tmp_path, "d", unnamed, "hello@useshiplog.com").process("https://useshiplog.com", "hn")
+    assert drafted.outcome == "drafted" and drafted.draft.body.startswith("Hi Shiplog team,")
+    never = _inbox_pipeline(tmp_path, "n", unnamed, "hello@useshiplog.com", "never")
+    r = never.process("https://useshiplog.com", "hn")
+    assert r.outcome == "skipped" and r.detail == "needs contact: only a generic inbox (hello@useshiplog.com)"
+
+
+def test_linkedin_people_search_link():
+    from src.utils import linkedin_people_search
+
+    assert linkedin_people_search("Ada Lovelace", "Shiplog, Inc.") == (
+        "https://www.linkedin.com/search/results/people/?keywords=Ada+Lovelace+Shiplog")
+    assert linkedin_people_search("Ada") == "https://www.linkedin.com/search/results/people/?keywords=Ada"
+
+
+# ---- company size from Apollo ---------------------------------------------
+def _apollo_client(handler):
+    import httpx
+    from src.enrichment.company_facts import CompanyFactsClient
+
+    return CompanyFactsClient("test-key", client=httpx.Client(transport=httpx.MockTransport(handler)))
+
+
+def test_company_facts_reads_apollo_and_turns_off_when_refused(caplog):
+    import httpx
+
+    # trimmed from real Apollo responses (2026-11-13): a 7-person seed startup and a large company
+    orgs = {
+        "context.dev": {"organization": {"estimated_num_employees": 7, "latest_funding_stage": "Seed",
+                                         "total_funding_printed": "9.1M", "founded_year": 2025}},
+        "stripe.com": {"organization": {"estimated_num_employees": 9400,
+                                        "latest_funding_stage": "Venture (Round not Specified)"}},
+        "lim.run": {"organization": {}},  # Apollo knows nothing
+    }
+    client = _apollo_client(lambda r: httpx.Response(200, json=orgs[r.url.params["domain"]]))
+    seed = client.lookup("context.dev")
+    assert (seed.employees, seed.funding_stage, seed.summary()) == (7, "Seed", "Seed, ~7 people")
+    assert client.lookup("stripe.com").employees == 9400
+    assert client.lookup("lim.run") is None
+
+    calls = []
+
+    def refuse(request):
+        calls.append(request)
+        return httpx.Response(403, json={"error": "not included in your Free plan", "error_code": "API_INACCESSIBLE"})
+    blocked = _apollo_client(refuse)
+    with caplog.at_level("WARNING"):
+        assert blocked.lookup("a.dev") is None and blocked.lookup("b.dev") is None
+    assert len(calls) == 1 and not blocked.enabled  # asked once, then stopped for the run
+    assert sum("Apollo company lookups are off" in m for m in caplog.messages) == 1
+
+
+def test_pipeline_skips_companies_apollo_says_are_too_big(tmp_path: Path):
+    from types import SimpleNamespace as NS
+    from src.enrichment.company_facts import CompanyFacts
+
+    pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
+    sizes = {"useshiplog.com": CompanyFacts(employees=7, funding_stage="Seed"),
+             "stripe.com": CompanyFacts(employees=9400)}
+    pipe.company_facts = NS(enabled=True, lookup=lambda domain: sizes.get(domain))
+    scraped = []
+    real_fetch = pipe.scraper.fetch
+    pipe.scraper = NS(fetch=lambda url: scraped.append(url) or real_fetch(url))
+
+    big = pipe.process("https://stripe.com", "hn")
+    assert big.outcome == "skipped" and big.detail == "too big: ~9400 employees (Apollo), over MAX_EMPLOYEES=100"
+    assert scraped == []  # skipped before scraping: no page fetched, no LLM call
+
+    small = pipe.process("https://useshiplog.com", "hn")
+    assert small.outcome == "drafted" and small.detail.endswith("; Seed, ~7 people")
+    assert "size" in pipe.traces[-1].ms
+
+    (tmp_path / "off").mkdir()
+    off = _traced_pipeline(tmp_path / "off", "Shiplog was started by Ada.")
+    off.company_facts = NS(enabled=True, lookup=lambda domain: sizes.get(domain))
+    off.settings = Settings(max_employees=0)  # check turned off: even a big company goes ahead
+    assert off.process("https://stripe.com", "hn").outcome != "skipped"
+
+
+def test_apollo_email_lookup_stops_after_the_plan_refuses_it(caplog, monkeypatch: pytest.MonkeyPatch):
+    import httpx
+
+    calls = []
+
+    def refuse(request):
+        calls.append(request)
+        return httpx.Response(403, json={"error": "The api/v1/people/match API is not included in your Free plan"})
+    monkeypatch.setattr(email_finder, "has_mx", lambda d: True)
+    finder = EmailFinder(Settings(apollo_api_key="test-key"), client=httpx.Client(transport=httpx.MockTransport(refuse)))
+    with caplog.at_level("WARNING"):
+        first = finder.find("x.com", "X", "Ada", "Lovelace", ["ada@x.com"])
+        finder.find("y.com", "Y", "Bob", None, ["bob@y.com"])
+    assert first.email == "ada@x.com" and first.confidence == "on site"  # falls back to the site
+    assert len(calls) == 1 and not finder.apollo_enabled
+    assert sum("Apollo email lookups are off" in m for m in caplog.messages) == 1
+
+
+# ---- run digest (phone summary) --------------------------------------------
+def test_digest_lists_roles_founders_and_drafts_without_email_addresses():
+    from src.digest import build_digest
+    from src.pipeline import Result
+
+    results = [
+        Result("ramp.com", "drafted", "mailto: on site; role: SWE Intern", to="ada@ramp.com", company="Ramp",
+               role="Software Engineering Intern, Backend", apply_url="https://jobs.ashbyhq.com/ramp/1",
+               size="Seed, ~7 people"),
+        Result("acme.dev", "skipped", "needs contact: only a generic inbox (hello@acme.dev); reach Ada directly",
+               company="Acme", founder="Ada Lovelace", role="AI Intern", apply_url="https://jobs.lever.co/acme/2"),
+        Result("news.com", "skipped", "not the company's own site"),
+        Result("down.dev", "error", "extraction failed"),
+    ]
+    text = build_digest(results)
+    assert "### Apply" in text and "- **Ramp** (ramp.com): [Software Engineering Intern, Backend](" \
+        "https://jobs.ashbyhq.com/ramp/1), Seed, ~7 people" in text
+    assert "- **Acme** (acme.dev): [AI Intern](https://jobs.lever.co/acme/2)" in text  # skipped, but can apply
+    assert "### Reach the founder on LinkedIn" in text and "Ada Lovelace, [find on LinkedIn](" \
+        "https://www.linkedin.com/search/results/people/?keywords=Ada+Lovelace+Acme)" in text
+    assert "### Drafts to review in Gmail" in text and "- **Ramp** (ramp.com): Software Engineering Intern" in text
+    assert "@" not in text and "news.com" not in text and "down.dev" not in text
+    assert build_digest([Result("news.com", "skipped", "not the company's own site")]) == ""
+    assert build_digest(results[:1], dry_run=True).startswith("_Dry run")
+
+
+def test_skipped_companies_keep_their_open_role_for_the_digest(tmp_path: Path):
+    from types import SimpleNamespace as NS
+    from src.enrichment.email_finder import EmailResult
+    from src.enrichment.job_boards import Board, BoardCheck, Role
+    from src.intelligence.scraper import ScrapedPage
+
+    pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
+    pipe.scraper = NS(fetch=lambda url: ScrapedPage(url=url, domain="useshiplog.com",
+                                                    text="Shiplog was started by Ada.", pages=[url],
+                                                    job_boards=[Board("ashby", "shiplog")]))
+    pipe.boards = NS(check=lambda boards: BoardCheck(roles=[Role("Backend Intern", "https://jobs.ashbyhq.com/s/1", "x")]))
+    pipe.finder = NS(find=lambda *a: EmailResult("hello@useshiplog.com", "mailto", "generic"))  # generic: skipped
+    r = pipe.process("https://useshiplog.com", "hn")
+    assert r.outcome == "skipped" and r.detail.startswith("needs contact")
+    assert (r.company, r.founder, r.role, r.apply_url) == (
+        "Shiplog", "Ada", "Backend Intern", "https://jobs.ashbyhq.com/s/1")
+
+
+
+def test_old_openings_are_not_named_and_the_digest_shows_the_posting_date(tmp_path: Path):
+    from datetime import date, timedelta
+    from types import SimpleNamespace as NS
+    from src.digest import build_digest
+    from src.enrichment.email_finder import EmailResult
+    from src.enrichment.job_boards import Board, BoardCheck, Role
+    from src.intelligence.scraper import ScrapedPage
+    from src.pipeline import Result
+
+    def process(posted):
+        pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
+        pipe.scraper = NS(fetch=lambda url: ScrapedPage(url=url, domain="useshiplog.com",
+                                                        text="Shiplog was started by Ada.", pages=[url],
+                                                        job_boards=[Board("ashby", "shiplog")]))
+        pipe.boards = NS(check=lambda boards: BoardCheck(roles=[Role("Backend Intern", "https://j/1", "x", posted)]))
+        pipe.finder = NS(find=lambda *a: EmailResult("hello@useshiplog.com", "mailto", "generic"))
+        return pipe.process("https://useshiplog.com", "hn")
+
+    today = date.today()
+    fresh = process(today - timedelta(days=3))
+    assert (fresh.role, fresh.role_posted) == ("Backend Intern", today - timedelta(days=3))
+    old = process(today - timedelta(days=200))  # over MAX_ROLE_AGE_DAYS (60)
+    assert (old.role, old.apply_url, old.role_posted) == (None, None, None)
+
+    digest = build_digest([Result("ramp.com", "drafted", "ok", company="Ramp", role="Backend Intern",
+                                  apply_url="https://j/1", role_posted=date(2026, 11, 3))])
+    assert "[Backend Intern](https://j/1), posted 3 Nov 2026" in digest
+
+
+def test_run_writes_the_digest_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from types import SimpleNamespace as NS
+    from typer.testing import CliRunner
+    import main
+    from src.pipeline import Result
+
+    found = [Result("ramp.com", "drafted", "ok", company="Ramp", role="Backend Intern",
+                    apply_url="https://jobs.ashbyhq.com/ramp/1")]
+    monkeypatch.setattr(main, "_pipeline", lambda db, dry_run, **kw: NS(run=lambda *a, **k: found, job_alerts=lambda: [], traces=[]))
+    monkeypatch.setattr(main, "_db", lambda: None)
+    out = tmp_path / "digest.md"
+    assert CliRunner().invoke(main.app, ["run", "--dry-run", "--digest", str(out)]).exit_code == 0
+    assert "[Backend Intern](https://jobs.ashbyhq.com/ramp/1)" in out.read_text(encoding="utf-8")
+
+    found.clear()  # nothing for you: the file is still written, but empty
+    assert CliRunner().invoke(main.app, ["run", "--dry-run", "--digest", str(out)]).exit_code == 0
+    assert out.read_text(encoding="utf-8") == ""
+
+
+# ---- run summary (Telegram / Discord) ----------------------------------------
+def _summary_results():
+    from src.pipeline import Result
+
+    return [
+        Result("hillstar.io", "drafted", "apollo: verified", to="ada@hillstar.io", company="HillStar, Inc."),
+        Result("alter.dev", "drafted", "site: on site", to="bo@alter.dev"),  # no name: falls back to the domain
+        Result("rhem.ai", "skipped", "needs contact: guessed cy@rhem.ai, not verified", company="Rhem Labs"),
+        Result("shiplog.com", "skipped", "email ada@hillstar.io already drafted", company="Shiplog"),
+        Result("down.dev", "error", "gmail draft failed: dee@down.dev"),
+    ]
+
+
+def test_summary_lists_company_names_only():
+    from src.notify import build_summary
+    from src.pipeline import Result
+
+    text = build_summary(_summary_results())
+    alert_text = build_summary(_summary_results(), alert_count=2)
+    assert alert_text == (
+        "seedreach: 2 new drafts: HillStar, alter.dev · 2 skipped "
+        "· 2 new from job alerts · 1 error"
+    )
+    assert "@" not in alert_text
+    assert "https://" not in alert_text
+    assert text == "seedreach: 2 new drafts: HillStar, alter.dev · 2 skipped · 1 error"
+    assert "@" not in text  # skip and error reasons can hold addresses: never included
+    assert build_summary([Result("a.dev", "skipped", "x")]) == "seedreach: no new drafts · 1 skipped"
+    assert build_summary([Result("a.dev", "drafted", "x", company="Acme")]) == (
+        "seedreach: 1 new draft: Acme · 0 skipped")
+
+
+def test_summary_posts_to_configured_channels_only():
+    import httpx
+    from src.notify import send_summary
+
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append((str(request.url), json.loads(request.content)))
+        return httpx.Response(200)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    assert send_summary("hi", Settings(_env_file=None), client) == [] and sent == []  # nothing set: no call
+
+    settings = Settings(_env_file=None, telegram_bot_token="T0K", telegram_chat_id="42",
+                        discord_webhook_url="https://discord.test/hook")
+    assert send_summary("hi", settings, client) == ["Telegram", "Discord"]
+    assert sent == [("https://api.telegram.org/botT0K/sendMessage", {"chat_id": "42", "text": "hi"}),
+                    ("https://discord.test/hook", {"content": "hi"})]
+
+    sent.clear()  # a token without a chat id is not enough for Telegram
+    assert send_summary("hi", Settings(_env_file=None, telegram_bot_token="T0K"), client) == [] and sent == []
+
+
+def test_summary_send_failure_only_warns(caplog: pytest.LogCaptureFixture):
+    import httpx
+    from src.notify import send_summary
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "telegram" in request.url.host:
+            return httpx.Response(401)
+        raise httpx.ConnectError("down", request=request)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    settings = Settings(_env_file=None, telegram_bot_token="S3CRET", telegram_chat_id="42",
+                        discord_webhook_url="https://discord.test/hook/S3CRET")
+    with caplog.at_level("WARNING"):
+        assert send_summary("hi", settings, client) == []  # no exception
+    assert "Telegram summary not sent (HTTP 401)" in caplog.text
+    assert "Discord summary not sent (ConnectError)" in caplog.text
+    assert "S3CRET" not in caplog.text  # the URLs hold the secrets
+
+
+@pytest.mark.parametrize("args, sends", [([], True), (["--dry-run"], False)])
+def test_cli_run_sends_summary_even_when_every_attempt_failed(monkeypatch: pytest.MonkeyPatch, args, sends,
+                                                             tmp_path: Path):
+    from types import SimpleNamespace as NS
+    from typer.testing import CliRunner
+
+    import main
+    from src.pipeline import Result
+
+    results = [Result("down.dev", "error", "extraction failed")]
+    monkeypatch.setattr(main, "_db", lambda: None)
+    monkeypatch.setattr(main, "_pipeline", lambda db, dry_run, **kw: NS(
+        run=lambda *a, **k: results, job_alerts=lambda: [], traces=[], track=lambda: [],
+        follow_up=lambda: [], db=Database(tmp_path / "t.db"), profile=None, scraper=None, extractor=None))
+    sent = []
+    monkeypatch.setattr(main, "send_summary", lambda text, settings: sent.append(text))
+
+    out = CliRunner().invoke(main.app, ["run", *args])
+    assert out.exit_code == 1, out.output  # the run still fails for schedulers
+    assert sent == (["seedreach: no new drafts · 0 skipped · 1 error"] if sends else [])
+
+
+# ---- tracker (#18) ---------------------------------------------------------
+class _FakeMailbox:
+    """Answers the tracker's two questions from dicts: is the draft still there, and what matches a search."""
+
+    def __init__(self, drafts=(), sent=None, replies=None, bounces=None, broken=()):
+        self.drafts, self.broken = set(drafts), set(broken)
+        self.sent, self.replies, self.bounces = sent or {}, replies or {}, bounces or {}  # replies: domain -> headers
+
+    def draft_exists(self, draft_id):
+        if draft_id in self.broken:
+            raise RuntimeError("Gmail API error: 500")
+        return draft_id in self.drafts
+
+    def message_dates(self, query, limit=5):
+        if query.startswith("in:sent to:"):
+            return self.sent.get(query.split()[1][len("to:"):], [])
+        return self.bounces.get(query.split('"')[1], [])  # from:mailer-daemon "<address>"
+
+    def message_headers(self, query, names, limit=5):
+        return self.replies.get(query.split()[0][len("from:"):], [])
+
+
+def _reply(sender, subject="Re: Remote Backend/AI engineering internship", date="Sat, 21 Nov 2026 09:00:00 +0000",
+           **extra):
+    return {"from": sender, "subject": subject, "date": date, **extra}
+
+
+def _drafted(db, domain, draft_id):
+    db.mark_drafted(domain, f"https://{domain}", "hn", company_name=domain.split(".")[0].title(), founder_name=None,
+                    founder_email=f"ada@{domain}", email_source="mailto (on site)", draft_id=draft_id)
+
+
+def test_tracker_migration_upgrades_an_old_database(tmp_path: Path):
+    import sqlite3
+
+    from src.db import MIGRATIONS, SCHEMA
+
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as conn:  # a database from before the tracker: schema only, user_version 0
+        conn.executescript(SCHEMA)
+        conn.execute("INSERT INTO companies (domain, url, source, status, founder_email, draft_id, created_at, "
+                     "updated_at) VALUES ('acme.com', 'https://acme.com', 'hn', 'drafted', 'ada@acme.com', 'd1', "
+                     "'2026-11-01T00:00:00+00:00', '2026-11-01T00:00:00+00:00')")
+    db = Database(path)
+    Database(path)  # opening again changes nothing
+    with sqlite3.connect(path) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == len(MIGRATIONS)
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(companies)")}
+    assert {"stage", "stage_source", "stage_at", "sent_at", "replied_at", "followup_draft_id",
+            "followed_up_at"} <= cols
+    assert db.stage_counts() == {"drafted": 1} and db.drafted()[0]["founder_email"] == "ada@acme.com"
+
+
+def test_tracker_follows_each_draft_through_the_mailbox(tmp_path: Path):
+    from datetime import datetime, timezone
+
+    from src.tracker import update_stages
+
+    db = Database(tmp_path / "t.db")
+    for domain, draft in (("waiting.dev", "d1"), ("gone.dev", "d2"), ("sent.dev", "d3"), ("bounce.dev", "d4"),
+                          ("met.dev", "d5"), ("broken.dev", "d6")):
+        _drafted(db, domain, draft)
+    db.set_stage("met.dev", "interview", "manual")
+    early, late = (datetime(2026, 11, d, 9, tzinfo=timezone.utc) for d in (20, 21))
+
+    # without read access, only the missing draft can be seen
+    changes = update_stages(db, _FakeMailbox(drafts={"d1"}, broken={"d6"}), can_read=False)
+    assert {(c.domain, c.stage) for c in changes} == {
+        ("gone.dev", "draft gone"), ("sent.dev", "draft gone"), ("bounce.dev", "draft gone")}
+
+    box = _FakeMailbox(drafts={"d1"}, broken={"d6"},
+                       sent={"ada@sent.dev": [late, early], "ada@bounce.dev": [early]},
+                       replies={"sent.dev": [_reply("Ada <ada@sent.dev>")], "met.dev": [_reply("ada@met.dev")]},
+                       bounces={"ada@bounce.dev": [late]})
+    changes = update_stages(db, box, can_read=True)
+    assert {(c.domain, c.stage) for c in changes} == {("sent.dev", "sent"), ("bounce.dev", "sent")}
+    sent_row = next(r for r in db.drafted() if r["domain"] == "sent.dev")
+    assert sent_row["sent_at"] == "2026-11-20T09:00:00+00:00"  # the earliest sent copy
+
+    changes = update_stages(db, box, can_read=True)  # next run: replies and bounces
+    assert {(c.domain, c.stage) for c in changes} == {("sent.dev", "replied"), ("bounce.dev", "bounced")}
+    stages = {r["domain"]: (r["stage"], r["stage_source"]) for r in db.drafted()}
+    assert stages["waiting.dev"] == ("drafted", None)       # still in Drafts
+    assert stages["gone.dev"] == ("draft gone", "mailbox")  # deleted, never sent
+    assert stages["met.dev"] == ("interview", "manual")      # your own stage is never overwritten
+    assert stages["broken.dev"] == ("drafted", None)         # an error for one company: retried next time
+    assert next(r for r in db.drafted() if r["domain"] == "sent.dev")["replied_at"] == "2026-11-21T09:00:00+00:00"
+    assert update_stages(db, box, can_read=True) == []      # nothing new the third time
+
+
+def test_cli_mark_export_and_status_show_the_tracker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import csv
+
+    from typer.testing import CliRunner
+
+    import main
+
+    db = Database(tmp_path / "t.db")
+    _drafted(db, "acme.com", "d1")
+    monkeypatch.setattr(main, "_db", lambda: db)
+    runner = CliRunner()
+
+    assert runner.invoke(main.app, ["mark", "acme.com", "hired"]).exit_code == 2      # not a stage
+    assert runner.invoke(main.app, ["mark", "nodraft.dev", "offer"]).exit_code == 1   # nothing to track
+    out = runner.invoke(main.app, ["mark", "https://www.acme.com/", "Interview"])
+    assert out.exit_code == 0, out.output
+    assert (db.drafted()[0]["stage"], db.drafted()[0]["stage_source"]) == ("interview", "manual")
+
+    target = tmp_path / "tracker.csv"
+    assert runner.invoke(main.app, ["export", "--csv", str(target)]).exit_code == 0
+    with target.open(encoding="utf-8", newline="") as f:
+        rows = list(csv.reader(f))
+    assert tuple(rows[0]) == main.EXPORT_COLUMNS
+    assert rows[1][:2] == ["acme.com", "Acme"] and rows[1][5] == "interview"
+
+    out = runner.invoke(main.app, ["status"])
+    assert out.exit_code == 0, out.output
+    assert "Tracker: interview: 1" in out.output and "Replies and next steps" in out.output
+
+
+def test_gmail_draft_exists_and_message_dates():
+    from types import SimpleNamespace as NS
+
+    import httplib2
+    from googleapiclient.errors import HttpError
+
+    def http_error(status):
+        return HttpError(httplib2.Response({"status": str(status)}), b"")
+
+    def call(result=None, error=None):
+        def execute():
+            if error:
+                raise error
+            return result
+        return NS(execute=execute)
+
+    def service(get_draft, messages):
+        return NS(users=lambda: NS(
+            drafts=lambda: NS(get=lambda **kw: get_draft),
+            messages=lambda: NS(list=lambda **kw: call({"messages": [{"id": m} for m in messages]}),
+                                get=lambda id, **kw: call({"payload": {"headers": [
+                                    {"name": "Date", "value": messages[id]}]}}))))
+
+    client = gmail_client.GmailDraftClient(Path("c.json"), Path("t.json"))
+    client._service = service(call({"id": "d1"}), {})
+    assert client.draft_exists("d1") is True
+    client._service = service(call(error=http_error(404)), {})
+    assert client.draft_exists("d1") is False   # sent or deleted
+    client._service = service(call(error=http_error(500)), {})
+    with pytest.raises(gmail_client.GmailError):
+        client.draft_exists("d1")
+
+    client._service = service(call(), {"m1": "Fri, 20 Nov 2026 14:30:00 +0530", "m2": "not a date"})
+    (when,) = client.message_dates("from:ada@acme.com")
+    assert when.isoformat() == "2026-11-20T09:00:00+00:00"   # converted to UTC; the bad header is skipped
+
+
+def test_token_can_read(tmp_path: Path):
+    token = tmp_path / "token.json"
+    assert gmail_client.token_can_read(token) is False  # no token yet
+    token.write_text(json.dumps({"scopes": gmail_client.SCOPES}), encoding="utf-8")
+    assert gmail_client.token_can_read(token) is False
+    token.write_text(json.dumps({"scopes": gmail_client.SCOPES + [gmail_client.READ_SCOPE]}), encoding="utf-8")
+    assert gmail_client.token_can_read(token) is True
+
+
+
+def test_only_a_persons_reply_counts():
+    from src.tracker import is_human_reply
+
+    # what a real inbox held for four "replies" (19 Nov): only the first is a person answering
+    assert is_human_reply(_reply("Ada <ada@acme.com>"), "acme.com")
+    assert is_human_reply(_reply("Bob <bob@acme.com>"), "acme.com")       # a colleague answered for the founder
+    assert is_human_reply(_reply("ada@mail.acme.com"), "acme.com")         # a subdomain of the company
+    assert not is_human_reply(_reply("ada@acme.com", **{"auto-submitted": "auto-replied"}), "acme.com")
+    assert not is_human_reply(_reply("ada@acme.com", subject="Support Request Received"), "acme.com")
+    assert not is_human_reply(_reply("news@acme.com", subject="Put Acme to work in your product"), "acme.com")
+    # a founder who sends through a mailing service: List-Unsubscribe on a real reply
+    assert is_human_reply(_reply("ada@acme.com", **{"list-unsubscribe": "<https://unsub.example>"}), "acme.com")
+    assert not is_human_reply(_reply("ada@acme.com", precedence="bulk"), "acme.com")
+    assert not is_human_reply(_reply("ada@acme.com", **{"x-autoreply": "yes"}), "acme.com")
+    assert not is_human_reply(_reply("eve@notacme.com"), "acme.com")      # a look-alike domain
+    assert is_human_reply(_reply("ada@acme.com", **{"auto-submitted": "no"}), "acme.com")
+
+
+# ---- follow-ups (#17) ------------------------------------------------------
+class _FakeDrafts:
+    """first_sent finds the original email; create_draft records what would be saved."""
+
+    def __init__(self, broken=()):
+        self.broken, self.created = set(broken), []
+
+    def first_sent(self, to, after):
+        from src.outreach.gmail_client import SentMessage
+        if to in self.broken:
+            raise RuntimeError("Gmail API error: 500")
+        return SentMessage(f"thread-{to}", f"<orig-{to}>", "Remote Backend/AI engineering internship - Due")
+
+    def create_draft(self, to, subject, body, reply_to=None):
+        self.created.append((to, subject, body, reply_to))
+        return f"draft-{len(self.created)}"
+
+
+def test_generate_followup_is_short_and_replies_in_the_same_thread():
+    from datetime import datetime, timezone
+
+    from src.outreach.generator import generate_followup
+
+    sent = datetime(2026, 11, 14, 8, 19, tzinfo=timezone.utc)
+    d = generate_followup("Acme, Inc.", "Ada Lovelace", PROFILE, sent, "Internship inquiry - Acme")
+    assert d.subject == "Re: Internship inquiry - Acme"
+    assert d.body.startswith("Hi Ada,\n\nFollowing up on my email from 14 November, in case it got buried.")
+    assert "Acme" in d.body and "Inc" not in d.body
+    assert len(d.body.split()) < 80 and not re.search(r"[*#`]", d.body)
+
+    team = generate_followup("Acme", None, PROFILE, sent, "Re: Internship inquiry - Acme")
+    assert team.body.startswith("Hi Acme team,") and team.subject == "Re: Internship inquiry - Acme"  # one "Re:"
+    assert generate_followup("Acme", "", PROFILE, sent).subject == "Re: " + PROFILE.subject.replace("{company}", "Acme")
+
+
+def test_followups_only_for_quiet_companies_once_each(tmp_path: Path):
+    from datetime import datetime, timezone
+
+    from src.followups import draft_followups
+
+    db = Database(tmp_path / "t.db")
+    now = datetime(2026, 11, 24, 12, tzinfo=timezone.utc)
+    for domain, stage, sent_on in (("due.dev", "sent", 14), ("older.dev", "sent", 10), ("recent.dev", "sent", 21),
+                                   ("replied.dev", "replied", 10), ("bounced.dev", "bounced", 10),
+                                   ("met.dev", "interview", 10), ("broken.dev", "sent", 12)):
+        _drafted(db, domain, f"d-{domain}")
+        db.set_stage(domain, "sent", "mailbox", datetime(2026, 11, sent_on, 9, tzinfo=timezone.utc).isoformat())
+        if stage != "sent":
+            db.set_stage(domain, stage, "mailbox")
+
+    # a dry run records nothing and creates no draft
+    gmail = _FakeDrafts(broken={"ada@broken.dev"})
+    preview = draft_followups(db, gmail, PROFILE, 7, 5, dry_run=True, now=now)
+    assert [f.domain for f in preview] == ["older.dev", "due.dev"] and gmail.created == []
+
+    # one per run here: the oldest first; a broken company is skipped, the next is still drafted
+    assert [f.domain for f in draft_followups(db, gmail, PROFILE, 7, 1, now=now)] == ["older.dev"]
+    done = draft_followups(db, gmail, PROFILE, 7, 5, now=now)
+    assert [f.domain for f in done] == ["due.dev"]
+    to, subject, body, reply_to = gmail.created[-1]
+    assert to == "ada@due.dev" and subject == "Re: Remote Backend/AI engineering internship - Due"
+    assert (reply_to.thread_id, reply_to.message_id) == ("thread-ada@due.dev", "<orig-ada@due.dev>")
+    assert "14 November" in body
+
+    assert draft_followups(db, gmail, PROFILE, 7, 5, now=now) == []      # exactly once each
+    assert draft_followups(db, gmail, PROFILE, 0, 5, now=now) == []      # 0 days: follow-ups off
+    rows = {r["domain"]: r["followed_up_at"] for r in db.drafted()}
+    assert rows["due.dev"] and rows["older.dev"] and not rows["broken.dev"] and not rows["recent.dev"]
+
+
+def test_gmail_follow_up_draft_joins_the_original_thread():
+    import base64
+    from email import message_from_bytes
+    from types import SimpleNamespace as NS
+
+    from src.outreach.gmail_client import SentMessage
+
+    created = {}
+
+    def create(userId, body):
+        created.update(body)
+        return NS(execute=lambda: {"id": "draft-9"})
+
+    listed = {"messages": [{"id": "new", "threadId": "t1"}, {"id": "orig", "threadId": "t1"}]}
+    got = {"orig": {"threadId": "t1", "payload": {"headers": [
+        {"name": "Message-ID", "value": "<abc@mail.gmail.com>"}, {"name": "Subject", "value": "Internship - Acme"}]}}}
+    client = gmail_client.GmailDraftClient(Path("c.json"), Path("t.json"))
+    client._service = NS(users=lambda: NS(
+        drafts=lambda: NS(create=create),
+        messages=lambda: NS(list=lambda **kw: NS(execute=lambda: listed),
+                            get=lambda id, **kw: NS(execute=lambda: got[id]))))
+
+    original = client.first_sent("ada@acme.com", "2026/11/13")
+    assert original == SentMessage("t1", "<abc@mail.gmail.com>", "Internship - Acme")  # the oldest one
+    assert client.create_draft("ada@acme.com", "Re: Internship - Acme", "Hi", reply_to=original) == "draft-9"
+    assert created["message"]["threadId"] == "t1"
+    msg = message_from_bytes(base64.urlsafe_b64decode(created["message"]["raw"]))
+    assert msg["In-Reply-To"] == msg["References"] == "<abc@mail.gmail.com>"
+    assert msg["Subject"] == "Re: Internship - Acme"
+
+def test_recent_alert_jobs_returns_newest_first(tmp_path, monkeypatch):
+    from src.db import Database
+
+    db = Database(tmp_path / "test.db")
+    timestamps = iter(("2026-11-14T10:00:00+00:00", "2026-11-15T10:00:00+00:00"))
+    monkeypatch.setattr("src.db._now", lambda: next(timestamps))
+
+    db.add_alert_job("LinkedIn", "Older Labs", "Java Intern", "https://example.com/old")
+    db.add_alert_job("LinkedIn", "Newer Labs", "Python Intern", "https://example.com/new")
+
+    assert [row["company"] for row in db.recent_alert_jobs(2)] == [
+        "Newer Labs",
+        "Older Labs",
+    ]
+    assert len(db.recent_alert_jobs(1)) == 1
+
+
+def test_status_shows_job_alerts_only_when_present(tmp_path, monkeypatch):
+    from typer.testing import CliRunner
+
+    import main
+    from src.db import Database
+
+    db = Database(tmp_path / "test.db")
+    monkeypatch.setattr(main, "_db", lambda: db)
+    runner = CliRunner()
+
+    empty_result = runner.invoke(main.app, ["status"])
+    assert empty_result.exit_code == 0, empty_result.output
+    assert "From your job alerts" not in empty_result.output
+
+    db.add_alert_job(
+        "LinkedIn", "Example Labs", "Python Intern", "https://example.com/job", "Remote")
+
+    result = runner.invoke(main.app, ["status"])
+    assert result.exit_code == 0, result.output
+    assert "From your job alerts" in result.output
+    assert "Example Labs" in result.output
+    assert "Python Intern" in result.output
+
+
+def test_status_preserves_brackets_in_job_alerts(tmp_path, monkeypatch):
+    from rich.console import Console
+    from typer.testing import CliRunner
+
+    import main
+    from src.db import Database
+
+    db = Database(tmp_path / "test.db")
+    monkeypatch.setattr(main, "_db", lambda: db)
+    monkeypatch.setattr(main, "console", Console(width=200, color_system=None))
+
+    db.add_alert_job(
+        "LinkedIn",
+        "Example [Labs]",
+        "Intern [Summer 2027] [/b]",
+        "https://example.com/brackets",
+        "Remote [EU]",
+    )
+
+    result = CliRunner().invoke(main.app, ["status"])
+
+    assert result.exit_code == 0, result.output
+    assert "Example [Labs]" in result.output
+    assert "Intern [Summer 2027] [/b]" in result.output
+    assert "Remote [EU]" in result.output
+
+
+def test_recent_alert_jobs_orders_equal_timestamps(tmp_path, monkeypatch):
+    from src.db import Database
+
+    monkeypatch.setattr("src.db._now", lambda: "2026-11-19T10:00:00+00:00")
+    db = Database(tmp_path / "test.db")
+
+    db.add_alert_job(
+        "LinkedIn", "First Labs", "Java Intern", "https://example.com/first"
+    )
+    db.add_alert_job(
+        "LinkedIn", "Second Labs", "Python Intern", "https://example.com/second"
+    )
+
+    rows = db.recent_alert_jobs(2)
+    assert [row["company"] for row in rows] == ["Second Labs", "First Labs"]
+
+    limited_rows = db.recent_alert_jobs(1)
+    assert [row["company"] for row in limited_rows] == ["Second Labs"]
+
+
+# ---- LinkedIn note (#20) ---------------------------------------------------
+def test_linkedin_note_fits_the_limit_and_reads_as_sentences():
+    from src.outreach.generator import NOTE_ASK, generate_linkedin
+
+    li = generate_linkedin(_company("DevTools"), PROFILE)
+    assert li.note.startswith("Hi Ada, I'm ") and li.note.endswith(NOTE_ASK)
+    assert len(li.note) <= 200 and not re.search(r"[*#`]", li.note)
+    assert "(" not in li.note  # "(graduating 2028)"-style asides are dropped from the intro
+    assert "Shiplog" in li.note  # the opener, shortened to a full sentence
+
+    long_hook = ("I saw that Shiplog turns every merged pull request into a customer-facing changelog entry across "
+                 "dozens of monorepo packages, and I was curious how you keep entries stable when a release is "
+                 "reverted and re-applied")
+    li = generate_linkedin(_company("DevTools", personalized_hook=long_hook), PROFILE)
+    assert len(li.note) <= 200 and "I was curious" not in li.note  # cut at a clause, never mid-word
+    assert re.search(r"\w\. Would love to connect\.$", li.note)
+
+    roomy = generate_linkedin(_company("DevTools", personalized_hook=long_hook), PROFILE, limit=300)
+    assert 200 < len(roomy.note) <= 300 and "I was curious" in roomy.note  # Premium's limit keeps it all
+    tiny = generate_linkedin(_company("DevTools"), PROFILE, limit=60)
+    assert len(tiny.note) <= 60 and tiny.note.startswith("Hi Ada,")
+
+    assert generate_linkedin(_company("DevTools", founder_first_name=None), PROFILE) is None  # a note needs a person
+
+
+def test_linkedin_message_is_the_short_email_as_a_message():
+    from src.outreach.generator import generate_linkedin
+
+    msg = generate_linkedin(_company("DevTools"), PROFILE, role="Backend Intern").message
+    assert msg.startswith("Hi Ada, thanks for connecting!\n\n")
+    assert "Shiplog diffs release notes" in msg and "Backend Intern" in msg
+    assert "Best," not in msg and msg.rstrip().endswith(PROFILE.first_name)
+    assert not re.search(r"[*#`]", msg)
+
+
+def test_pipeline_keeps_linkedin_texts_for_real_runs_only(tmp_path: Path):
+    pipe = _traced_pipeline(tmp_path, "Shiplog was started by Ada.")
+    result = pipe.process("https://useshiplog.com", "hn")
+    assert result.outcome == "drafted" and result.linkedin.note.startswith("Hi Ada,")
+    (row,) = pipe.db.linkedin_texts("useshiplog.com")
+    assert row["linkedin_note"] == result.linkedin.note and "thanks for connecting" in row["linkedin_message"]
+
+    (tmp_path / "dry").mkdir()
+    dry = _traced_pipeline(tmp_path / "dry", "Shiplog was started by Ada.")
+    dry.dry_run = True
+    assert dry.process("https://useshiplog.com", "hn").linkedin is not None  # shown in the dry run...
+    assert dry.db.linkedin_texts() == []                                     # ...but never saved
+
+    (tmp_path / "off").mkdir()
+    off = _traced_pipeline(tmp_path / "off", "Shiplog was started by Ada.")
+    off.settings = Settings(linkedin_note_max=0)
+    assert off.process("https://useshiplog.com", "hn").linkedin is None
+
+
+def test_cli_linkedin_and_digest_show_the_note(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from rich.console import Console
+    from typer.testing import CliRunner
+
+    import main
+    from src.digest import build_digest
+    from src.outreach.generator import generate_linkedin
+    from src.pipeline import Result
+
+    db = Database(tmp_path / "t.db")
+    monkeypatch.setattr(main, "_db", lambda: db)
+    monkeypatch.setattr(main, "console", Console(width=200, color_system=None))
+    runner = CliRunner()
+    assert "No LinkedIn notes yet" in runner.invoke(main.app, ["linkedin"]).output
+
+    li = generate_linkedin(_company("DevTools"), PROFILE)
+    _drafted(db, "useshiplog.com", "d1")
+    db.save_linkedin("useshiplog.com", li.note, li.message)
+    listing = runner.invoke(main.app, ["linkedin"]).output
+    assert li.note[:40] in listing and "thanks for connecting" not in listing  # notes only in the list
+    one = runner.invoke(main.app, ["linkedin", "useshiplog.com"]).output
+    assert "After they accept" in one and "thanks for connecting" in one
+
+    reach = Result("useshiplog.com", "skipped", "needs contact: guessed ada@useshiplog.com, not verified",
+                   company="Shiplog", founder="Ada Lovelace", linkedin=li)
+    drafted = Result("ramp.com", "drafted", "mailto: on site", to="ada@ramp.com", company="Ramp",
+                     founder="Ada Byron", linkedin=li)
+    digest = build_digest([reach, drafted])
+    notes = digest.split("### LinkedIn notes", 1)[1]  # both on the phone: a needs-contact founder and a drafted one
+    assert "**Shiplog** (useshiplog.com): Ada Lovelace, [find on LinkedIn](" in notes
+    assert "**Ramp** (ramp.com): Ada Byron, [find on LinkedIn](" in notes
+    assert notes.count(f"> {li.note}") == 2  # a blockquote, which wraps on a phone screen
+    assert notes.count("<details><summary>After they accept</summary>") == 2  # the long message, folded
+    assert "> Hi Ada, thanks for connecting!\n>\n> " in notes  # paragraphs kept inside the quote
+    assert "@" not in digest  # still no email address
+    assert build_digest([dataclasses.replace(drafted, outcome="skipped", detail="no founder email found")]).startswith(
+        "### LinkedIn notes")  # no address at all: the note is the only way in, so it's still listed
+
+
+# ---- reply briefs (#16) ----------------------------------------------------
+BRIEF = {
+    "what_they_build": "Shiplog turns merged pull requests into **customer-facing** changelogs for dev teams.",
+    "stack_signals": ["GitHub App", "REST API and a TypeScript SDK", ""],
+    "recent": ["Monorepo support, launched 3 Nov 2026"],
+    "project_angle": "ExampleScan reads package manifests, close to how Shiplog maps changes to packages.",
+    "questions": ["How do you group commits?", "Write to ada@useshiplog.com about @vercel?", "Q3?", "Q4?", "Q5?"],
+}
+
+
+def _replied(db, domain="useshiplog.com", who="Ada"):
+    _drafted(db, domain, "d-" + domain)
+    db.set_stage(domain, "replied", "mailbox", "2026-11-17T09:00:00+00:00", who=who)
+
+
+def test_a_reply_names_the_sender_but_never_the_address(tmp_path: Path):
+    from src.tracker import _sender_name, update_stages
+
+    db = Database(tmp_path / "t.db")
+    _drafted(db, "useshiplog.com", "d1")
+    db.set_stage("useshiplog.com", "sent", "mailbox", "2026-11-06T11:51:00+00:00")
+    box = _FakeMailbox(replies={"useshiplog.com": [_reply("=?UTF-8?Q?Jos=C3=A9_Ada?= <ada@useshiplog.com>")]})
+    (change,) = update_stages(db, box, can_read=True)
+    assert (change.stage, change.who, change.at) == ("replied", "José Ada", "2026-11-21T09:00:00+00:00")
+    assert db.reply_alerts_due()[0]["replied_by"] == "José Ada"  # kept for the alert, decoded
+    assert _sender_name({"from": "ada@useshiplog.com"}) == ""  # no display name: nothing, not the address
+    assert _sender_name({"from": "=?UTF-8?Q?a=40b.com?= <a@b.com>"}) == ""  # an encoded address too
+    assert _sender_name({"from": "=?UTF-8?B?a?= <ada@useshiplog.com>"}) == "=?UTF-8?B?a?="  # bad Base64: as it came
+
+    db.set_stage("useshiplog.com", "sent", "mailbox", "2026-11-06T11:51:00+00:00")  # check again, malformed name
+    box = _FakeMailbox(replies={"useshiplog.com": [_reply("=?UTF-8?B?a?= <ada@useshiplog.com>")]})
+    assert [c.stage for c in update_stages(db, box, can_read=True)] == ["replied"]  # still recorded
+    assert db.drafted()[0]["replied_by"] == "Jos\u00e9 Ada"  # the first sender is kept, not overwritten
+
+
+def _brief_tools(replies, pages=None):
+    """A scraper that returns one page, and an Extractor whose fake Gemini answers from `replies`."""
+    from types import SimpleNamespace as NS
+
+    from src.intelligence.extractor import Extractor
+
+    seen = []
+
+    def generate_content(**kw):
+        seen.append(kw)
+        reply = next(replies)
+        if isinstance(reply, Exception):
+            raise reply
+        return NS(text=json.dumps(reply))
+
+    scraper = NS(fetch=lambda url: (pages or {}).get(url) or _page())
+    extractor = Extractor(Settings(llm_provider="gemini"), client=NS(models=NS(generate_content=generate_content)))
+    return (lambda: (scraper, extractor)), seen
+
+
+def test_reply_alert_is_sent_once_with_a_safe_brief(tmp_path: Path):
+    from src.briefs import CompanyBrief, deliver_replies
+
+    db = Database(tmp_path / "t.db")
+    _replied(db)
+    tools, seen = _brief_tools(iter([BRIEF]))
+    sent = []
+    (rb,) = deliver_replies(db, tools, lambda: PROFILE, tmp_path / "briefs", lambda b: sent.append(b) or True)
+    assert sent == [rb]
+    assert seen[0]["config"].response_schema is CompanyBrief  # the brief's own schema, not the extractor's
+    assert "ExampleScan" in seen[0]["contents"]  # your projects are given to pick from
+
+    text = rb.text()
+    assert text.startswith("seedreach: Ada at Useshiplog replied (17 Nov).")
+    assert "What they build:\nShiplog turns merged pull requests into customer-facing" in text  # no markdown
+    assert "- REST API and a TypeScript SDK" in text and "\n- \n" not in text  # empty items dropped
+    assert "1. How do you group commits?" in text and "5. Q5?" in text
+    assert "ada@useshiplog.com" not in text and "(address left out)" in text  # an address from the site
+
+    md = (tmp_path / "briefs" / "useshiplog.com.md").read_text(encoding="utf-8")
+    assert md == rb.markdown() and md.startswith("# Ada at Useshiplog replied\n") and "### Questions to ask" in md
+    assert "@" not in md and "&#64;vercel" in md  # nobody on GitHub gets mentioned by the brief
+    assert "python main.py mark useshiplog.com interview" in md
+
+    assert CompanyBrief.model_validate_json(db.drafted()[0]["reply_brief"]) == rb.brief  # saved as JSON
+    assert deliver_replies(db, tools, lambda: PROFILE, None, lambda b: True) == []  # once: no second alert or call
+    assert len(seen) == 1
+
+
+def test_an_alert_goes_out_without_a_brief_and_the_brief_is_not_saved(tmp_path: Path):
+    from src.briefs import deliver_replies
+    from src.intelligence.extractor import ExtractionError
+    from src.profile import ProfileError
+
+    db = Database(tmp_path / "t.db")
+    _replied(db, "a.dev", who="")
+    _replied(db, "b.dev")
+
+    def no_key():
+        raise ExtractionError("GEMINI_API_KEY is not set")
+
+    def no_profile():
+        raise ProfileError("profile.json not found")
+
+    sent = []
+
+    def send(b):
+        sent.append(b)
+        return True
+
+    found = deliver_replies(db, no_key, lambda: PROFILE, None, send)
+    assert [b.title for b in found] == ["A replied", "Ada at B replied"] and all(b.brief is None for b in found)
+    assert "No brief this time" in found[0].text() and "python main.py brief a.dev" in found[0].text()
+    assert db.reply_alerts_due() == [] and all(r["reply_brief"] is None for r in db.drafted())  # nothing cached
+
+    _replied(db, "c.dev")
+    tools, seen = _brief_tools(iter([BRIEF]))
+    (rb,) = deliver_replies(db, tools, no_profile, None, send)  # profile.json broken: still alerted
+    assert rb.brief is None and seen == [] and len(sent) == 3
+
+
+def test_an_alert_that_cannot_be_written_is_tried_again(tmp_path: Path):
+    from src.briefs import deliver_replies
+
+    db = Database(tmp_path / "t.db")
+    _replied(db)
+    tools, seen = _brief_tools(iter([BRIEF]))
+    blocked = tmp_path / "not-a-folder"
+    blocked.write_text("a file where the folder should be", encoding="utf-8")
+    sent = []
+
+    def send(b):
+        sent.append(b)
+        return True
+
+    assert deliver_replies(db, tools, lambda: PROFILE, blocked, send) == []  # no exception
+    assert sent == [] and len(db.reply_alerts_due()) == 1  # nothing sent, still due
+
+    (rb,) = deliver_replies(db, tools, lambda: PROFILE, tmp_path / "briefs", send)
+    assert sent == [rb] and rb.brief is not None and len(seen) == 1  # the saved brief, no second LLM call
+    assert (tmp_path / "briefs" / "useshiplog.com.md").exists()
+
+
+def test_an_alert_that_reached_nowhere_stays_due(tmp_path: Path):
+    from src.briefs import deliver_replies
+
+    db = Database(tmp_path / "t.db")
+    _replied(db)
+    tools, _ = _brief_tools(iter([BRIEF]))
+
+    def broken(b):
+        raise RuntimeError("notifier crashed")
+
+    assert deliver_replies(db, tools, lambda: PROFILE, None, lambda b: False) == []  # Telegram/Discord all failed
+    assert deliver_replies(db, tools, lambda: PROFILE, None, broken) == []
+    assert len(db.reply_alerts_due()) == 1  # still due: tried again next run
+    (rb,) = deliver_replies(db, tools, lambda: PROFILE, tmp_path / "b", lambda b: False)
+    assert db.reply_alerts_due() == []  # the file reached the GitHub issue step, which retries on its own
+
+
+def test_one_failed_alert_doesnt_stop_the_others(tmp_path: Path):
+    from src.briefs import deliver_replies
+
+    db = Database(tmp_path / "t.db")
+    _drafted(db, "a.dev", "d-a")
+    db.set_stage("a.dev", "replied", "mailbox", "2026-11-16T09:00:00+00:00", who="Ada")  # older: tried first
+    _replied(db, "b.dev")
+    tools, _ = _brief_tools(iter([BRIEF] * 4))
+
+    folder = tmp_path / "briefs"
+    (folder / "a.dev.md").mkdir(parents=True)  # a.dev's file can't be written; b.dev's can
+    (rb,) = deliver_replies(db, tools, lambda: PROFILE, folder, lambda b: True)
+    assert rb.domain == "b.dev" and (folder / "b.dev.md").is_file()
+    assert [r["domain"] for r in db.reply_alerts_due()] == ["a.dev"]  # only the failed one stays due
+
+    _replied(db, "c.dev")  # no folder: a.dev's send fails, c.dev's works
+    (rb,) = deliver_replies(db, tools, lambda: PROFILE, None, lambda b: b.domain != "a.dev")
+    assert rb.domain == "c.dev" and [r["domain"] for r in db.reply_alerts_due()] == ["a.dev"]
+
+
+def test_send_alert_counts_only_a_channel_that_took_it(monkeypatch: pytest.MonkeyPatch):
+    from rich.console import Console
+
+    import main
+    from src.briefs import ReplyBrief
+
+    rb = ReplyBrief("acme.com", "Acme", "Ada", "2026-11-17T09:00:00+00:00", None)
+    monkeypatch.setattr(main, "console", Console(width=120, color_system=None))
+    on = Settings(_env_file=None, telegram_bot_token="t", telegram_chat_id="42")
+    for settings, worked, expected in ((on, [], False), (on, ["Telegram"], True),
+                                       (Settings(_env_file=None), [], True)):  # nothing set up: printing counts
+        monkeypatch.setattr(main, "get_settings", lambda s=settings: s)
+        monkeypatch.setattr(main, "send_summary", lambda text, s, w=worked: w)
+        assert main._send_alert(rb) is expected
+
+
+def test_a_brief_needs_five_questions_and_stays_short():
+    from types import SimpleNamespace as NS
+
+    from pydantic import ValidationError
+
+    from src.briefs import CompanyBrief
+    from src.intelligence.extractor import Extractor
+
+    for bad in (dict(BRIEF, questions=[]), dict(BRIEF, questions=["  ", "*", "Q?", "Q?", "Q?"]),
+                dict(BRIEF, what_they_build="**"), dict(BRIEF, recent=["x" * 301])):
+        with pytest.raises(ValidationError):
+            CompanyBrief.model_validate(bad)
+    big = CompanyBrief.model_validate(dict(BRIEF, questions=[f"Q{i}?" for i in range(8)],
+                                           stack_signals=[f"s{i}" for i in range(9)], recent=["a", "b", "c", "d"]))
+    assert (len(big.questions), len(big.stack_signals), len(big.recent)) == (5, 5, 3)
+
+    replies = iter([NS(text=json.dumps(dict(BRIEF, questions=[]))), NS(text=json.dumps(BRIEF))])
+    ex = Extractor(Settings(llm_provider="gemini"), client=NS(models=NS(generate_content=lambda **kw: next(replies))))
+    from src.briefs import SYSTEM_PROMPT, TOOL_NAME
+    assert len(ex.ask("x", SYSTEM_PROMPT, CompanyBrief, TOOL_NAME).questions) == 5  # asked again, not saved empty
+
+
+def test_migration_5_doesnt_resend_old_replies(tmp_path: Path):
+    import sqlite3
+
+    from src.db import MIGRATIONS, SCHEMA
+
+    path = tmp_path / "v4.db"
+    with sqlite3.connect(path) as conn:  # a database as #98 left it: migrations 1-4 only
+        conn.executescript(SCHEMA)
+        for steps in MIGRATIONS[:4]:
+            for sql in steps:
+                conn.execute(sql)
+        conn.execute("PRAGMA user_version = 4")
+        conn.execute("INSERT INTO companies (domain, url, source, status, company_name, founder_email, created_at, "
+                     "updated_at, stage, replied_at, reply_brief, briefed_at) VALUES ('old.dev', 'https://old.dev', "
+                     "'hn', 'drafted', 'Old', 'ada@old.dev', '2026-11-01T00:00:00+00:00', '2026-11-01T00:00:00+00:00', "
+                     "'replied', '2026-11-10T00:00:00+00:00', '# Ada at Old replied', '2026-11-10T01:00:00+00:00')")
+        conn.execute("INSERT INTO companies (domain, url, source, status, company_name, founder_email, created_at, "
+                     "updated_at, stage, sent_at) VALUES ('quiet.dev', 'https://quiet.dev', 'hn', 'drafted', 'Quiet', "
+                     "'ada@quiet.dev', '2026-11-01T00:00:00+00:00', '2026-11-01T00:00:00+00:00', 'sent', "
+                     "'2026-11-02T00:00:00+00:00')")
+    db = Database(path)  # opening it runs migration 5
+    with sqlite3.connect(path) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == len(MIGRATIONS)
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(companies)")}
+    assert {"replied_by", "reply_alerted_at"} <= cols
+    assert db.reply_alerts_due() == []  # a reply from before the upgrade is not news
+    rows = {r["domain"]: r for r in db.drafted()}
+    assert rows["old.dev"]["reply_brief"] is None  # the old Markdown format is cleared, to be written again
+
+    db.set_stage("quiet.dev", "replied", "mailbox", "2026-11-21T09:00:00+00:00", who="Bo")  # a reply after it
+    assert [r["domain"] for r in db.reply_alerts_due()] == ["quiet.dev"]
+
+
+def test_notify_cuts_long_messages_to_each_apps_limit():
+    import httpx
+
+    from src.notify import DISCORD_LIMIT, TELEGRAM_LIMIT, _fit, _units, send_summary
+
+    posted = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        posted[request.url.host] = json.loads(request.content)
+        return httpx.Response(200)
+
+    settings = Settings(_env_file=None, telegram_bot_token="t", telegram_chat_id="42",
+                        discord_webhook_url="https://discord.test/hook/x")
+    long = "\n".join(f"line {i} " + "x" * 50 for i in range(200))
+    assert send_summary(long, settings, httpx.Client(transport=httpx.MockTransport(handler))) == ["Telegram", "Discord"]
+    tg, dc = posted["api.telegram.org"]["text"], posted["discord.test"]["content"]
+    assert _units(tg) <= TELEGRAM_LIMIT and _units(dc) <= DISCORD_LIMIT
+    assert tg.endswith("(cut to fit this app)") and long.startswith(tg.rsplit("\n", 2)[0])
+    assert send_summary("short", settings, httpx.Client(transport=httpx.MockTransport(handler)))
+    assert posted["api.telegram.org"]["text"] == "short"
+
+    rocket = "\U0001F680"  # 1 character, 2 UTF-16 units
+    for count in (1001, 2049):  # under each app's limit in characters, over it in UTF-16 units (Discord, Telegram)
+        assert send_summary(rocket * count, settings, httpx.Client(transport=httpx.MockTransport(handler)))
+        tg, dc = posted["api.telegram.org"]["text"], posted["discord.test"]["content"]
+        assert _units(tg) <= TELEGRAM_LIMIT and _units(dc) <= DISCORD_LIMIT
+        assert dc.endswith("(cut to fit this app)")
+        assert tg.endswith("(cut to fit this app)") == (count == 2049)
+
+    emoji = rocket * 1001
+    cut = _fit(emoji, DISCORD_LIMIT)
+    assert _units(cut) <= DISCORD_LIMIT and cut.endswith("(cut to fit this app)")
+    assert cut.replace("\n(cut to fit this app)", "") == "\U0001F680" * len(cut.split("\n")[0])  # whole characters
+
+
+def test_run_and_track_send_reply_alerts_and_brief_shows_them(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from types import SimpleNamespace as NS
+
+    from rich.console import Console
+    from typer.testing import CliRunner
+
+    import main
+    from src.tracker import Change
+
+    db = Database(tmp_path / "t.db")
+    for d in ("useshiplog.com", "acme.com"):
+        _drafted(db, d, "d-" + d)
+    monkeypatch.setattr(main, "_db", lambda: db)
+    monkeypatch.setattr(main, "console", Console(width=200, color_system=None))
+    sent = []
+    monkeypatch.setattr(main, "send_summary", lambda text, settings: sent.append(text) or ["Telegram"])
+    tools, seen = _brief_tools(iter([BRIEF, BRIEF, BRIEF, dict(BRIEF, what_they_build="Fresh take.")]))
+    monkeypatch.setattr(main, "_brief_tools", tools)
+    monkeypatch.setattr(main, "load_profile", lambda: PROFILE)
+    runner = CliRunner()
+
+    # `track`: the mailbox shows a reply; the alert is sent and written for the GitHub issue
+    def tracked(db_, gmail, can_read):
+        db_.set_stage("useshiplog.com", "replied", "mailbox", "2026-11-17T09:00:00+00:00", who="Ada")
+        return [Change("useshiplog.com", "Shiplog", "replied", "2026-11-17T09:00:00+00:00", "Ada")]
+
+    monkeypatch.setattr(main, "token_can_read", lambda path: True)
+    monkeypatch.setattr(main, "GmailDraftClient", lambda *a, **k: NS(ensure_authenticated=lambda: None))
+    monkeypatch.setattr(main, "update_stages", tracked)
+    out = runner.invoke(main.app, ["track", "--briefs", str(tmp_path / "t-briefs")])
+    assert out.exit_code == 0, out.output
+    assert [s for s in sent if s.startswith("seedreach: Ada at Useshiplog replied")]
+    assert (tmp_path / "t-briefs" / "useshiplog.com.md").exists()
+
+    # a quiet `track` (nothing new in the mailbox) still sends an alert that's due, e.g. one that failed before
+    _drafted(db, "later.dev", "d-later")
+    db.set_stage("later.dev", "replied", "manual", "2026-11-17T10:00:00+00:00")  # due, but not a change now
+    monkeypatch.setattr(main, "update_stages", lambda db_, gmail, can_read: [])
+    out = runner.invoke(main.app, ["track", "--briefs", str(tmp_path / "t-briefs")])
+    assert out.exit_code == 0 and "No changes." in out.output, out.output
+    assert [s for s in sent if s.startswith("seedreach: Later replied")]
+    assert (tmp_path / "t-briefs" / "later.dev.md").exists()
+
+    # `run`: the pipeline's tracker sees another reply; the same delivery happens after it
+    def pipe_track():
+        db.set_stage("acme.com", "replied", "mailbox", "2026-11-18T09:00:00+00:00", who="Bob")
+        return []
+
+    scraper, extractor = tools()
+    monkeypatch.setattr(main, "_pipeline", lambda db_, dry_run, **kw: NS(
+        run=lambda *a, **k: [], job_alerts=lambda: [], traces=[], track=pipe_track, follow_up=lambda: [],
+        db=db, profile=PROFILE, scraper=scraper, extractor=extractor))
+    out = runner.invoke(main.app, ["run", "--briefs", str(tmp_path / "r-briefs")])
+    assert out.exit_code == 0, out.output
+    assert [s for s in sent if s.startswith("seedreach: Bob at Acme replied")]
+    assert (tmp_path / "r-briefs" / "acme.com.md").exists() and db.reply_alerts_due() == []
+
+    # `brief`: the saved brief without an LLM call, then a fresh one with --new
+    assert runner.invoke(main.app, ["brief", "nodraft.dev"]).exit_code == 1
+    calls = len(seen)
+    out = runner.invoke(main.app, ["brief", "https://useshiplog.com/"])
+    assert out.exit_code == 0 and "Ada at Useshiplog replied" in out.output and len(seen) == calls
+    out = runner.invoke(main.app, ["brief", "useshiplog.com", "--new"])
+    assert out.exit_code == 0 and "Fresh take." in out.output
