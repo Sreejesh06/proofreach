@@ -9,6 +9,8 @@
     python main.py brief useshiplog.com
     python main.py mark useshiplog.com interview
     python main.py export --csv tracker.csv
+    python main.py sync-sheet
+    python main.py sync-streak --csv streak_import_boxes.csv
     python main.py followups --dry-run
     python main.py linkedin
 
@@ -41,6 +43,8 @@ from src.pipeline import Pipeline, Result
 from src.trace import Trace
 from src.followups import FollowUp, draft_followups
 from src.profile import ProfileError, load_profile
+from src.sheets_tracker import SheetsSyncError, reconcile_live_gmail, sync_google_sheet
+from src.streak_sync import DEFAULT_PIPELINE_NAME, STREAK_MCP_URL, StreakSyncError, sync_to_streak
 from src.tracker import Change, update_stages
 from src.utils import domain_of, linkedin_people_search, normalize_url
 
@@ -464,6 +468,83 @@ def export(csv: Path = typer.Option(..., "--csv", help="Where to write the CSV (
         writer.writerow(EXPORT_COLUMNS)
         writer.writerows([r[c] for c in EXPORT_COLUMNS] for r in rows)
     console.print(f"Wrote {len(rows)} compan{'y' if len(rows) == 1 else 'ies'} to {csv}")
+
+
+@app.command("sync-sheet")
+def sync_sheet(
+    sheet_id: Optional[str] = typer.Option(None, "--sheet-id", help="Google Sheet ID (defaults to GSHEET_TRACKER_ID in .env)."),
+    create: bool = typer.Option(False, "--create", help="Create a new private Google Sheet if no ID is configured."),
+    reconcile_gmail: bool = typer.Option(False, "--reconcile-gmail", help="Reconcile outreach.db with live Gmail CLI first."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Preview tracker rows and KPI counts without mutating Google Sheets."),
+) -> None:
+    """Sync outreach.db into the 2-tab Master Google Sheet (Pipeline Tracker + Dashboard & KPIs)."""
+    db_path = get_settings().db_path
+    try:
+        if reconcile_gmail and not dry_run:
+            g_counts = reconcile_live_gmail(db_path)
+            console.print(
+                f"[cyan]GMAIL    [/cyan] Reconciled live mailbox -> "
+                f"sent={g_counts['sent']}, scheduled={g_counts['scheduled']}, "
+                f"drafted={g_counts['drafted']}, replied={g_counts['replied']}, "
+                f"bounced={g_counts['bounced']}, linkedin={g_counts['linkedin_only']}"
+            )
+        res = sync_google_sheet(db_path, sheet_id, create_if_missing=create, dry_run=dry_run)
+    except SheetsSyncError as exc:
+        console.print(f"[red]Google Sheets sync failed:[/red] {escape(str(exc))}")
+        raise typer.Exit(1)
+
+    sc = res.stage_counts
+    mode = "[yellow]DRY RUN  [/yellow]" if dry_run else "[green]GSHEET   [/green]"
+    console.print(f"{mode} {res.spreadsheet_url}")
+    console.print(
+        f"Synced [bold]{res.total}[/bold] startups -> "
+        f"sent: [bold blue]{sc.get('sent', 0)}[/bold blue] · "
+        f"scheduled: [bold cyan]{sc.get('scheduled', 0)}[/bold cyan] · "
+        f"drafted: [bold yellow]{sc.get('drafted', 0)}[/bold yellow] · "
+        f"replied: [bold green]{sc.get('replied', 0) + sc.get('interview', 0) + sc.get('offer', 0)}[/bold green] · "
+        f"bounced: [bold red]{sc.get('bounced', 0)}[/bold red] · "
+        f"linkedin_only: [bold magenta]{sc.get('linkedin_only', 0)}[/bold magenta]"
+    )
+
+
+@app.command("sync-streak")
+def sync_streak(
+    csv: Optional[Path] = typer.Option(None, "--csv", help="Export Streak-ready CRM boxes CSV here (keep out of git)."),
+    json_payload: Optional[Path] = typer.Option(None, "--json-payload", help="Write Streak MCP structured JSON payload here."),
+    pipeline_name: str = typer.Option(DEFAULT_PIPELINE_NAME, "--pipeline-name", help="Streak pipeline name."),
+    api_sync: bool = typer.Option(True, "--api-sync/--no-api-sync", help="Sync directly to Streak REST API v1 when STREAK_API_KEY is set."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Preview Streak CRM sync without writing files or calling Streak API."),
+) -> None:
+    """Export Streak CRM pipeline CSV / MCP payloads and sync boxes via Streak REST API v1."""
+    db_path = get_settings().db_path
+    default_csv = csv if csv is not None else (Path("streak_import_boxes.csv") if not dry_run else None)
+    try:
+        summary = sync_to_streak(
+            db_path,
+            csv_path=default_csv,
+            json_payload_path=json_payload,
+            pipeline_name=pipeline_name,
+            api_sync=api_sync,
+            dry_run=dry_run,
+        )
+    except (StreakSyncError, ValueError) as exc:
+        console.print(f"[red]Streak sync failed:[/red] {escape(str(exc))}")
+        raise typer.Exit(1)
+
+    if summary.csv_path:
+        console.print(f"[green]STREAK CSV[/green] Wrote {summary.total_boxes} boxes -> {summary.csv_path}")
+    if json_payload and not dry_run:
+        console.print(f"[cyan]STREAK MCP[/cyan] Wrote MCP payload -> {json_payload}")
+    if summary.pipeline_key:
+        console.print(
+            f"[green]STREAK API[/green] Pipeline {escape(summary.pipeline_name)} ({summary.pipeline_key}): "
+            f"{summary.created} created, {summary.updated} updated"
+        )
+    else:
+        console.print(
+            f"[dim]Streak MCP ready at {STREAK_MCP_URL} (sign in via Antigravity -> MCP Servers -> streak; "
+            f"set STREAK_API_KEY in .env for headless REST sync).[/dim]"
+        )
 
 
 @app.command()
