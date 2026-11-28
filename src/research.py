@@ -67,9 +67,22 @@ SLOP_PATTERNS: tuple[str, ...] = (
     r"\bthat being said\b",
     r"\bi love how\b",
     r"\bloved reading\b",
+    r"\blove what you(?:'re| are) building\b",
+    r"\bhuge fan\b",
+    r"\bhope all is well\b",
+    r"\bwriting to express\b",
+    r"\bsupercharge(?:s|d)?\b",
+    r"\bworld[- ]class\b",
+    r"\bbest[- ]in[- ]class\b",
+    r"\bnext[- ]gen(?:eration)?\b",
+    r"\btransformative\b",
+    r"\belevate(?:s|d)?\b",
 )
 _SLOP_RE = re.compile("|".join(f"(?:{p})" for p in SLOP_PATTERNS), re.I)
-_URL_SPLIT_RE = re.compile(r"(https?://[^\s,;)>\]]+)")
+_URL_SPLIT_RE = re.compile(
+    r"((?:https?://|(?:www\.)?(?:github\.com|docs\.google\.com|gitlab\.com)/)[^\s,;)>\]]+)",
+    re.I,
+)
 _CALL_CTA_RE = re.compile(
     r"\b(call|chat|15[- ]?min|10[- ]?min|20[- ]?min|hop on|jump on|quick meet|sync this week|calendar)\b",
     re.I,
@@ -123,10 +136,60 @@ def to_lowercase_preserving_urls(text: str) -> str:
                 else:
                     out.append(part[:scheme_sep + 3].lower() + rest[:slash].lower() + rest[slash:])
             else:
-                out.append(part)
+                slash = part.find("/")
+                if slash == -1:
+                    out.append(part.lower())
+                else:
+                    out.append(part[:slash].lower() + part[slash:])
         else:
             out.append(part.lower())
     return "".join(out)
+
+
+_BULLET_LINE_RE = re.compile(r"^\s*(?:[-*•]|->|\d+[.)])\s+", re.M)
+_ROBOTIC_LABEL_RE = re.compile(r"^\s*(?:portfolio|github|linkedin|resume|links)\s*:", re.I | re.M)
+
+
+def audit_conversational_email(
+    subject: str,
+    body: str,
+    *,
+    min_words: int = 115,
+    max_words: int = 165,
+    require_gdoc_link: bool = False,
+) -> list[str]:
+    """Validate smooth, human, lowercase conversational flow with zero bullet dumps or AI slop."""
+    issues: list[str] = []
+    if not subject or len(subject) > 95:
+        issues.append("subject_length")
+    if has_uppercase_outside_urls(subject):
+        issues.append("subject_uppercase")
+    if has_uppercase_outside_urls(body):
+        issues.append("body_uppercase")
+    if "\u2014" in subject or "\u2014" in body or "\u2013" in subject or "\u2013" in body:
+        issues.append("em_or_en_dash")
+    if any(c in subject or c in body for c in "*#`"):
+        issues.append("markdown_chars")
+    subj_slop = find_slop_violations(subject)
+    if subj_slop:
+        issues.append(f"subject_slop:{','.join(subj_slop)}")
+    body_slop = find_slop_violations(body)
+    if body_slop:
+        issues.append(f"body_slop:{','.join(body_slop)}")
+    if _BULLET_LINE_RE.search(body):
+        issues.append("stiff_bullet_or_numbered_list")
+    if _ROBOTIC_LABEL_RE.search(body):
+        issues.append("robotic_link_labels")
+    if not has_call_cta(body):
+        issues.append("missing_call_cta")
+    if "intern" not in body.lower():
+        issues.append("missing_internship_ask")
+    if require_gdoc_link and "docs.google.com/document/d/" not in body:
+        issues.append("missing_gdoc_url")
+    wc = len(body.split())
+    if wc < min_words or wc > max_words:
+        issues.append(f"word_count:{wc}")
+    return issues
 
 
 def find_slop_violations(text: str) -> list[str]:
@@ -378,18 +441,27 @@ PART 1 — FOUNDER-FACING RESEARCH GOOGLE DOC (written directly BY Sreejesh FOR 
 - contribution_plan: 3 concrete Week 1-4 deliverables Sreejesh would ship as their intern, tying each bottleneck directly to a real project or upstream OSS fix from his profile (include exact repo URLs).
 - call_questions: 3 sharp architectural questions Sreejesh is curious to discuss on a 15-minute intro call.
 
-PART 2 — BESPOKE, NON-GENERIC, ALL-LOWERCASE INTERNSHIP COLD EMAIL:
-Vary `email_format_archetype` ("repo_issue_teardown", "architecture_bottleneck_bullets", "product_gap_memo", "launch_signal_bridge", "data_pipeline_audit") so emails never share a generic cookie-cutter layout.
+PART 2 — SMOOTH, CONVERSATIONAL, ALL-LOWERCASE INTERNSHIP COLD EMAIL (HOW SREEJESH ACTUALLY TYPES):
+Write like a sharp engineer casually typing a direct note to a founder — smooth, natural storytelling in short prose paragraphs that read effortlessly on a phone in 25 seconds. NEVER dump rigid bullet lists (`-`, `1)`, `->`) or mini spec walls into the email body; save structured breakdowns for the attached Google Doc proposal.
+
+Vary `email_format_archetype` across companies so no two emails share a cookie-cutter rhythm:
+- "repo_issue_teardown": open on a specific open repo/CLI/SDK behavior or edge case you traced, weave into a system Sreejesh built that solved the same failure mode, point to the attached note, and ask about joining as an intern.
+- "architecture_bottleneck_bullets": despite the legacy enum name, write smooth connected prose (zero bullets!) tracing a real state, latency, or concurrency boundary in their architecture directly to Sreejesh's shipped systems.
+- "product_gap_memo": start from a concrete user/workflow handoff in their live product (e.g. human takeover, schema sync, rollback) and tell a tight first-principles story of how you'd harden it in month one.
+- "launch_signal_bridge": hook into a concrete recent launch, changelog item, or HN thread and bridge naturally into what breaks next as volume scales and what Sreejesh has already shipped in that space.
+- "data_pipeline_audit": open on an ingestion, multimodal chunking, or reconciliation edge in their pipeline and connect naturally to Sreejesh's RAG, DSP, or ledger systems.
 
 STRICT EMAIL RULES (HARD CONSTRAINTS — VIOLATIONS ARE REJECTED):
-1. NO CAPS ANYWHERE: every word in `email_subject` and `email_body` MUST be 100% lowercase. Only https://... URLs keep path case.
-2. ZERO AI SLOP: never use flattery or AI clichés ("impressed", "thrilled", "fascinating", "love how", "hope this finds you", "delve", "seamless", "cutting-edge", "game-changer", "resonated", "passionate", "excited", "just reaching out", "furthermore", "moreover"). Never use em-dashes (—).
-3. PORTRAYAL, ATTACHED RESEARCH DOC & DIRECT INTERNSHIP ASK:
-   - Open immediately on a specific technical edge/bottleneck in their product, data pipeline, or architecture.
-   - Connect it to the 1-2 sharpest matching systems Sreejesh shipped for that exact `target_role_track` (with real URL).
-   - Explicitly mention that you wrote and attached a short research/engineering doc on their stack + how you'd ship on their team alongside your resume.
-   - Directly and clearly ask if they are open to taking you on as a `<target_role_track>` on their team and ask to schedule a quick 15-min call this week!
-4. PLAIN TEXT & TIGHT LENGTH: no markdown (*, #, or backticks). Keep `email_body` between 85 and 165 words, signed off casually with `sreejesh` and 2 links."""
+1. NO CAPS ANYWHERE: every word in `email_subject` and `email_body` MUST be 100% lowercase. Only URLs (`https://...` or `github.com/...`) keep path case.
+2. ZERO AI SLOP & ZERO BULLET DUMPS: never use flattery or AI clichés ("impressed", "thrilled", "fascinating", "love how", "love what you're building", "hope this finds you", "delve", "seamless", "cutting-edge", "game-changer", "resonated", "passionate", "excited", "just reaching out", "furthermore", "moreover", "supercharge", "world-class", "elevate"). Never use em-dashes (—) or en-dashes (–). Never use bullet lists (`- `, `-> `, `1) `) or stiff link labels (`portfolio:`, `github:`).
+3. NATURAL 4-BEAT CONVERSATIONAL FLOW (115-165 WORDS TOTAL):
+   - Casual direct opener (`hey <first_name>,`) naming the exact workflow, doc, repo, or architecture piece you were looking at — vary openings naturally ("spent some time reading through...", "was digging into how...", "went down a rabbit hole on...", "looked closely at how...", "saw your recent rollout of...").
+   - Smooth prose bridge from a real technical edge/bottleneck in their stack straight into 1-2 systems Sreejesh actually built (with exact URLs, e.g. `drake` https://github.com/Bit-Aura/drake, `contextops` https://github.com/Sreejesh06/contextOps, `finance-rag` https://github.com/Sreejesh06/Finance-Rag, `kaaval` https://github.com/Sreejesh06/Kaaval, `aegis` https://aegis-alpha-ebon.vercel.app, `643+ cncf & linux foundation commits` across kubernetes/headlamp/kubescape, `iit bombay fossee research intern`).
+   - Natural pointer to the attached highlighted engineering note + resume, plus a direct, clear ask to join their team as a `<target_role_track>` ("backend engineering intern", "full-stack engineering intern", "ai agents engineering intern", or "data science & ml intern").
+   - Low-friction 15-minute call CTA ("open to a quick 15-min call sometime this week to jam on <specific piece>?") and a clean lowercase sign-off:
+     sreejesh
+     sreejesh06.me | github.com/Sreejesh06
+4. PLAIN TEXT & TIGHT LENGTH: no markdown (*, #, or backticks). Keep `email_body` between 115 and 165 words."""
 
 
 class CompanyResearch(BaseModel):
@@ -529,7 +601,8 @@ class CompanyResearcher:
         size_context = f"\nCompany size / funding signal: {size}" if size else ""
 
         prompt = (
-            f"Research {company.company_name} ({page.domain}) and write a bespoke lowercase cold email.\n"
+            f"Research {company.company_name} ({page.domain}) and write a smooth, conversational, "
+            f"100% lowercase cold email in natural prose paragraphs (zero bullet lists, zero AI slop).\n"
             f"Extracted summary: {company.one_line_summary}\n"
             f"Primary domain: {company.core_domain} | Stage: {company.stage}\n"
             f"Founder to address: {founder_full} (suggested lowercase greeting: '{greeting_hint}')"
