@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 40" width="210" height="40" fill="none">
+  <rect x="2" y="4" width="32" height="32" rx="8" fill="#161615"/>
+  <path d="M10 13.5H26M10 20H22M10 26.5H17" stroke="#ECE9E1" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="24.5" cy="26.5" r="2.4" fill="#7EC2A8"/>
+  <text x="44" y="26" fill="#191918" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.4">proofreach</text>
+</svg>
