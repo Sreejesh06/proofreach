@@ -2,6 +2,13 @@
 
 All notable changes to `proofreach` are documented in this file.
 
+## [1.2.0] - 2026-11-29
+
+### Added
+- **Bauhaus & Risograph Design System (`src/studio.py`, `docs/site/index.html`, `main.py export-site`):** Rebuilt all localhost Studio routes (`/`, `/overview`, `/triage`, `/pipeline`, `/slop-check`) and added `proofreach export-site` using warm newsprint (`#f0e9d8`) and charcoal (`#12110f`) surfaces, `3px`/`2px` architectural ink rules, `[ BRACKETED MONO ]` navigation, `32x32` `1.6px` round-cap SVG icons, procedural Bayer 4x4 pixel-dithered `<canvas>` signal rings, keyboard shortcuts (`?`), inline CSRF-protected stage updates (`/api/stage/update`), and live `<15ms` `no-ai-slop` inspection (`/api/check-slop`).
+- **Offline SIL OFL Webfonts (`src/static/fonts/`, `docs/site/fonts/`, `pyproject.toml`):** Vendored variable `AtkinsonHyperlegibleNext.woff2` and `AtkinsonHyperlegibleMono.woff2` with their SIL Open Font License (`OFL.txt` / `LICENSE`), served locally under `font-src 'self'` CSP with zero external font requests.
+- **5th Typst Engineering Note Theme (`src/themes/bauhaus_riso.typ`, `src/pdf_renderer.py`):** Added `--theme bauhaus_riso` (and the 5th Studio PDF tab) compiling 1-page engineering notes on warm `#f0e9d8` newsprint with spine-linked circular `01`-`05` section badges inside the isolated Typst sandbox.
+
 ## [1.1.0] - 2026-11-29
 
 ### Added

@@ -1,0 +1,2992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#f0e9d8" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#12110f" media="(prefers-color-scheme: dark)" />
+  <meta name="csrf-token" content="static-preview" />
+  <title>proofreach · proof-of-work startup outreach engine</title>
+  <style>
+    @font-face {
+      font-family: "Atkinson Hyperlegible Next";
+      src: url("./fonts/AtkinsonHyperlegibleNext.woff2") format("woff2");
+      font-weight: 200 800;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Atkinson Hyperlegible Mono";
+      src: url("./fonts/AtkinsonHyperlegibleMono.woff2") format("woff2");
+      font-weight: 200 800;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root, [data-theme="light"] {
+      color-scheme: light dark;
+      --paper: #f0e9d8;
+      --surface-1: #ebe3cf;
+      --surface-2: #e3dac3;
+      --inset: #f7f2e6;
+      --ink: #141412;
+      --muted: #5d584e;
+      --red: #d0291c;
+      --blue: #1f45a6;
+      --yellow: #f2b51c;
+      --sage: #2d6a4f;
+      --on-red: #f8f2e4;
+      --on-blue: #f8f2e4;
+      --on-yellow: #141412;
+      --on-sage: #f8f2e4;
+      --logo: #1f45a6;
+      --machine: #8d877a;
+      --night: #12110f;
+      --riso-ghost: #1f45a642;
+      --hairline: color-mix(in srgb, var(--ink) 22%, transparent);
+      --hairline-soft: color-mix(in srgb, var(--ink) 14%, transparent);
+      --text: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+      --mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+      --u: clamp(1rem, 1.05vw, 1.2rem);
+      --rule: 3px;
+      --pad: clamp(1rem, 2vw, 1.75rem);
+      --ease: cubic-bezier(.22, .7, .2, 1);
+      --riso-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .08 0 0 0 0 .08 0 0 0 0 .07 0 0 0 1.6 -.82'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:where(:not([data-theme="light"])) {
+        --paper: #12110f;
+        --surface-1: #181714;
+        --surface-2: #211f1b;
+        --inset: #0d0c0a;
+        --ink: #efe8d6;
+        --muted: #a59f91;
+        --red: #f0533f;
+        --blue: #6684ff;
+        --yellow: #f5c442;
+        --sage: #52b788;
+        --on-red: #12110f;
+        --on-blue: #12110f;
+        --on-yellow: #12110f;
+        --on-sage: #12110f;
+        --logo: #6684ff;
+        --machine: #6b665c;
+        --night: #12110f;
+        --riso-ghost: #f0533f4d;
+      }
+    }
+
+    [data-theme="dark"] {
+      --paper: #12110f;
+      --surface-1: #181714;
+      --surface-2: #211f1b;
+      --inset: #0d0c0a;
+      --ink: #efe8d6;
+      --muted: #a59f91;
+      --red: #f0533f;
+      --blue: #6684ff;
+      --yellow: #f5c442;
+      --sage: #52b788;
+      --on-red: #12110f;
+      --on-blue: #12110f;
+      --on-yellow: #12110f;
+      --on-sage: #12110f;
+      --logo: #6684ff;
+      --machine: #6b665c;
+      --night: #12110f;
+      --riso-ghost: #f0533f4d;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--paper);
+      color: var(--ink);
+      font: 400 1rem/1.5 var(--text);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-x: hidden;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      pointer-events: none;
+      background-image: var(--riso-grain);
+      opacity: .34;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:where(:not([data-theme="light"])) body::after {
+        opacity: .22;
+        filter: invert();
+      }
+    }
+    [data-theme="dark"] body::after {
+      opacity: .22;
+      filter: invert();
+    }
+
+    ::selection {
+      background: var(--yellow);
+      color: var(--on-yellow);
+    }
+
+    a {
+      color: inherit;
+      text-underline-offset: .2em;
+      text-decoration-thickness: 1px;
+    }
+    a:hover { text-decoration-thickness: 2px; }
+    :focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 3px;
+    }
+
+    .tabular, .mono, kbd, .badge, .kpi-num {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    .ico {
+      width: 1.15rem;
+      height: 1.15rem;
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      vertical-align: -0.2em;
+    }
+
+    /* ── Outer Architectural Frame & Top Poster Chrome Bar (.bar) ────────── */
+    .app-frame {
+      margin: clamp(.45rem, 1.2vw, 1.1rem);
+      border: var(--rule) solid var(--ink);
+      background: var(--ink);
+      display: flex;
+      flex-direction: column;
+      gap: var(--rule);
+    }
+
+    .bar {
+      background: var(--paper);
+      padding: calc(.52 * var(--pad)) var(--pad);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .85rem 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .brand-home {
+      display: inline-flex;
+      align-items: center;
+      gap: .6rem;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 1.08rem;
+      letter-spacing: -0.03em;
+    }
+
+    .brand-mark {
+      width: 2rem;
+      height: 2rem;
+      display: block;
+      flex: none;
+    }
+    .brand-mark .plane-main {
+      fill: var(--logo);
+      transition: transform 150ms var(--ease);
+    }
+    .brand-mark .plane-signal {
+      fill: var(--red);
+      transition: transform 150ms var(--ease);
+    }
+    .brand-mark .plane-wedge {
+      fill: var(--yellow);
+      transition: transform 150ms var(--ease);
+    }
+    .brand-home:hover .plane-signal { transform: translate(2px, -2px); }
+    .brand-home:hover .plane-wedge { transform: translate(-2px, 2px); }
+
+    .guardrail-tag {
+      font: 400 11.5px/1.3 var(--mono);
+      padding: 3px 8px;
+      border: 1px solid var(--hairline);
+      background: var(--surface-1);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .bar-nav {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: .35rem .75rem;
+      font: 400 12.5px/1.45 var(--mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .nav-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      letter-spacing: inherit;
+      text-transform: inherit;
+      text-decoration: none;
+      padding: 4px 4px;
+      cursor: pointer;
+      min-height: 32px;
+      display: inline-flex;
+      align-items: center;
+      gap: .3em;
+      transition: background-color 120ms var(--ease), color 120ms var(--ease);
+    }
+    .nav-btn::before { content: "["; color: var(--muted); margin-right: .22em; }
+    .nav-btn::after { content: "]"; color: var(--muted); margin-left: .22em; }
+    .nav-btn:hover {
+      background: var(--yellow);
+      color: var(--on-yellow);
+    }
+    .nav-btn:hover::before, .nav-btn:hover::after { color: inherit; }
+    .nav-btn[aria-current="page"] {
+      background: var(--ink);
+      color: var(--paper);
+      font-weight: 700;
+    }
+    .nav-btn[aria-current="page"]::before, .nav-btn[aria-current="page"]::after { color: inherit; }
+
+    @keyframes cta-poster-blink {
+      0%, 49.9% { background: var(--red); color: var(--on-red); }
+      50%, 100% { background: var(--yellow); color: var(--on-yellow); }
+    }
+
+    .nav-cta {
+      background: var(--red);
+      color: var(--on-red);
+      font-weight: 700;
+      padding: 4px 8px;
+      text-decoration: none;
+      min-height: 32px;
+      display: inline-flex;
+      align-items: center;
+      transition: background-color 120ms var(--ease), color 120ms var(--ease);
+    }
+    .nav-cta::before { content: "["; opacity: .78; margin-right: .28em; }
+    .nav-cta::after { content: "]"; opacity: .78; margin-left: .28em; }
+    html[data-active-view="overview"] .nav-cta {
+      animation: 2s step-end infinite cta-poster-blink;
+    }
+    .nav-cta:hover {
+      background: var(--blue);
+      color: var(--on-blue);
+      animation: none !important;
+    }
+    .nav-cta:hover::before, .nav-cta:hover::after { color: inherit; opacity: 1; }
+
+    .edu-banner {
+      background: var(--yellow);
+      color: var(--on-yellow);
+      padding: 8px var(--pad);
+      font: 700 12.5px/1.4 var(--mono);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ── Route 1: [ OVERVIEW ] Full 12-Col tilo.so Poster Grid ───────────── */
+    .poster-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: var(--rule);
+      background: var(--ink);
+      font-size: var(--u);
+    }
+
+    .cell {
+      min-width: 0;
+      padding: var(--pad);
+      background: var(--paper);
+      grid-column: 1 / -1;
+      position: relative;
+    }
+
+    .mark-cell {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(180px, .9fr);
+      align-items: center;
+      gap: clamp(1rem, 2.4vw, 2.2rem);
+      padding-block: calc(1.35 * var(--pad));
+    }
+
+    .hero-kicker {
+      font: 400 calc(.76 * var(--u))/1.4 var(--mono);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      margin: 0 0 .65rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4rem 1rem;
+    }
+
+    .hero-display {
+      font: 800 calc(4.6 * var(--u))/.96 var(--text);
+      letter-spacing: -0.045em;
+      text-wrap: balance;
+      text-shadow: 2px 1.5px 0 var(--riso-ghost);
+      margin: 0 0 .75rem;
+    }
+
+    .hero-summary {
+      font: 400 calc(1.02 * var(--u))/1.48 var(--text);
+      color: var(--muted);
+      max-width: 48ch;
+      text-wrap: pretty;
+      margin: 0 0 1.1rem;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .65rem;
+    }
+
+    .btn-brutal {
+      appearance: none;
+      border: 2px solid var(--ink);
+      background: var(--red);
+      color: var(--on-red);
+      font: 700 13px/1.2 var(--mono);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-decoration: none;
+      padding: 10px 14px;
+      min-height: 38px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      box-shadow: 6px 6px 0 var(--ink);
+      transition: transform 120ms var(--ease), box-shadow 120ms var(--ease), background-color 120ms var(--ease), color 120ms var(--ease);
+    }
+    .btn-brutal:hover {
+      background: var(--blue);
+      color: var(--on-blue);
+    }
+    .btn-brutal:active {
+      transform: translate(3px, 3px);
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+
+    .btn-outline {
+      appearance: none;
+      border: 2px solid var(--ink);
+      background: var(--surface-1);
+      color: var(--ink);
+      font: 700 12.5px/1.2 var(--mono);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-decoration: none;
+      padding: 8px 12px;
+      min-height: 36px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 120ms var(--ease), color 120ms var(--ease);
+    }
+    .btn-outline:hover {
+      background: var(--yellow);
+      color: var(--on-yellow);
+    }
+
+    .signal-ring-wrap {
+      position: relative;
+      width: min(100%, 290px);
+      aspect-ratio: 1;
+      justify-self: center;
+      cursor: crosshair;
+    }
+    .signal-ring-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+    }
+    .ring-peek {
+      margin-top: .55rem;
+      padding: .55rem .7rem;
+      background: var(--inset);
+      border: 2px solid var(--ink);
+      box-shadow: 6px 6px 0 var(--ink);
+      font: 400 12px/1.4 var(--mono);
+    }
+    .ring-peek-top {
+      display: flex;
+      justify-content: space-between;
+      gap: .5rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .ring-peek-sig {
+      color: var(--muted);
+      margin-top: .2rem;
+      overflow-wrap: anywhere;
+    }
+
+    .art-cell {
+      min-height: 18rem;
+      padding: 0;
+      overflow: hidden;
+      background: var(--surface-1);
+    }
+    .art-cell canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      position: absolute;
+      inset: 0;
+    }
+
+    .sub-cell {
+      background: var(--red);
+      color: var(--on-red);
+      display: flex;
+      align-items: center;
+    }
+    .sub-copy {
+      font: 700 calc(1.25 * var(--u))/1.22 var(--text);
+      letter-spacing: -0.015em;
+      text-wrap: balance;
+      margin: 0;
+    }
+
+    .notes-cell {
+      display: flex;
+      align-items: center;
+    }
+    .notes-layout {
+      width: 100%;
+      display: grid;
+      gap: .75rem;
+    }
+    .dither-legend {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .65rem 1.4rem;
+      font: 400 calc(.8 * var(--u))/1.4 var(--mono);
+      color: var(--muted);
+    }
+    .dither-key {
+      width: 4.5rem;
+      height: .8rem;
+      image-rendering: pixelated;
+      border: 1px solid var(--ink);
+      display: inline-block;
+    }
+    .notes-kpis {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem 1.25rem;
+      font: 700 calc(.9 * var(--u))/1.4 var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .step {
+      --node: calc(2.5 * var(--u));
+      --thread: 4px;
+      grid-column: 1 / -1;
+      display: grid;
+      gap: var(--rule);
+      background: var(--ink);
+      position: relative;
+    }
+    .step::before {
+      content: "";
+      z-index: 2;
+      position: absolute;
+      left: calc(var(--pad) + var(--node) / 2 - var(--thread) / 2);
+      top: calc(-1 * var(--rule));
+      bottom: calc(-1 * var(--rule));
+      width: var(--thread);
+      background: var(--red);
+      pointer-events: none;
+    }
+    .step.end::before {
+      height: calc(var(--rule) + var(--pad) + var(--node) / 2);
+      bottom: auto;
+    }
+    .spine {
+      display: flex;
+      align-items: center;
+      align-content: flex-start;
+      gap: .9rem;
+      flex-wrap: wrap;
+    }
+    .node {
+      z-index: 3;
+      width: var(--node);
+      height: var(--node);
+      border-radius: 50%;
+      background: var(--red);
+      color: var(--on-red);
+      font: 700 calc(.8 * var(--u))/1 var(--mono);
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+    .step.end .node {
+      width: calc(var(--node) * .58);
+      height: calc(var(--node) * .58);
+      margin: calc(var(--node) * .21);
+      border-radius: 0;
+    }
+    .spine-label {
+      font: 700 calc(1.2 * var(--u))/1.2 var(--text);
+      letter-spacing: -0.015em;
+      margin: 0;
+    }
+
+    .lead-cell {
+      background: var(--yellow);
+      color: var(--on-yellow);
+    }
+    .lead-cell .lead {
+      font: 700 calc(2.2 * var(--u))/1.1 var(--text);
+      letter-spacing: -0.025em;
+      max-width: 22ch;
+      text-wrap: balance;
+      text-shadow: 2px 1.5px #d0291c38;
+      margin: 0;
+    }
+
+    .principles-intro {
+      font-size: calc(1.05 * var(--u));
+      max-width: 58ch;
+      text-wrap: pretty;
+      margin: 0 0 1rem;
+      color: var(--muted);
+    }
+    .beliefs {
+      border-top: var(--rule) solid var(--ink);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .beliefs li {
+      border-bottom: 1px solid var(--hairline);
+      font-size: calc(1.12 * var(--u));
+      line-height: 1.38;
+      padding: .78em 0;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .beliefs li:last-child { border-bottom: 0; }
+    .beliefs canvas {
+      width: 31px;
+      height: 31px;
+      flex: none;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    .where-cell {
+      background: var(--blue);
+      color: var(--on-blue);
+    }
+    .rows {
+      font: 400 calc(.92 * var(--u))/1.5 var(--mono);
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: .55em 1.4em;
+      margin: 0;
+    }
+    .rows dt {
+      text-transform: lowercase;
+      letter-spacing: 0.05em;
+      opacity: .82;
+    }
+    .rows dt::after { content: " ··"; }
+    .rows dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .rows a, .rows button.link-jump {
+      appearance: none;
+      border: 0;
+      background: none;
+      padding: 0;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: .2em;
+      text-decoration-thickness: 1px;
+    }
+    .rows a:hover, .rows button.link-jump:hover {
+      text-decoration-thickness: 2px;
+      background: var(--yellow);
+      color: var(--on-yellow);
+    }
+
+    .credits-copy {
+      font: 400 calc(.82 * var(--u))/1.6 var(--mono);
+      color: var(--muted);
+      max-width: 66ch;
+      text-wrap: pretty;
+      margin: 0;
+    }
+
+    .foot {
+      background: var(--night);
+      color: #9e9889;
+      padding: calc(1.15 * var(--pad)) var(--pad) calc(2.4 * var(--pad));
+      position: relative;
+      overflow: hidden;
+    }
+    .ascii-mark {
+      font: 400 clamp(9px, calc(.66 * var(--u)), 12.5px)/1.15 var(--mono);
+      white-space: pre;
+      margin: 0;
+      max-width: 100%;
+      overflow: hidden;
+      cursor: ew-resize;
+      user-select: none;
+    }
+    .ascii-mark .d { color: #4a463f; }
+    .ascii-mark .r { color: #f0533f; }
+    .ascii-mark .b { color: #6684ff; }
+    .ascii-mark .y { color: #f5c442; }
+    .ascii-mark .p { color: #efe8d6; }
+    .foot-bar {
+      margin-top: .9rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .5rem 1rem;
+      font: 400 12px/1.4 var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .foot-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .35rem .9rem;
+    }
+    .foot-links a {
+      color: #efe8d6;
+      text-decoration: none;
+    }
+    .foot-links a::before { content: "["; color: #9e9889; margin-right: .25em; }
+    .foot-links a::after { content: "]"; color: #9e9889; margin-left: .25em; }
+    .foot-links a:hover {
+      background: var(--yellow);
+      color: var(--on-yellow);
+    }
+    .foot-links a:hover::before, .foot-links a:hover::after { color: inherit; }
+
+    /* ── Extrapolated Operational Views ([ TRIAGE ], [ PIPELINE ], [ SLOP CHECK ]) */
+    .op-view {
+      background: var(--paper);
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100vh - 118px);
+    }
+
+    .op-subbar {
+      background: var(--surface-1);
+      border-bottom: 1px solid var(--hairline);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+    }
+    .op-title-group {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+    }
+    .op-title {
+      font: 700 22px/1.15 var(--text);
+      letter-spacing: -0.025em;
+      margin: 0;
+    }
+    .op-subtitle {
+      font: 400 12.5px/1.4 var(--mono);
+      color: var(--muted);
+    }
+
+    .mobile-pane-tabs {
+      display: none;
+      background: var(--surface-1);
+      border-bottom: 1px solid var(--hairline);
+      padding: 6px 12px;
+      gap: 6px;
+    }
+    .mobile-pane-btn {
+      flex: 1;
+      min-height: 36px;
+      border: 1px solid var(--ink);
+      background: var(--inset);
+      color: var(--ink);
+      font: 700 12px/1 var(--mono);
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .mobile-pane-btn.active {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .studio-main {
+      display: grid;
+      grid-template-columns: 264px minmax(360px, 1fr) 430px;
+      flex: 1;
+      min-height: 620px;
+    }
+
+    .pane {
+      background: var(--surface-1);
+      border-right: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+    .pane-center { background: var(--paper); }
+    .pane:last-child { border-right: 0; }
+
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--hairline);
+      font: 700 11.5px/1.3 var(--mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: var(--surface-1);
+    }
+
+    .filter-strip {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--hairline-soft);
+      background: var(--inset);
+    }
+    .chip-btn {
+      appearance: none;
+      border: 1px solid var(--hairline);
+      background: var(--paper);
+      color: var(--muted);
+      font: 400 11.5px/1.2 var(--mono);
+      padding: 4px 8px;
+      min-height: 28px;
+      cursor: pointer;
+      transition: background-color 120ms var(--ease), color 120ms var(--ease);
+    }
+    .chip-btn:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+    .chip-btn.active {
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+      font-weight: 700;
+    }
+
+    .queue-list {
+      overflow-y: auto;
+      flex: 1;
+    }
+    .queue-row {
+      padding: 12px 16px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--hairline-soft);
+      border-left: 3px solid transparent;
+      transition: background-color 120ms var(--ease);
+    }
+    .queue-row:hover { background: var(--surface-2); }
+    .queue-row.active {
+      background: var(--inset);
+      border-left-color: var(--red);
+    }
+    .queue-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 5px;
+    }
+    .queue-domain {
+      font: 400 11.5px/1.3 var(--mono);
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .badge-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      font: 700 11px/1.35 var(--mono);
+      border: 1px solid var(--hairline);
+      white-space: nowrap;
+    }
+    .badge-blue {
+      background: color-mix(in srgb, var(--blue) 14%, var(--paper));
+      color: var(--blue);
+      border-color: color-mix(in srgb, var(--blue) 35%, transparent);
+    }
+    .badge-yellow {
+      background: var(--yellow);
+      color: var(--on-yellow);
+      border-color: var(--ink);
+    }
+    .badge-red {
+      background: var(--red);
+      color: var(--on-red);
+      border-color: var(--ink);
+    }
+    .badge-sage {
+      background: color-mix(in srgb, var(--sage) 15%, var(--paper));
+      color: var(--sage);
+      border-color: color-mix(in srgb, var(--sage) 38%, transparent);
+    }
+    .badge-neutral {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
+
+    .editor-scroll {
+      padding: 16px 20px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    label.field-lbl {
+      display: block;
+      font: 700 12px/1.35 var(--text);
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+    .field-sub {
+      font: 400 11.5px/1.3 var(--mono);
+      color: var(--muted);
+      margin-left: 4px;
+    }
+    input.pr-input, textarea.pr-textarea, select.pr-select {
+      width: 100%;
+      background: var(--inset);
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+      border-radius: 0;
+      padding: 8px 10px;
+      font: 400 13.5px/1.45 var(--text);
+      transition: border-color 120ms var(--ease), box-shadow 120ms var(--ease);
+    }
+    input.pr-input.mono, textarea.pr-textarea {
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    textarea.pr-textarea {
+      min-height: 210px;
+      resize: vertical;
+      flex: 1;
+    }
+    input.pr-input:focus, textarea.pr-textarea:focus, select.pr-select:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+
+    .recipient-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 10px;
+    }
+
+    .meter-card {
+      background: var(--surface-1);
+      border: 1px solid var(--hairline);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .kpi-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .kpi-num {
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+
+    .hint-box {
+      padding: 8px 12px;
+      border-left: 3px solid var(--red);
+      background: var(--surface-1);
+      font: 400 12px/1.45 var(--mono);
+      color: var(--ink);
+    }
+    .hint-box.warn { border-left-color: var(--yellow); }
+
+    .editor-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    .preview-wrap {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+    }
+    .theme-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+      background: var(--inset);
+      padding: 4px;
+      border: 1.5px solid var(--ink);
+    }
+    .theme-tab {
+      appearance: none;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 6px 4px;
+      min-height: 32px;
+      font: 400 11px/1.15 var(--mono);
+      cursor: pointer;
+      text-align: center;
+      transition: background-color 120ms var(--ease), color 120ms var(--ease);
+    }
+    .theme-tab:hover {
+      background: var(--yellow);
+      color: var(--on-yellow);
+    }
+    .theme-tab.active {
+      background: var(--ink);
+      color: var(--paper);
+      font-weight: 700;
+    }
+
+    .pdf-sheet {
+      flex: 1;
+      min-height: 300px;
+      background: #f8f5ec;
+      border: 1.5px solid var(--ink);
+      border-radius: 4px;
+      box-shadow: 0 12px 30px -22px color-mix(in srgb, var(--ink) 45%, transparent);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .pdf-frame {
+      flex: 1;
+      width: 100%;
+      min-height: 300px;
+      border: 0;
+      background: #ffffff;
+    }
+
+    /* ── Route 3: [ PIPELINE ] Master Startup Table ──────────────────────── */
+    .table-toolbar {
+      padding: 12px 18px;
+      background: var(--paper);
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+    }
+    .search-box {
+      position: relative;
+      width: min(340px, 100%);
+    }
+    .table-scroll {
+      overflow-x: auto;
+      flex: 1;
+    }
+    table.pr-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    .pr-table th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--surface-1);
+      color: var(--muted);
+      font: 700 11px/1.3 var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 2px solid var(--ink);
+      white-space: nowrap;
+    }
+    .pr-table td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--hairline-soft);
+      vertical-align: middle;
+    }
+    .pr-table tbody tr:hover {
+      background: var(--surface-2);
+    }
+    .stage-select {
+      width: auto;
+      min-width: 122px;
+      padding: 5px 8px;
+      min-height: 32px;
+      font: 700 11.5px/1.2 var(--mono);
+      background: var(--inset);
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+    }
+
+    /* ── Route 4: [ SLOP CHECK ] Interactive Inspector ───────────────────── */
+    .slop-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      flex: 1;
+      min-height: 540px;
+    }
+    .slop-col {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      border-right: 1px solid var(--hairline);
+      min-width: 0;
+    }
+    .slop-col:last-child {
+      border-right: 0;
+      background: var(--surface-1);
+    }
+    .finding-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .finding-card {
+      background: var(--paper);
+      border: 1.5px solid var(--ink);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .finding-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .finding-quote {
+      font: 400 12.5px/1.5 var(--mono);
+      background: var(--inset);
+      border-left: 3px solid var(--red);
+      padding: 6px 10px;
+      overflow-wrap: anywhere;
+    }
+    .finding-fix {
+      font: 400 13px/1.45 var(--text);
+      color: var(--ink);
+    }
+
+    /* ── Empty State, Footer Status Bar, Modal & Toast ───────────────────── */
+    .empty-state {
+      padding: 28px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+    .empty-state canvas {
+      width: 48px;
+      height: 48px;
+      image-rendering: pixelated;
+      border: 1.5px solid var(--ink);
+    }
+    .empty-cmd {
+      font: 400 12px/1.45 var(--mono);
+      background: var(--inset);
+      color: var(--ink);
+      border: 1px solid var(--ink);
+      padding: 6px 10px;
+      max-width: 100%;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .status-strip {
+      background: var(--surface-1);
+      padding: 8px var(--pad);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      font: 400 11.5px/1.4 var(--mono);
+      color: var(--muted);
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      font-size: 10.5px;
+      background: var(--inset);
+      border: 1px solid var(--ink);
+      color: var(--ink);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: color-mix(in srgb, var(--night) 62%, transparent);
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+    }
+    .modal-card {
+      width: min(520px, 100%);
+      background: var(--paper);
+      color: var(--ink);
+      border: var(--rule) solid var(--ink);
+      box-shadow: 6px 6px 0 var(--ink);
+      padding: 20px;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .shortcut-dl {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 8px 16px;
+      margin: 0;
+      font-size: 13.5px;
+    }
+    .shortcut-dl dt { font-family: var(--mono); }
+    .shortcut-dl dd { margin: 0; color: var(--muted); }
+
+    .toast {
+      position: fixed;
+      right: 1.25rem;
+      bottom: 1.25rem;
+      z-index: 85;
+      background: var(--paper);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      box-shadow: 6px 6px 0 var(--ink);
+      padding: 10px 14px;
+      font: 700 12.5px/1.35 var(--mono);
+      max-width: min(380px, calc(100vw - 2.5rem));
+    }
+
+    /* ── Desktop (>=1000px), Tablet (680-999px), Mobile (<=679px) ────────── */
+    @media (width >= 1000px) {
+      .poster-grid { --rule: 3px; grid-auto-flow: dense; }
+      .mark-cell { grid-column: 1 / span 8; }
+      .art-cell { grid-column: 9 / span 4; }
+      .sub-cell { grid-column: 1 / span 4; }
+      .notes-cell { grid-column: 5 / span 8; }
+      .step { grid-template-columns: subgrid; }
+      .step .spine { grid-column: 1 / span 4; margin-top: calc(-1 * var(--rule)); }
+      .step .spine + .cell { grid-column: 5 / span 8; }
+    }
+
+    @media (width >= 680px) and (width <= 999px) {
+      .app-frame { --rule: 2.5px; }
+      .poster-grid { --rule: 2.5px; grid-auto-flow: dense; }
+      .mark-cell { grid-column: 1 / span 7; grid-template-columns: 1fr; }
+      .art-cell { grid-column: 8 / span 5; min-height: 14rem; }
+      .sub-cell { grid-column: 1 / span 5; }
+      .notes-cell { grid-column: 6 / span 7; }
+      .step { grid-template-columns: subgrid; }
+      .step .spine { grid-column: 1 / span 3; margin-top: calc(-1 * var(--rule)); }
+      .step .spine + .cell { grid-column: 4 / span 9; }
+      .hero-display { font-size: calc(3.6 * var(--u)); }
+      .lead-cell .lead { font-size: calc(1.8 * var(--u)); }
+      .mobile-pane-tabs { display: flex; }
+      .studio-main { grid-template-columns: 1fr; min-height: 0; }
+      .studio-main .pane { border-right: 0; display: none; }
+      .studio-main .pane.mobile-active { display: flex; }
+      .slop-grid { grid-template-columns: 1fr; }
+      .slop-col { border-right: 0; border-bottom: 1px solid var(--hairline); }
+    }
+
+    @media (width <= 679px) {
+      .app-frame {
+        --rule: 2px;
+        --pad: clamp(.95rem, 4.2vw, 1.25rem);
+        margin: 0;
+        border-left: 0;
+        border-right: 0;
+      }
+      .bar { gap: .55rem; }
+      .guardrail-tag { display: none; }
+      .bar-nav {
+        width: 100%;
+        justify-content: flex-start;
+        font-size: 11.5px;
+        gap: .3rem .5rem;
+      }
+      .nav-btn, .nav-cta {
+        min-height: 36px;
+        padding-inline: 6px;
+      }
+      .nav-btn::before, .nav-btn::after, .nav-cta::before, .nav-cta::after { content: none; }
+      .mark-cell { grid-template-columns: 1fr; }
+      .hero-display { font-size: calc(3.1 * var(--u)); }
+      .art-cell { aspect-ratio: 16 / 10; min-height: 0; }
+      .step { display: block; }
+      .step::before, .step > .spine { display: none; }
+      .lead-cell .lead { font-size: calc(1.6 * var(--u)); }
+      .rows { font-size: .86rem; gap: .5em 1em; }
+      .mobile-pane-tabs { display: flex; }
+      .studio-main { grid-template-columns: 1fr; min-height: 0; }
+      .studio-main .pane { border-right: 0; display: none; }
+      .studio-main .pane.mobile-active { display: flex; }
+      .recipient-grid { grid-template-columns: 1fr; }
+      .theme-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .slop-grid { grid-template-columns: 1fr; }
+      .slop-col { border-right: 0; border-bottom: 1px solid var(--hairline); }
+      .btn-brutal, .btn-outline, .chip-btn, .stage-select { min-height: 36px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Shared 32x32 1.6px round-cap/join vector sprite extracted & harmonized with tilo.so -->
+  <svg hidden aria-hidden="true">
+    <defs>
+      <symbol id="strip-files" viewBox="0 0 32 32">
+        <path d="M4 10V7Q4 5 6 5H13L16 9H26Q28 9 28 11V25Q28 27 26 27H6Q4 27 4 25Z"></path>
+        <path d="M4 13H28"></path>
+      </symbol>
+      <symbol id="strip-text" viewBox="0 0 32 32">
+        <path d="M9 4H24Q26 4 26 6V26Q26 28 24 28H9Q7 28 7 26V6Q7 4 9 4Z"></path>
+        <path d="M12 11H21M12 16H21M12 21H17"></path>
+      </symbol>
+      <symbol id="strip-web" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="12"></circle>
+        <ellipse cx="16" cy="16" rx="5" ry="12"></ellipse>
+        <path d="M4 16H28M7 9H25M7 23H25"></path>
+      </symbol>
+      <symbol id="strip-radar" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="12"></circle>
+        <circle cx="16" cy="16" r="6"></circle>
+        <path d="M16 16L24.5 7.5"></path>
+      </symbol>
+      <symbol id="strip-mail" viewBox="0 0 32 32">
+        <rect x="4" y="7" width="24" height="18" rx="2"></rect>
+        <path d="M4 9.5L16 17.5L28 9.5"></path>
+      </symbol>
+      <symbol id="strip-check" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="12"></circle>
+        <path d="M10.5 16.5L14.2 20.2L21.8 12.2"></path>
+      </symbol>
+      <symbol id="strip-slop" viewBox="0 0 32 32">
+        <circle cx="14.5" cy="14.5" r="9.5"></circle>
+        <path d="M21.5 21.5L27.5 27.5M11.5 14.5H17.5"></path>
+      </symbol>
+      <symbol id="strip-sun" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="6.2"></circle>
+        <path d="M16 4V7M16 25V28M4 16H7M25 16H28M7.5 7.5L9.7 9.7M22.3 22.3L24.5 24.5M24.5 7.5L22.3 9.7M9.7 22.3L7.5 24.5"></path>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="app-frame">
+    <header class="bar">
+      <div class="brand-cluster">
+        <a class="brand-home" href="#overview" data-nav-view="overview" aria-current="page" aria-label="proofreach overview">
+          <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
+            <rect class="plane-main" x="12" y="14" width="46" height="72" rx="4"></rect>
+            <circle class="plane-signal" cx="74" cy="32" r="16"></circle>
+            <polygon class="plane-wedge" points="58,86 90,86 74,56"></polygon>
+          </svg>
+          <span>proofreach</span>
+        </a>
+        <span class="guardrail-tag">Draft-Only Guardrail Active</span>
+      </div>
+
+      <nav class="bar-nav" aria-label="Studio views">
+        <a class="nav-btn" href="#overview" data-nav-view="overview" aria-current="page">Overview</a>
+        <a class="nav-btn" href="#triage" data-nav-view="triage">Triage</a>
+        <a class="nav-btn" href="#pipeline" data-nav-view="pipeline">Pipeline</a>
+        <a class="nav-btn" href="#slop" data-nav-view="slop">Slop check</a>
+        <button id="themeToggleBtn" type="button" class="nav-btn" aria-label="Switch paper or night theme">
+          <span id="themeToggleLabel">Theme: Paper</span>
+        </button>
+        <button id="shortcutsBtn" type="button" class="nav-btn" aria-label="Keyboard shortcuts">Shortcuts ?</button>
+        <a id="topComposeCta" class="nav-cta" href="https://mail.google.com/mail/?view=cm&amp;fs=1" target="_blank" rel="noopener noreferrer">Open Gmail ↗</a>
+      </nav>
+    </header>
+
+    
+
+    <!-- ── VIEW 1: [ OVERVIEW ] tilo.so Poster Grid ─────────────────────── -->
+    <main id="view-overview" class="poster-grid">
+      <div class="cell mark-cell">
+        <div>
+          <p class="hero-kicker">
+            <span>CLI · SKILL.MD · MCP</span>
+            <span>TYPST 1-PAGE NOTES</span>
+            <span>DRAFT-ONLY</span>
+          </p>
+          <h1 class="hero-display">proofreach</h1>
+          <p class="hero-summary">
+            Inspect a startup's live GitHub issues and docs, compile a sandboxed 1-page Typst engineering note in ~80ms, and stage a plain-text Gmail draft you review by hand.
+          </p>
+          <div class="hero-actions">
+            <button type="button" class="btn-brutal" data-jump-view="triage">
+              <svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><use href="#strip-text"></use></svg>
+              <span>Open triage studio</span>
+            </button>
+            <button type="button" class="btn-outline" data-jump-view="slop">
+              <svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><use href="#strip-slop"></use></svg>
+              <span>Run slop check</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div id="signalRingWrap" class="signal-ring-wrap" tabindex="0" role="slider" aria-label="Researched startup signal rings. Hover or press arrow keys to inspect." aria-valuemin="1" aria-valuemax="4" aria-valuenow="1">
+            <canvas id="signalRingCanvas" width="144" height="144"></canvas>
+          </div>
+          <div id="ringPeekCard" class="ring-peek" aria-live="polite">
+            <div class="ring-peek-top">
+              <span id="ringPeekName">useshiplog.com</span>
+              <span id="ringPeekStage" class="tabular">3 signals</span>
+            </div>
+            <div id="ringPeekSignal" class="ring-peek-sig">Hover or use ←/→ on the Bayer signal ring to inspect targets.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cell art-cell" aria-hidden="true">
+        <canvas id="heroArtCanvas" data-bauhaus="hero"></canvas>
+      </div>
+
+      <div class="cell sub-cell">
+        <p class="sub-copy">Read public code and open issues first. Send a 1-page engineering note instead of a mass-mailed resume.</p>
+      </div>
+
+      <div class="cell notes-cell">
+        <div class="notes-layout">
+          <div class="dither-legend">
+            <span><canvas id="ditherKeyCanvas" class="dither-key" width="64" height="12" aria-hidden="true"></canvas> Signal density, quiet -> active repo</span>
+            <span id="ringDatasetCaption">Plotting live startup queue</span>
+          </div>
+          <div class="notes-kpis tabular">
+            <span id="overviewTrackedKpi">0 tracked</span>
+            <span>4/10 drafts today</span>
+            <span>voice: natural</span>
+            <span>5 Typst themes</span>
+          </div>
+        </div>
+      </div>
+
+      <section class="step" aria-labelledby="step-premise">
+        <div class="cell spine">
+          <span class="node" aria-hidden="true">01</span>
+          <h2 class="spine-label" id="step-premise">Premise</h2>
+        </div>
+        <div class="cell lead-cell">
+          <p class="lead">Seed CTOs archive 1,000 auto-applied resumes and reply to one concrete note on open issue #142.</p>
+        </div>
+      </section>
+
+      <section class="step" aria-labelledby="step-principles">
+        <div class="cell spine">
+          <span class="node" aria-hidden="true">02</span>
+          <h2 class="spine-label" id="step-principles">Principles</h2>
+        </div>
+        <div class="cell">
+          <p class="principles-intro">Four hard rules govern every research run, PDF build, and staged email:</p>
+          <ul class="beliefs">
+            <li>
+              <canvas data-bauhaus="pair" width="31" height="31" aria-hidden="true"></canvas>
+              <span>drafts stage in gmail or 1-click web compose and never send on their own</span>
+            </li>
+            <li>
+              <canvas data-bauhaus="triangle" width="31" height="31" aria-hidden="true"></canvas>
+              <span>every proof metric traces to a real commit, merged pr, or resume annotation</span>
+            </li>
+            <li>
+              <canvas data-bauhaus="half" width="31" height="31" aria-hidden="true"></canvas>
+              <span>typst compiles 1-page engineering notes offline inside an empty temp sandbox</span>
+            </li>
+            <li>
+              <canvas data-bauhaus="square" width="31" height="31" aria-hidden="true"></canvas>
+              <span>19 named no-ai-slop checks flag filler words and fake contrasts before save</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="step" aria-labelledby="step-index">
+        <div class="cell spine">
+          <span class="node" aria-hidden="true">03</span>
+          <h2 class="spine-label" id="step-index">Quickstart &amp; index</h2>
+        </div>
+        <div class="cell where-cell">
+          <dl class="rows">
+            <dt>triage studio</dt>
+            <dd><button type="button" class="link-jump" data-jump-view="triage">open 3-pane queue, plain-text editor &amp; Typst preview -></button></dd>
+            <dt>pipeline</dt>
+            <dd><button type="button" class="link-jump" data-jump-view="pipeline">filter drafted, sent &amp; replied startups (0 rows) -></button></dd>
+            <dt>slop check</dt>
+            <dd><button type="button" class="link-jump" data-jump-view="slop">inspect any cold email or markdown file in &lt;15ms -></button></dd>
+            <dt>agent skill</dt>
+            <dd>npx skills add Sreejesh06/proofreach</dd>
+            <dt>cli run</dt>
+            <dd>proofreach research https://useshiplog.com --theme bauhaus_riso</dd>
+            <dt>source</dt>
+            <dd><a href="https://github.com/Sreejesh06/proofreach" target="_blank" rel="noopener noreferrer">github.com/Sreejesh06/proofreach ↗</a></dd>
+          </dl>
+        </div>
+      </section>
+
+      <div class="step end">
+        <div class="cell spine" aria-hidden="true">
+          <span class="node"></span>
+        </div>
+        <div class="cell">
+          <p class="credits-copy">
+            Built with Python 3.11+, sandboxed Typst 0.15, pypdf /Annots provenance verification, SQLite WAL state, MCP stdio tools, Peter Yang's MIT-licensed no-ai-slop rules, and SIL OFL Atkinson Hyperlegible Next &amp; Mono typefaces.
+          </p>
+        </div>
+      </div>
+
+      <footer class="cell foot">
+        <pre id="asciiFooterMark" class="ascii-mark" aria-hidden="true"></pre>
+        <div class="foot-bar">
+          <span>proofreach v1.2.0 · MIT License · static preview · docs/site</span>
+          <nav class="foot-links" aria-label="Footer">
+            <a href="#triage" data-nav-view="triage">Triage</a>
+            <a href="#pipeline" data-nav-view="pipeline">Pipeline</a>
+            <a href="#slop" data-nav-view="slop">Slop check</a>
+            <a href="./fonts/OFL.txt" target="_blank" rel="noopener noreferrer">Fonts OFL</a>
+            <a href="https://github.com/Sreejesh06/proofreach" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </nav>
+        </div>
+      </footer>
+    </main>
+
+    <!-- ── VIEW 2: [ TRIAGE ] Extrapolated 3-Pane Operational Studio ────── -->
+    <section id="view-triage" class="op-view" aria-label="Triage Studio" hidden>
+      <div class="op-subbar">
+        <div class="op-title-group">
+          <h2 class="op-title">Triage studio</h2>
+          <span class="op-subtitle tabular">4/10 daily cap · voice: natural · <kbd>j</kbd>/<kbd>k</kbd> queue · <kbd>t</kbd> theme</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="btn-outline" data-jump-view="pipeline">
+            <svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><use href="#strip-files"></use></svg>
+            <span>Pipeline table</span>
+          </button>
+          <button type="button" class="btn-outline" id="auditActiveInSlopBtn">
+            <svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><use href="#strip-slop"></use></svg>
+            <span>Inspect in slop check</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mobile-pane-tabs" role="tablist" aria-label="Triage panes">
+        <button type="button" class="mobile-pane-btn active" data-mobile-pane="queue">Queue</button>
+        <button type="button" class="mobile-pane-btn" data-mobile-pane="editor">Editor</button>
+        <button type="button" class="mobile-pane-btn" data-mobile-pane="pdf">PDF sheet</button>
+      </div>
+
+      <div class="studio-main">
+        <section id="triagePaneQueue" class="pane mobile-active" aria-label="Startup queue">
+          <div class="pane-header">
+            <span id="queueHeaderCount" class="tabular">STARTUP QUEUE (0)</span>
+            <span><kbd>j</kbd> <kbd>k</kbd></span>
+          </div>
+          <div class="filter-strip" id="queueFilterStrip">
+            <button type="button" class="chip-btn active" data-qfilter="all">All</button>
+            <button type="button" class="chip-btn" data-qfilter="drafted">Drafted</button>
+            <button type="button" class="chip-btn" data-qfilter="queued">Queued</button>
+            <button type="button" class="chip-btn" data-qfilter="skipped">Skipped</button>
+          </div>
+          <div id="queueContainer" class="queue-list"></div>
+        </section>
+
+        <section id="triagePaneEditor" class="pane pane-center" aria-label="Draft editor">
+          <div class="pane-header">
+            <span>PLAIN-TEXT DRAFT &amp; NOTE</span>
+            <span><kbd>e</kbd> edit · <kbd>Esc</kbd> blur</span>
+          </div>
+          <div class="editor-scroll">
+            <div>
+              <label class="field-lbl" for="noteInput">
+                Your 1-line observation
+                <span class="field-sub">(from trying their docs, CLI, or repo)</span>
+              </label>
+              <input id="noteInput" class="pr-input" type="text" placeholder="e.g. reproduced retry race in python sdk issue 142 on macOS" />
+            </div>
+
+            <div class="recipient-grid">
+              <div>
+                <label class="field-lbl" for="toInput">Recipient</label>
+                <input id="toInput" class="pr-input mono" type="email" placeholder="founder@startup.dev" />
+              </div>
+              <div>
+                <label class="field-lbl" for="subjectInput">Subject</label>
+                <input id="subjectInput" class="pr-input" type="text" placeholder="Short, concrete technical subject" />
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;flex:1;">
+              <label class="field-lbl" for="bodyInput">
+                Touch #1 plain-text body
+                <span class="field-sub">(target: 70-95 words, fits one phone screen)</span>
+              </label>
+              <textarea id="bodyInput" class="pr-textarea"></textarea>
+            </div>
+
+            <div id="densityHint" class="hint-box warn" hidden>
+              Long paragraph (&gt;280 chars): add a blank line so it skims cleanly on a phone.
+            </div>
+            <div id="slopFixHint" class="hint-box" hidden></div>
+
+            <div class="meter-card">
+              <div class="kpi-readout">
+                <span id="wordCountBig" class="kpi-num">0w</span>
+                <span id="wordMeterBadge" class="badge badge-sage tabular">70-95w target</span>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <span id="slopMeterBadge" class="badge badge-sage">0 slop patterns</span>
+              </div>
+            </div>
+
+            <div class="editor-actions">
+              <div style="display:flex;gap:10px;align-items:center;">
+                <button id="saveBtn" type="button" class="btn-outline">Save edits</button>
+                <span id="saveStatus" class="mono" style="font-size:12px;color:var(--muted);"></span>
+              </div>
+              <a id="openComposeBtn" class="btn-brutal" href="https://mail.google.com/mail/?view=cm&amp;fs=1" target="_blank" rel="noopener noreferrer">
+                <svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><use href="#strip-mail"></use></svg>
+                <span>Open Gmail ↗ [o]</span>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <section id="triagePanePdf" class="pane" aria-label="Typst PDF preview">
+          <div class="pane-header">
+            <span>TYPST 1-PAGE NOTE</span>
+            <span><kbd>t</kbd> cycle theme</span>
+          </div>
+          <div class="preview-wrap">
+            <div class="theme-tabs" id="themeTabs">
+            <button type="button" class="theme-tab" data-theme-id="stripe_rfc">Stripe RFC</button>
+            <button type="button" class="theme-tab" data-theme-id="linear_minimal">Linear</button>
+            <button type="button" class="theme-tab" data-theme-id="academic_systems">Academic</button>
+            <button type="button" class="theme-tab" data-theme-id="arch_matrix">Matrix</button>
+            <button type="button" class="theme-tab" data-theme-id="bauhaus_riso">Bauhaus Riso</button>
+            </div>
+
+            <div class="pdf-sheet">
+              <iframe id="pdfFrame" class="pdf-frame" title="Typst Engineering Note PDF Preview"></iframe>
+              <div id="pdfEmptyCard" class="empty-state" hidden>
+                <canvas data-bauhaus="triangle" width="48" height="48" aria-hidden="true"></canvas>
+                <div>Select or research a startup to compile a 1-page Typst engineering note here in ~80ms.</div>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font:400 12px/1.4 var(--mono);color:var(--muted);">
+              <span id="sendWindowText">Best send window: Tue 8:45 AM PST</span>
+              <span id="compileLatencyBadge" class="tabular">~80ms Typst</span>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;font:400 12px/1.4 var(--mono);">
+              <a id="downloadPdfLink" href="#" download style="color:var(--blue);font-weight:700;">Download PDF ↓</a>
+              <span style="color:var(--muted);">Never auto-sends mail</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ── VIEW 3: [ PIPELINE ] Scannable Master Startup Table ──────────── -->
+    <section id="view-pipeline" class="op-view" aria-label="Startup pipeline" hidden>
+      <div class="op-subbar">
+        <div class="op-title-group">
+          <h2 class="op-title">Startup pipeline</h2>
+          <span id="pipelineCountSummary" class="op-subtitle tabular">0 companies tracked in SQLite</span>
+        </div>
+        <button type="button" class="btn-outline" data-jump-view="triage">Back to triage editor</button>
+      </div>
+
+      <div class="table-toolbar">
+        <div style="display:flex;gap:5px;flex-wrap:wrap;" id="pipelineStageFilters">
+          <button type="button" class="chip-btn active" data-pstage="all">All</button>
+          <button type="button" class="chip-btn" data-pstage="drafted">Drafted</button>
+          <button type="button" class="chip-btn" data-pstage="sent">Sent</button>
+          <button type="button" class="chip-btn" data-pstage="replied">Replied</button>
+          <button type="button" class="chip-btn" data-pstage="interview">Interview</button>
+          <button type="button" class="chip-btn" data-pstage="bounced">Bounced</button>
+        </div>
+        <div class="search-box">
+          <input id="pipelineSearchInput" class="pr-input mono" type="search" placeholder="Filter domain, company, or founder..." aria-label="Filter startups" />
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="pr-table">
+          <thead>
+            <tr>
+              <th>Company</th>
+              <th>Founder &amp; recipient</th>
+              <th>Signals</th>
+              <th>Words</th>
+              <th>PDF theme</th>
+              <th>Updated</th>
+              <th>Stage</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="pipelineTableBody"></tbody>
+        </table>
+        <div id="pipelineEmptyState" class="empty-state" hidden>
+          <canvas data-bauhaus="half" width="48" height="48" aria-hidden="true"></canvas>
+          <div>No startups match this filter yet. Research a target URL to populate SQLite and generate a local Typst PDF:</div>
+          <code class="empty-cmd">python main.py research https://useshiplog.com --theme bauhaus_riso --note "your observation"</code>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── VIEW 4: [ SLOP CHECK ] Live no-ai-slop Inspector ─────────────── -->
+    <section id="view-slop" class="op-view" aria-label="No-AI-slop inspector" hidden>
+      <div class="op-subbar">
+        <div class="op-title-group">
+          <h2 class="op-title">Slop check inspector</h2>
+          <span class="op-subtitle">19 named prose &amp; formatting checks from Peter Yang's no-ai-slop skill · quotes exact lines &amp; fixes without fake AI-% scores</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="chip-btn" id="loadTriageDraftBtn">Load active triage draft</button>
+          <button type="button" class="chip-btn" id="loadBadSampleBtn">Load flagged sample</button>
+          <button type="button" class="chip-btn" id="clearSlopBtn">Clear</button>
+        </div>
+      </div>
+
+      <div class="slop-grid">
+        <div class="slop-col">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <label class="field-lbl" for="slopCheckInput" style="margin:0;">Paste cold email, README, or launch post</label>
+            <div style="display:flex;gap:4px;" id="slopContextGroup">
+              <button type="button" class="chip-btn active" data-sctx="auto">Auto</button>
+              <button type="button" class="chip-btn" data-sctx="short">Short email</button>
+              <button type="button" class="chip-btn" data-sctx="document">Document</button>
+            </div>
+          </div>
+
+          <textarea id="slopCheckInput" class="pr-textarea" placeholder="Paste any draft here. Fenced code blocks and URLs are skipped; spoken phrases like 'I think' and 'maybe' pass cleanly."></textarea>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span id="slopStatsText" class="mono tabular" style="font-size:12px;color:var(--muted);">0 words · 0.0ms scan</span>
+            <button type="button" id="runSlopCheckBtn" class="btn-brutal">
+              <svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><use href="#strip-slop"></use></svg>
+              <span>Run check</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="slop-col">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="mono" style="font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);">Findings report</span>
+            <span id="slopSummaryBadge" class="badge badge-sage tabular">0 findings</span>
+          </div>
+          <div id="slopFindingsList" class="finding-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="status-strip">
+      <span>Shortcuts: <kbd>1</kbd>-<kbd>4</kbd> views · <kbd>j</kbd>/<kbd>k</kbd> queue · <kbd>e</kbd> edit · <kbd>t</kbd> theme · <kbd>o</kbd> Gmail · <kbd>?</kbd> help</span>
+      <span class="mono">Sandboxed Typst · Loopback Only · static preview · docs/site</span>
+    </footer>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal (?) -->
+  <div id="shortcutsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="shortcutsModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="shortcutsModalTitle" style="margin:0;font-size:18px;letter-spacing:-0.02em;">Keyboard shortcuts</h2>
+        <button type="button" id="closeShortcutsBtn" class="btn-outline">Close [Esc]</button>
+      </div>
+      <dl class="shortcut-dl">
+        <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></dt>
+        <dd>Switch Overview, Triage, Pipeline, and Slop check views</dd>
+        <dt><kbd>j</kbd> / <kbd>k</kbd></dt>
+        <dd>Select next or previous startup in the triage queue</dd>
+        <dt><kbd>e</kbd> / <kbd>Esc</kbd></dt>
+        <dd>Focus plain-text body editor / blur active input</dd>
+        <dt><kbd>t</kbd></dt>
+        <dd>Cycle across all 5 sandboxed Typst PDF themes</dd>
+        <dt><kbd>s</kbd></dt>
+        <dd>Save current note, recipient, subject, and body edits</dd>
+        <dt><kbd>o</kbd></dt>
+        <dd>Open active draft in 1-Click Gmail Web Compose</dd>
+        <dt><kbd>?</kbd></dt>
+        <dd>Open or close this keyboard reference</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div id="studioToast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    const STATE = {"companies": [], "demoSignals": [{"domain": "useshiplog.com", "company_name": "ShipLog", "founder_name": "Kiran Rao", "to_email": "kiran@useshiplog.com", "status": "drafted", "stage": "drafted", "mode": "internship", "theme": "bauhaus_riso", "note": "Reproduced webhook duplicate callback when upstream returns HTTP 502 on retry.", "subject": "ShipLog webhook retry idempotency (issue 142)", "body": "Hi Kiran,\n\nTested ShipLog's Python changelog webhook locally today and hit issue 142 when an endpoint times out with a 502 before acknowledging receipt. Ran into the same duplicate delivery race building my Go event relay and fixed it with a deterministic idempotency lease key.\n\nWrote up a 1-page Typst engineering note on how that maps to your worker loop for a backend intern sprint. Happy to send the pdf over or hop on a 15-min call next week?\n\nAlex", "gh_signals": 3, "has_hn": true, "word_count": 82, "updated_at": "2026-11-29", "top_signal": "issue #142 · duplicate webhook delivery on 502 retry timeout", "send_window": "Tue 8:45 AM PST", "compose_url": "https://mail.google.com/mail/?view=cm\u0026fs=1"}, {"domain": "headlamp.dev", "company_name": "Headlamp", "founder_name": "Joaquim Rocha", "to_email": "maintainers@headlamp.dev", "status": "drafted", "stage": "sent", "mode": "oss-first-pr", "theme": "stripe_rfc", "note": "Verified watch-cache reconnect under kind cluster API restart.", "subject": "Headlamp watch-cache reconnect fix (PR 420)", "body": "Hi Joaquim,\n\nOpened https://github.com/cncf/headlamp/pull/420 fixing the informer watch-cache reconnect stall when a kube-apiserver lease rotates under packet loss. Tested the patch against a 3-node kind cluster and cut stale table flashes to zero.\n\nWould appreciate your design feedback on a quick 15-min call next week.\n\nNote: Used Proofreach to organize repo signals while preparing PR 420; patch and tests verified locally by hand.", "gh_signals": 4, "has_hn": false, "word_count": 71, "updated_at": "2026-11-28", "top_signal": "PR #420 · kube-apiserver watch-cache reconnect race", "send_window": "Wed 9:15 AM CET", "compose_url": "https://mail.google.com/mail/?view=cm\u0026fs=1"}, {"domain": "turso.tech", "company_name": "Turso", "founder_name": "Glauber Costa", "to_email": "glauber@turso.tech", "status": "drafted", "stage": "replied", "mode": "internship", "theme": "linear_minimal", "note": "Benchmarked embedded replica sync frame batching over 120ms RTT.", "subject": "Turso embedded replica frame batching on high-RTT links", "body": "Hi Glauber,\n\nBenchmarked libSQL embedded replica sync from Bengaluru to us-east today and noticed frame acknowledgements serialize every 64 pages over high-RTT links. Built a Rust WAL shipping prototype that pipelines 4 batches in flight and cuts cold sync time from 1.9s to 610ms.\n\nPut together a 1-page note with the flamegraph and benchmark script for a systems intern role. Open to a 15-min call next week?\n\nAlex", "gh_signals": 5, "has_hn": true, "word_count": 78, "updated_at": "2026-11-27", "top_signal": "libsql#819 · embedded replica WAL batching over 120ms RTT", "send_window": "Thu 9:00 AM EST", "compose_url": "https://mail.google.com/mail/?view=cm\u0026fs=1"}, {"domain": "hatchet.run", "company_name": "Hatchet", "founder_name": "Alexander Belanger", "to_email": "alex@hatchet.run", "status": "drafted", "stage": "interview", "mode": "freelance-audit", "theme": "arch_matrix", "note": "Traced Python worker gRPC heartbeat jitter when asyncio loop blocks \u003e500ms.", "subject": "Hatchet Python SDK gRPC heartbeat jitter note", "body": "Hi Alexander,\n\nRan Hatchet's Python worker under CPU-heavy Pydantic validation batches and saw gRPC keepalive pings queue behind the main event loop when tasks exceed 500ms. Moving heartbeat frames onto a dedicated background channel kept 200 concurrent slots stable without false evictions.\n\nSketched a 1-page architecture note on the thread-isolated channel patch. Happy to send the pdf or hop on a 15-min call next week?\n\nAlex", "gh_signals": 3, "has_hn": true, "word_count": 76, "updated_at": "2026-11-26", "top_signal": "hatchet-py#211 · gRPC keepalive starvation under CPU-bound tasks", "send_window": "Tue 9:00 AM EST", "compose_url": "https://mail.google.com/mail/?view=cm\u0026fs=1"}], "slopPatterns": ["\\bi hope this (?:email |message |note )?finds you\\b", "\\bhope you(?:'re| are) doing well\\b", "\\bthrilled\\b", "\\bdelighted\\b", "\\bfascinating\\b", "\\bimpressive\\b", "\\bimpressed by\\b", "\\bblown away\\b", "\\bdelve(?:s|d|ing)?\\b", "\\btapestry\\b", "\\btestament\\b", "\\bunderscore(?:s|d)?\\b", "\\bspearheaded\\b", "\\bsynerg(?:y|ies|ize)\\b", "\\bparadigm\\b", "\\bgame[- ]changer\\b", "\\bcutting[- ]edge\\b", "\\brevolution(?:ary|izing|ize)\\b", "\\bgroundbreaking\\b", "\\bseamless(?:ly)?\\b", "\\bresonated\\b", "\\bdeeply admire\\b", "\\bhuge admirer\\b", "\\bpassionate about\\b", "\\bexcited to reach out\\b", "\\bjust reaching out\\b", "\\btouching base\\b", "\\bpick your brain\\b", "\\bfurthermore\\b", "\\bmoreover\\b", "\\bin conclusion\\b", "\\bthat being said\\b", "\\bi love how\\b", "\\bloved reading\\b", "\\blove what you(?:'re| are) building\\b", "\\bhuge fan\\b", "\\bhope all is well\\b", "\\bwriting to express\\b", "\\bsupercharge(?:s|d)?\\b", "\\bworld[- ]class\\b", "\\bbest[- ]in[- ]class\\b", "\\bnext[- ]gen(?:eration)?\\b", "\\btransformative\\b", "\\belevate(?:s|d)?\\b", "\\bjam on\\b", "\\bfoster(?:s|ed|ing)?\\b", "\\bleverage(?:s|d|ing)?\\b", "\\butilize(?:s|d|ing)?\\b", "\\bfacilitate(?:s|d|ing)?\\b", "\\bempower(?:s|ed|ing)?\\b", "\\bstreamline(?:s|d|ing)?\\b", "\\brobust\\b", "\\bmultifaceted\\b", "\\bmeticulous(?:ly)?\\b", "\\bintricate\\b", "\\bparamount\\b", "\\bembark(?:s|ed|ing)?\\b", "\\bharness(?:es|ed|ing)?\\b", "\\bever[- ]evolving\\b", "\\bbeacon\\b", "\\brealm\\b", "\\bthis is huge\\b", "\\bthis changes everything\\b", "\\bbespoke\\b", "\\bpublication[- ]grade\\b", "\\bultra[- ]clean\\b"], "slopRules": [{"pattern": "banned_words", "regex": "\\b(?:delve(?:s|d|ing)?|foster(?:s|ed|ing)?|leverage(?:s|d|ing)?|utilize(?:s|d|ing)?|facilitate(?:s|d|ing)?|empower(?:s|ed|ing)?|streamline(?:s|d|ing)?|robust|cutting[- ]edge|paradigm(?:\\s+shift)?|game[- ]changer|this is huge|this changes everything|tapestry|realm|beacon|multifaceted|meticulous(?:ly)?|intricate|paramount|transformative|elevate(?:s|d|ing)?|embark(?:s|ed|ing)?|supercharge(?:s|d|ing)?|harness(?:es|ed|ing)?|ever[- ]evolving|bespoke|publication[- ]grade|ultra[- ]clean|seamless(?:ly)?|synerg(?:y|ies|ize)|spearheaded|thrilled|delighted|fascinating|impressive|impressed by|blown away|groundbreaking|revolution(?:ary|izing|ize)|resonated|deeply admire|huge admirer|passionate about|pick your brain|jam on|world[- ]class|best[- ]in[- ]class|next[- ]gen(?:eration)?|touching base|excited to reach out|just reaching out|writing to express|i love how|loved reading|huge fan|love what you(?:'re| are) building|(?:i )?hope this (?:email |message |note )?finds you|hope you(?:'re| are) doing well|hope all is well)\\b", "flags": "i", "fix": "Cut the AI-slop word or cliché and state a concrete fact, mechanism, or number."}, {"pattern": "empty_phrases", "regex": "\\b(?:it(?:'s| is) worth noting|it(?:'s| is) important to note|at the end of the day|when it comes to|at its core|in today's world|in the age of|in the world of|the reality is|the truth is|in terms of|with regard to|in order to|going forward|in this article|let's dive in|furthermore|moreover|that being said)\\b", "flags": "i", "fix": "Cut this filler phrase and start with the point."}, {"pattern": "empty_adverbs", "regex": "\\b(?:fundamentally|crucially|importantly|inherently|inevitably)\\b", "flags": "i", "fix": "Drop the inflated adverb unless it carries real contrast."}, {"pattern": "throat_clearing", "regex": "\\b(?:here(?:'s| is) the thing|here(?:'s| is) what i mean|let me be clear|i(?:'ll| will) be honest|the uncomfortable truth is)\\b", "flags": "i", "fix": "Cut the throat-clearing opener and state the claim directly."}, {"pattern": "faux_insight", "regex": "\\b(?:this is the part most people skip|what most people get wrong|what most people miss|what everyone gets wrong|here(?:'s| is) what nobody tells you|the part everyone misses|most people don't realize|what nobody talks about)\\b", "flags": "i", "fix": "Drop the lone-expert setup and let the fact stand on its own."}, {"pattern": "binary_contrast", "regex": "(?:\\b(?:(?:this|it|that)\\s+(?:is\\s+not|isn't)|(?:it's|that's)\\s+not)\\s+(?:just\\s+)?[^.!?\\n]{1,60}[.,;]\\s*(?:it(?:'s|\\s+is)|this\\s+is|that(?:'s|\\s+is))\\b|\\b[a-z0-9][a-z0-9 '-]{0,30}\\s+(?:is\\s+not|isn't|are\\s+not|aren't|was\\s+not|wasn't)\\s+[^.!?\\n]{1,60}[.,;]\\s*(?:it(?:'s|\\s+is|\\s+was)|they(?:'re|\\s+are)|this\\s+is|that(?:'s|\\s+is))\\b|\\b(?:don't|do\\s+not|doesn't|does\\s+not)\\s+(?:have|need)\\s+[^.!?\\n]{1,45}(?:[,;.]|\\s+[-—]\\s+)\\s*(?:they|we|you|it)\\s+(?:have|has|need|needs)\\b|\\bthe\\s+(?:question|problem|issue|goal|point)\\s+(?:is\\s+not|isn't)\\s+[^.!?\\n]{1,60}[.,;]\\s*it(?:'s|\\s+is)\\b|\\bit(?:'s|\\s+is)\\s+not\\s+just\\s+[^.!?\\n]{1,50}(?:[,;]\\s*it(?:'s|\\s+is)|\\s+[-—]\\s*it(?:'s|\\s+is)|\\s+but)\\b|\\bnot\\s+about\\s+[^.!?\\n]{1,45}[,;.]\\s*(?:it(?:'s|\\s+is)\\s+about)\\b)", "flags": "i", "fix": "State what it IS directly instead of framing a 'not X, it's Y' contrast."}, {"pattern": "negative_listing", "regex": "(?:^|[.!?]\\s+)not\\s+(?:a\\s+|an\\s+)?[a-z0-9][^.!?\\n]{1,40}\\.\\s+(?:not\\s+(?:a\\s+|an\\s+)?[a-z0-9][^.!?\\n]{1,40}\\.|(?:a|an)\\s+[a-z0-9][^.!?\\n]{1,40}\\.)", "flags": "i", "fix": "Skip the 'Not X. Not Y.' buildup and name what it actually is."}, {"pattern": "colon_reveal", "regex": "(?:^|[.!?]\\s+)[Tt]he\\s+(?:best\\s+part|worst\\s+part|secret|catch|twist|trick|upshot|lesson|answer|result|takeaway|detail(?:\\s+that\\s+[A-Za-z ]{1,24})?)\\s*:\\s+[a-z]", "flags": "", "fix": "Rewrite as a plain sentence instead of a dramatic lowercase colon reveal."}, {"pattern": "superficial_ing", "regex": ",\\s*(?:highlighting|underscoring|showcasing|cementing|exemplifying|signaling|reflecting\\s+(?:a|the|our|their|its))\\b", "flags": "i", "fix": "Cut the trailing '-ing' commentary or state the concrete effect."}, {"pattern": "importance_puffery", "regex": "\\b(?:(?:stands|serves)\\s+as\\s+a\\s+testament|is\\s+a\\s+testament\\s+to|marks\\s+a\\s+pivotal\\s+moment|plays\\s+a\\s+(?:vital|pivotal|crucial|key)\\s+role|solidifies\\s+its\\s+position|underscores\\s+its\\s+(?:significance|importance)|cannot\\s+be\\s+overstated)\\b", "flags": "i", "fix": "State the plain fact and let the reader judge why it matters."}, {"pattern": "interpretive_metadiscourse", "regex": "\\b(?:that last part matters more than it sounds|the key point is|as you can see|this distinction matters|read that again|let that sink in|in other words,)", "flags": "i", "fix": "Delete the aside telling the reader what to notice."}, {"pattern": "weasel_attribution", "regex": "\\b(?:experts agree|industry reports suggest|many argue|widely regarded as|studies show|researchers have shown|some might say)\\b", "flags": "i", "fix": "Name the specific source or cut the claim."}, {"pattern": "fake_strong_verbs", "regex": "\\b(?:serves as (?:a|an|the)|acts as a centralized|functions as a hub|boasts (?:a|an)|stands at the forefront|paves the way for)\\b", "flags": "i", "fix": "Use 'is', 'has', or a direct verb instead of inflated verb padding."}, {"pattern": "rhetorical_setup", "regex": "(?:\\bwhat if i told you\\b|\\bthink about it\\s*:|\\bplot twist\\s*:|\\bspoiler alert\\s*:|\\bsound familiar\\?)", "flags": "i", "fix": "Drop the rhetorical setup and make the point directly."}, {"pattern": "dramatic_fragment", "regex": "(?:\\bthat(?:'s| is) it\\.\\s+that(?:'s| is) the whole (?:thing|point|post|story)\\.|(?:^|[.!?]\\s+)and\\s+[a-z0-9][^.!?\\n]{1,35}\\.\\s+and\\s+[a-z0-9][^.!?\\n]{1,35}\\.)", "flags": "i", "fix": "Use a complete sentence instead of stacked dramatic fragments."}, {"pattern": "summary_ending", "regex": "(?:^|[.!?]\\s+)(?:in conclusion|to summarize|in summary|ultimately|overall|all in all|to wrap up)\\s*,", "flags": "i", "fix": "Cut the summary transition and end on the last concrete point or next action."}], "themes": ["stripe_rfc", "linear_minimal", "academic_systems", "arch_matrix", "bauhaus_riso"], "stages": ["drafted", "draft gone", "sent", "bounced", "replied", "interview", "offer", "closed"], "initialView": "overview", "staticExport": true, "draftsToday": 4, "maxDaily": 10};
+    const CSRF = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    const SLOP_RULES = (STATE.slopRules || []).map((r) => ({
+      pattern: r.pattern,
+      rx: new RegExp(r.regex, r.flags === undefined ? 'i' : r.flags),
+      fix: r.fix
+    }));
+    const BARE_DOMAIN_RE = /(?<![a-z0-9.-])(?:[a-z0-9-]{1,38}\.){1,3}(?:com|io|dev|ai|xyz|so|app|co|org|net|sh|me|edu|in|uk|tech|cloud|gg)\b(?:\/[A-Za-z0-9_./~%+-]{1,120})?/gi;
+    const BAYER4 = [
+      [0, 8, 2, 10],
+      [12, 4, 14, 6],
+      [3, 11, 1, 9],
+      [15, 7, 13, 5]
+    ];
+
+    let activeView = STATE.initialView || 'overview';
+    let activeIdx = 0;
+    let queueFilter = 'all';
+    let pipelineStageFilter = 'all';
+    let slopContext = 'auto';
+    let focusedRingIdx = 0;
+    let heroPointer = { x: 0.62, y: 0.38 };
+    let toastTimer = null;
+    let slopDebounce = null;
+
+    const rootEl = document.documentElement;
+    const queueContainer = document.getElementById('queueContainer');
+    const queueHeaderCount = document.getElementById('queueHeaderCount');
+    const noteInput = document.getElementById('noteInput');
+    const toInput = document.getElementById('toInput');
+    const subjectInput = document.getElementById('subjectInput');
+    const bodyInput = document.getElementById('bodyInput');
+    const wordCountBig = document.getElementById('wordCountBig');
+    const wordMeterBadge = document.getElementById('wordMeterBadge');
+    const slopMeterBadge = document.getElementById('slopMeterBadge');
+    const slopFixHint = document.getElementById('slopFixHint');
+    const densityHint = document.getElementById('densityHint');
+    const sendWindowText = document.getElementById('sendWindowText');
+    const compileLatencyBadge = document.getElementById('compileLatencyBadge');
+    const openComposeBtn = document.getElementById('openComposeBtn');
+    const topComposeCta = document.getElementById('topComposeCta');
+    const downloadPdfLink = document.getElementById('downloadPdfLink');
+    const pdfFrame = document.getElementById('pdfFrame');
+    const saveStatus = document.getElementById('saveStatus');
+    const toastEl = document.getElementById('studioToast');
+    const shortcutsModal = document.getElementById('shortcutsModal');
+
+    function showToast(msg) {
+      if (!toastEl) return;
+      toastEl.textContent = msg;
+      toastEl.hidden = false;
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.hidden = true; }, 2600);
+    }
+
+    /* ── Theme Management (Light Newsprint <-> Dark Charcoal) ───────────── */
+    function isDarkActive() {
+      const explicit = rootEl.getAttribute('data-theme');
+      if (explicit === 'dark') return true;
+      if (explicit === 'light') return false;
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+
+    function syncThemeLabel() {
+      const lbl = document.getElementById('themeToggleLabel');
+      if (lbl) lbl.textContent = isDarkActive() ? 'Theme: Night' : 'Theme: Paper';
+    }
+
+    function applyTheme(themeName, persist) {
+      rootEl.setAttribute('data-theme', themeName);
+      if (persist) {
+        try { localStorage.setItem('pr_tilo_theme', themeName); } catch (_) {}
+      }
+      syncThemeLabel();
+      paintAllCanvases();
+    }
+
+    (function initTheme() {
+      const qsScheme = new URLSearchParams(location.search).get('scheme');
+      if (qsScheme === 'dark' || qsScheme === 'light') {
+        rootEl.setAttribute('data-theme', qsScheme);
+      } else {
+        try {
+          const saved = localStorage.getItem('pr_tilo_theme');
+          if (saved === 'dark' || saved === 'light') rootEl.setAttribute('data-theme', saved);
+        } catch (_) {}
+      }
+      syncThemeLabel();
+    })();
+
+    /* ── Procedural Bayer 4x4 Pixel-Dithered Canvas Engine ──────────────── */
+    function hexToRgb(hex) {
+      const clean = (hex || '').trim().replace('#', '');
+      if (clean.length === 3) {
+        return [
+          parseInt(clean[0] + clean[0], 16),
+          parseInt(clean[1] + clean[1], 16),
+          parseInt(clean[2] + clean[2], 16)
+        ];
+      }
+      if (clean.length >= 6) {
+        return [
+          parseInt(clean.slice(0, 2), 16),
+          parseInt(clean.slice(2, 4), 16),
+          parseInt(clean.slice(4, 6), 16)
+        ];
+      }
+      return [20, 20, 18];
+    }
+
+    function readPalette() {
+      const cs = getComputedStyle(rootEl);
+      return {
+        paper: hexToRgb(cs.getPropertyValue('--paper')),
+        ink: hexToRgb(cs.getPropertyValue('--ink')),
+        red: hexToRgb(cs.getPropertyValue('--red')),
+        blue: hexToRgb(cs.getPropertyValue('--blue')),
+        yellow: hexToRgb(cs.getPropertyValue('--yellow'))
+      };
+    }
+
+    function bayerPick(x, y, t, cA, cB) {
+      const threshold = (BAYER4[y & 3][x & 3] + 0.5) / 16;
+      return t > threshold ? cB : cA;
+    }
+
+    function putPx(buf, idx, rgb) {
+      buf[idx] = rgb[0];
+      buf[idx + 1] = rgb[1];
+      buf[idx + 2] = rgb[2];
+      buf[idx + 3] = 255;
+    }
+
+    function getSignalDataset() {
+      return STATE.companies.length ? STATE.companies : (STATE.demoSignals || []);
+    }
+
+    function paintDitherKey() {
+      const cv = document.getElementById('ditherKeyCanvas');
+      if (!cv || !cv.getContext) return;
+      const pal = readPalette();
+      const w = 64, h = 12;
+      cv.width = w; cv.height = h;
+      const ctx = cv.getContext('2d');
+      const img = ctx.createImageData(w, h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const t = x / (w - 1);
+          const c = bayerPick(x, y, t, pal.blue, pal.red);
+          putPx(img.data, (y * w + x) * 4, c);
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    function paintSignalRing() {
+      const cv = document.getElementById('signalRingCanvas');
+      if (!cv || !cv.getContext) return;
+      const pal = readPalette();
+      const items = getSignalDataset();
+      const n = Math.max(1, Math.min(items.length, 10));
+      const size = 120;
+      cv.width = size;
+      cv.height = size;
+      const ctx = cv.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      const cx = size / 2, cy = size / 2;
+      const innerR = 25, outerR = 56;
+      const band = (outerR - innerR) / n;
+
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const dx = x - cx + 0.5;
+          const dy = y - cy + 0.5;
+          const r = Math.hypot(dx, dy);
+          let col = pal.paper;
+          if (r >= innerR && r <= outerR) {
+            const ringIdx = Math.min(n - 1, Math.floor((r - innerR) / band));
+            const item = items[ringIdx] || {};
+            const sigWeight = Math.min(1, ((item.gh_signals || 2) / 5));
+            const angle = (Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI);
+            const wave = 0.28 + 0.55 * sigWeight + 0.17 * Math.sin(angle * Math.PI * 6 + ringIdx);
+            if (ringIdx === focusedRingIdx) {
+              col = bayerPick(x, y, 0.72, pal.yellow, pal.red);
+            } else {
+              col = bayerPick(x, y, wave, pal.blue, pal.red);
+            }
+          } else if (Math.abs(r - innerR) < 1.1 || Math.abs(r - outerR) < 1.1) {
+            col = pal.ink;
+          }
+          putPx(img.data, (y * size + x) * 4, col);
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+
+      const cap = document.getElementById('ringDatasetCaption');
+      if (cap) {
+        cap.textContent = STATE.companies.length
+          ? ('Plotting ' + STATE.companies.length + ' startup(s) from outreach.db')
+          : 'Example repo signals (run proofreach research <url> to plot your SQLite queue)';
+      }
+      updateRingPeek(focusedRingIdx);
+    }
+
+    function updateRingPeek(idx) {
+      const items = getSignalDataset();
+      if (!items.length) return;
+      const clamped = ((idx % items.length) + items.length) % items.length;
+      focusedRingIdx = clamped;
+      const it = items[clamped];
+      const nm = document.getElementById('ringPeekName');
+      const st = document.getElementById('ringPeekStage');
+      const sg = document.getElementById('ringPeekSignal');
+      const wrap = document.getElementById('signalRingWrap');
+      if (nm) nm.textContent = it.company_name + ' (' + it.domain + ')';
+      if (st) st.textContent = (it.gh_signals || 1) + ' signals · ' + (it.stage || 'drafted');
+      if (sg) sg.textContent = it.top_signal || it.note || it.subject || '';
+      if (wrap) {
+        wrap.setAttribute('aria-valuemax', String(items.length));
+        wrap.setAttribute('aria-valuenow', String(clamped + 1));
+      }
+    }
+
+    function paintBauhausCanvas(cv) {
+      if (!cv || !cv.getContext) return;
+      const kind = cv.getAttribute('data-bauhaus') || 'square';
+      const pal = readPalette();
+      const w = kind === 'hero' ? 96 : 31;
+      const h = kind === 'hero' ? 120 : 31;
+      cv.width = w;
+      cv.height = h;
+      const ctx = cv.getContext('2d');
+      const img = ctx.createImageData(w, h);
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const nx = x / w;
+          const ny = y / h;
+          let col = pal.paper;
+
+          if (kind === 'hero') {
+            const sunDist = Math.hypot(nx - heroPointer.x, (ny - heroPointer.y) * 1.15);
+            const lowArc = Math.hypot(nx - 0.18, (ny - 0.82) * 1.1);
+            if (sunDist < 0.34) {
+              col = bayerPick(x, y, 1 - sunDist / 0.34, pal.yellow, pal.red);
+            } else if (lowArc < 0.48) {
+              col = bayerPick(x, y, 0.72 - lowArc, pal.paper, pal.yellow);
+            } else if (nx > 0.56 && ny > 0.44) {
+              col = bayerPick(x, y, (nx + ny) * 0.55, pal.ink, pal.blue);
+            } else {
+              col = bayerPick(x, y, 0.35 + ny * 0.4, pal.paper, pal.red);
+            }
+            if ((x === Math.floor(w * 0.56) && y > h * 0.44) || y === Math.floor(h * 0.44)) {
+              col = pal.ink;
+            }
+          } else if (kind === 'pair') {
+            const d1 = Math.hypot(nx - 0.36, ny - 0.5);
+            const d2 = Math.hypot(nx - 0.66, ny - 0.5);
+            if (d1 < 0.3 && d2 < 0.3) col = pal.yellow;
+            else if (d1 < 0.3) col = bayerPick(x, y, 0.78, pal.paper, pal.blue);
+            else if (d2 < 0.3) col = bayerPick(x, y, 0.78, pal.paper, pal.red);
+          } else if (kind === 'triangle') {
+            if (ny > 0.16 && ny < 0.86 && Math.abs(nx - 0.5) < (ny - 0.12) * 0.56) {
+              col = bayerPick(x, y, 0.82 - ny * 0.35, pal.red, pal.yellow);
+            }
+          } else if (kind === 'half') {
+            const d = Math.hypot(nx - 0.5, ny - 0.5);
+            if (d < 0.4) {
+              col = nx < 0.5 ? pal.blue : bayerPick(x, y, 0.72, pal.paper, pal.yellow);
+            }
+          } else {
+            if (nx > 0.16 && nx < 0.84 && ny > 0.16 && ny < 0.84) {
+              col = (nx + ny < 1.0) ? bayerPick(x, y, 0.76, pal.paper, pal.red) : pal.blue;
+            }
+          }
+          putPx(img.data, (y * w + x) * 4, col);
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    function renderAsciiFooter(scrubX) {
+      const pre = document.getElementById('asciiFooterMark');
+      if (!pre) return;
+      pre.textContent = '';
+      const rows = [
+        '╔══════════════════════════════════════════════════════════════════════════╗',
+        '║  ██████╗ ██████╗  ██████╗  ██████╗ ███████╗██████╗ ███████╗ █████╗  ██╗  ║',
+        '║  ██╔══██╗██╔══██╗██╔═══██╗██╔═══██╗██╔════╝██╔══██╗██╔════╝██╔══██╗ ██║  ║',
+        '║  ██████╔╝██████╔╝██║   ██║██║   ██║█████╗  ██████╔╝█████╗  ███████║ ██║  ║',
+        '║  ██╔═══╝ ██╔══██╗██║   ██║██║   ██║██╔══╝  ██╔══██╗██╔══╝  ██╔══██║ ██║  ║',
+        '║  ██║     ██║  ██║╚██████╔╝╚██████╔╝██║     ██║  ██║███████╗██║  ██║ ██║  ║',
+        '║  ╚═╝     ╚═╝  ╚═╝ ╚═════╝  ╚═════╝ ╚═╝     ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝ ╚═╝  ║',
+        '╚══════════════════════════════════════════════════════════════════════════╝'
+      ];
+      const classes = ['b', 'r', 'y', 'p'];
+      const shift = Math.floor((scrubX || 0) * 24);
+      rows.forEach((line, rIdx) => {
+        for (let cIdx = 0; cIdx < line.length; cIdx++) {
+          const ch = line[cIdx];
+          const sp = document.createElement('span');
+          if (ch === ' ') {
+            sp.textContent = ' ';
+          } else if (rIdx === 0 || rIdx === rows.length - 1 || cIdx < 3 || cIdx > line.length - 4) {
+            sp.className = 'd';
+            sp.textContent = ch;
+          } else {
+            sp.className = classes[Math.floor((cIdx + rIdx * 3 + shift) / 14) % classes.length];
+            sp.textContent = ch;
+          }
+          pre.appendChild(sp);
+        }
+        if (rIdx + 1 < rows.length) pre.appendChild(document.createTextNode('\n'));
+      });
+    }
+
+    function paintAllCanvases() {
+      paintDitherKey();
+      paintSignalRing();
+      document.querySelectorAll('canvas[data-bauhaus]').forEach(paintBauhausCanvas);
+    }
+
+    /* ── View Navigation ([ OVERVIEW ] · [ TRIAGE ] · [ PIPELINE ] · [ SLOP CHECK ]) */
+    function setView(viewName, pushUrl) {
+      if (!['overview', 'triage', 'pipeline', 'slop'].includes(viewName)) return;
+      activeView = viewName;
+      rootEl.setAttribute('data-active-view', viewName);
+
+      ['overview', 'triage', 'pipeline', 'slop'].forEach((v) => {
+        const sec = document.getElementById('view-' + v);
+        if (sec) sec.hidden = (v !== viewName);
+      });
+
+      document.querySelectorAll('[data-nav-view]').forEach((el) => {
+        if (el.classList.contains('nav-btn')) {
+          if (el.getAttribute('data-nav-view') === viewName) {
+            el.setAttribute('aria-current', 'page');
+          } else {
+            el.removeAttribute('aria-current');
+          }
+        }
+      });
+
+      if (viewName === 'pipeline') renderPipelineTable();
+      if (viewName === 'overview') paintAllCanvases();
+
+      if (pushUrl && !STATE.staticExport && window.history && window.history.replaceState) {
+        const urlPath = viewName === 'overview' ? '/' : (viewName === 'slop' ? '/slop-check' : '/' + viewName);
+        window.history.replaceState(null, '', urlPath);
+      }
+    }
+
+    /* ── Triage Studio Logic (Queue, Word Meter, Slop Guard, Typst PDF) ─── */
+    function buildComposeUrl(to, su, body) {
+      const enc = (v) => encodeURIComponent(v || '');
+      return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + enc(to) + '&su=' + enc(su) + '&body=' + enc(body);
+    }
+
+    function normalizeForClientSlop(raw) {
+      return (raw || '')
+        .slice(0, 4096)
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/`[^`\n]{1,240}`/g, ' code ')
+        .replace(/https?:\/\/\S+/gi, ' url ')
+        .replace(BARE_DOMAIN_RE, ' domain ');
+    }
+
+    function updateMeters() {
+      const body = bodyInput.value || '';
+      const subj = subjectInput.value || '';
+      const words = body.trim() ? body.trim().split(/\s+/).filter(Boolean).length : 0;
+
+      wordCountBig.textContent = words + 'w';
+      wordMeterBadge.className = 'badge tabular ';
+      if (words < 35) {
+        wordMeterBadge.className += 'badge-yellow';
+        wordMeterBadge.textContent = words + 'w · too short (aim for 70-95w)';
+      } else if (words < 70) {
+        wordMeterBadge.className += 'badge-blue';
+        wordMeterBadge.textContent = words + 'w · short read';
+      } else if (words <= 95) {
+        wordMeterBadge.className += 'badge-sage';
+        wordMeterBadge.textContent = words + 'w · fits one phone screen';
+      } else if (words <= 115) {
+        wordMeterBadge.className += 'badge-yellow';
+        wordMeterBadge.textContent = words + 'w · slightly long (aim <=95w)';
+      } else {
+        wordMeterBadge.className += 'badge-red';
+        wordMeterBadge.textContent = words + 'w · trim ' + (words - 95) + 'w for mobile';
+      }
+
+      const combined = normalizeForClientSlop(subj + '\n' + body);
+      let hitPattern = '';
+      let hitText = '';
+      let hitFix = '';
+      for (const rule of SLOP_RULES) {
+        const m = combined.match(rule.rx);
+        if (m) {
+          hitPattern = rule.pattern;
+          hitText = m[0].trim().slice(0, 32);
+          hitFix = rule.fix;
+          break;
+        }
+      }
+      if (!hitPattern && /[*#`]/.test(combined)) {
+        hitPattern = 'markdown_chars';
+        hitText = '* # `';
+        hitFix = 'Strip markdown symbols so the email sends as plain text.';
+      }
+      if (!hitPattern && (combined.includes('\u2014') || /\s\u2013\s/.test(combined))) {
+        hitPattern = 'em_dash_overuse';
+        hitText = 'em/en dash';
+        hitFix = 'Use zero em/en dashes in short emails; use commas, periods, or hyphens.';
+      }
+
+      if (hitPattern) {
+        slopMeterBadge.className = 'badge badge-red';
+        slopMeterBadge.textContent = hitPattern + ': "' + hitText + '"';
+        slopFixHint.textContent = 'Fix [' + hitPattern + ']: ' + hitFix;
+        slopFixHint.hidden = false;
+      } else {
+        slopMeterBadge.className = 'badge badge-sage';
+        slopMeterBadge.textContent = '0 slop patterns';
+        slopFixHint.textContent = '';
+        slopFixHint.hidden = true;
+      }
+
+      const paras = body.split(/\n\s*\n/);
+      densityHint.hidden = !paras.some((p) => p.trim().length > 280);
+
+      const composeHref = buildComposeUrl(toInput.value.trim(), subj.trim(), body);
+      openComposeBtn.href = composeHref;
+      if (topComposeCta) topComposeCta.href = composeHref;
+    }
+
+    function getActiveRecords() {
+      return STATE.staticExport && !STATE.companies.length ? STATE.demoSignals : STATE.companies;
+    }
+
+    function renderQueue() {
+      queueContainer.textContent = '';
+      const records = getActiveRecords();
+      const filtered = records
+        .map((co, idx) => ({ co, idx }))
+        .filter((entry) => queueFilter === 'all' || entry.co.status === queueFilter || entry.co.stage === queueFilter);
+
+      if (queueHeaderCount) {
+        queueHeaderCount.textContent = 'STARTUP QUEUE (' + filtered.length + ')';
+      }
+
+      if (!filtered.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        const cv = document.createElement('canvas');
+        cv.setAttribute('data-bauhaus', 'pair');
+        cv.width = 48; cv.height = 48;
+        paintBauhausCanvas(cv);
+        const txt = document.createElement('div');
+        txt.textContent = 'No researched startups in this view yet. Run a local research pass:';
+        const cmd = document.createElement('code');
+        cmd.className = 'empty-cmd';
+        cmd.textContent = 'python main.py research https://useshiplog.com --theme bauhaus_riso';
+        empty.appendChild(cv);
+        empty.appendChild(txt);
+        empty.appendChild(cmd);
+        queueContainer.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach(({ co, idx }) => {
+        const row = document.createElement('div');
+        row.className = 'queue-row' + (idx === activeIdx ? ' active' : '');
+        row.addEventListener('click', () => selectCompany(idx));
+
+        const title = document.createElement('div');
+        title.className = 'queue-title';
+        const nm = document.createElement('span');
+        nm.textContent = co.company_name;
+        const dm = document.createElement('span');
+        dm.className = 'queue-domain';
+        dm.textContent = co.domain;
+        title.appendChild(nm);
+        title.appendChild(dm);
+
+        const badges = document.createElement('div');
+        badges.className = 'badge-row';
+        if (co.gh_signals > 0) {
+          const b1 = document.createElement('span');
+          b1.className = 'badge badge-blue tabular';
+          b1.textContent = co.gh_signals + ' signals';
+          badges.appendChild(b1);
+        }
+        if (co.has_hn) {
+          const b2 = document.createElement('span');
+          b2.className = 'badge badge-yellow';
+          b2.textContent = 'HN';
+          badges.appendChild(b2);
+        }
+        const b3 = document.createElement('span');
+        b3.className = 'badge badge-sage';
+        b3.textContent = co.stage || co.status || 'drafted';
+        badges.appendChild(b3);
+
+        row.appendChild(title);
+        row.appendChild(badges);
+        queueContainer.appendChild(row);
+      });
+    }
+
+    function syncThemeButtons(themeId) {
+      document.querySelectorAll('.theme-tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-theme-id') === themeId);
+      });
+    }
+
+    function renderStaticSheetFallback(co, themeId) {
+      const docText = [
+        '<!DOCTYPE html><html><head><meta charset="utf-8"><style>',
+        'body{margin:0;padding:22px;background:#f0e9d8;color:#141412;font:13px/1.5 ui-monospace,monospace;}',
+        '.box{border:2px solid #141412;background:#f7f2e6;padding:16px;}',
+        '.k{background:#f2b51c;display:inline-block;padding:2px 6px;font-weight:700;font-size:11px;margin-bottom:8px;}',
+        'h3{margin:4px 0 8px;font-size:16px;}p{margin:6px 0;color:#5d584e;}',
+        '</style></head><body><div class="box">',
+        '<div class="k">[ ' + themeId.toUpperCase() + ' PREVIEW ]</div>',
+        '<h3 id="t"></h3><p id="s"></p><p>Run <code>python main.py studio</code> locally to compile live sandboxed Typst PDFs in ~80ms.</p>',
+        '</div></body></html>'
+      ].join('');
+      pdfFrame.srcdoc = docText;
+      pdfFrame.addEventListener('load', function onLoad() {
+        pdfFrame.removeEventListener('load', onLoad);
+        try {
+          const d = pdfFrame.contentDocument;
+          if (d) {
+            const tEl = d.getElementById('t');
+            const sEl = d.getElementById('s');
+            if (tEl) tEl.textContent = co.company_name + ' (' + co.domain + ')';
+            if (sEl) sEl.textContent = co.top_signal || co.note || '';
+          }
+        } catch (_) {}
+      });
+    }
+
+    function selectCompany(idx) {
+      const records = getActiveRecords();
+      if (!records.length) return;
+      activeIdx = ((idx % records.length) + records.length) % records.length;
+      const co = records[activeIdx];
+      noteInput.value = co.note || '';
+      toInput.value = co.to_email || '';
+      subjectInput.value = co.subject || '';
+      bodyInput.value = co.body || '';
+      sendWindowText.textContent = co.send_window || 'Tue 8:45 AM recipient local';
+      const th = co.theme || 'stripe_rfc';
+      syncThemeButtons(th);
+      const pdfEmpty = document.getElementById('pdfEmptyCard');
+      if (pdfEmpty) pdfEmpty.hidden = true;
+      pdfFrame.hidden = false;
+
+      if (STATE.staticExport) {
+        renderStaticSheetFallback(co, th);
+        downloadPdfLink.removeAttribute('href');
+      } else {
+        const pdfUrl = '/api/pdf/' + encodeURIComponent(co.domain) + '?theme=' + encodeURIComponent(th) + '&v=' + Date.now();
+        pdfFrame.src = pdfUrl;
+        downloadPdfLink.href = pdfUrl + '&download=1';
+      }
+      renderQueue();
+      updateMeters();
+    }
+
+    async function saveCurrentDraft() {
+      const records = getActiveRecords();
+      if (!records.length) return;
+      const co = records[activeIdx];
+      co.note = noteInput.value;
+      co.to_email = toInput.value;
+      co.subject = subjectInput.value;
+      co.body = bodyInput.value;
+      co.word_count = co.body.trim() ? co.body.trim().split(/\s+/).filter(Boolean).length : 0;
+
+      if (STATE.staticExport) {
+        saveStatus.textContent = 'Updated in browser preview';
+        showToast('Saved preview edits for ' + co.domain);
+        return;
+      }
+
+      saveStatus.textContent = 'Saving...';
+      const resp = await fetch('/api/draft/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+        body: JSON.stringify({
+          domain: co.domain,
+          to_email: co.to_email,
+          subject: co.subject,
+          body: co.body,
+          note: co.note,
+          theme: co.theme || 'stripe_rfc'
+        })
+      });
+      if (resp.ok) {
+        saveStatus.textContent = 'Saved';
+        const pdfUrl = '/api/pdf/' + encodeURIComponent(co.domain) + '?theme=' + encodeURIComponent(co.theme || 'stripe_rfc') + '&v=' + Date.now();
+        pdfFrame.src = pdfUrl;
+        downloadPdfLink.href = pdfUrl + '&download=1';
+        showToast('Saved draft & refreshed PDF for ' + co.domain);
+      } else {
+        saveStatus.textContent = 'Save error';
+        showToast('Could not save draft edits');
+      }
+    }
+
+    async function setTheme(themeId) {
+      const records = getActiveRecords();
+      if (!records.length) return;
+      const co = records[activeIdx];
+      co.theme = themeId;
+      co.note = noteInput.value;
+      syncThemeButtons(themeId);
+
+      if (STATE.staticExport) {
+        renderStaticSheetFallback(co, themeId);
+        showToast('Switched preview theme to ' + themeId);
+        return;
+      }
+
+      compileLatencyBadge.textContent = 'Compiling...';
+      const resp = await fetch('/api/render-pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+        body: JSON.stringify({ domain: co.domain, theme: themeId, note: co.note })
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        compileLatencyBadge.textContent = data.compile_ms + 'ms Typst';
+        showToast('Compiled ' + themeId + ' in ' + data.compile_ms + 'ms');
+      }
+      const pdfUrl = '/api/pdf/' + encodeURIComponent(co.domain) + '?theme=' + encodeURIComponent(themeId) + '&v=' + Date.now();
+      pdfFrame.src = pdfUrl;
+      downloadPdfLink.href = pdfUrl + '&download=1';
+    }
+
+    function cycleTheme() {
+      const records = getActiveRecords();
+      if (!records.length) return;
+      const cur = records[activeIdx].theme || 'stripe_rfc';
+      const next = STATE.themes[(STATE.themes.indexOf(cur) + 1) % STATE.themes.length];
+      setTheme(next);
+    }
+
+    /* ── Route 3: [ PIPELINE ] Table Rendering & Inline Stage Updates ───── */
+    async function updateCompanyStage(co, newStage) {
+      if (STATE.staticExport) {
+        co.stage = newStage;
+        renderPipelineTable();
+        renderQueue();
+        showToast(co.domain + ' -> ' + newStage);
+        return;
+      }
+      const resp = await fetch('/api/stage/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+        body: JSON.stringify({ domain: co.domain, stage: newStage })
+      });
+      if (resp.ok) {
+        co.stage = newStage;
+        renderPipelineTable();
+        renderQueue();
+        showToast('Updated ' + co.domain + ' stage -> ' + newStage);
+      } else {
+        showToast('Stage update rejected');
+      }
+    }
+
+    function renderPipelineTable() {
+      const tbody = document.getElementById('pipelineTableBody');
+      const emptyEl = document.getElementById('pipelineEmptyState');
+      const q = ((document.getElementById('pipelineSearchInput') || {}).value || '').trim().toLowerCase();
+      if (!tbody) return;
+      tbody.textContent = '';
+
+      const records = getActiveRecords();
+      const rows = records.filter((co) => {
+        const st = (co.stage || co.status || 'drafted').toLowerCase();
+        if (pipelineStageFilter !== 'all' && st !== pipelineStageFilter) return false;
+        if (!q) return true;
+        return (
+          (co.company_name || '').toLowerCase().includes(q) ||
+          (co.domain || '').toLowerCase().includes(q) ||
+          (co.founder_name || '').toLowerCase().includes(q) ||
+          (co.to_email || '').toLowerCase().includes(q)
+        );
+      });
+
+      if (emptyEl) emptyEl.hidden = rows.length > 0;
+
+      rows.forEach((co) => {
+        const tr = document.createElement('tr');
+
+        const tdCo = document.createElement('td');
+        const strong = document.createElement('div');
+        strong.style.fontWeight = '700';
+        strong.textContent = co.company_name;
+        const subDom = document.createElement('div');
+        subDom.className = 'mono';
+        subDom.style.fontSize = '11.5px';
+        subDom.style.color = 'var(--muted)';
+        subDom.textContent = co.domain;
+        tdCo.appendChild(strong);
+        tdCo.appendChild(subDom);
+
+        const tdWho = document.createElement('td');
+        const fn = document.createElement('div');
+        fn.textContent = co.founder_name || '-';
+        const em = document.createElement('div');
+        em.className = 'mono';
+        em.style.fontSize = '11.5px';
+        em.style.color = 'var(--muted)';
+        em.textContent = co.to_email || 'needs contact';
+        tdWho.appendChild(fn);
+        tdWho.appendChild(em);
+
+        const tdSig = document.createElement('td');
+        tdSig.className = 'tabular';
+        const sigBadge = document.createElement('span');
+        sigBadge.className = 'badge badge-blue tabular';
+        sigBadge.textContent = String(co.gh_signals || 0);
+        tdSig.appendChild(sigBadge);
+
+        const tdWords = document.createElement('td');
+        tdWords.className = 'tabular';
+        const wc = co.word_count || (co.body ? co.body.trim().split(/\s+/).filter(Boolean).length : 0);
+        tdWords.textContent = wc + 'w';
+
+        const tdTheme = document.createElement('td');
+        tdTheme.className = 'mono';
+        tdTheme.style.fontSize = '12px';
+        tdTheme.textContent = co.theme || 'stripe_rfc';
+
+        const tdDate = document.createElement('td');
+        tdDate.className = 'tabular';
+        tdDate.style.fontSize = '12px';
+        tdDate.style.color = 'var(--muted)';
+        tdDate.textContent = co.updated_at || '-';
+
+        const tdStage = document.createElement('td');
+        if (co.status === 'drafted' || STATE.staticExport) {
+          const sel = document.createElement('select');
+          sel.className = 'stage-select';
+          sel.setAttribute('aria-label', 'Stage for ' + co.domain);
+          (STATE.stages || ['drafted', 'sent', 'replied']).forEach((stName) => {
+            const opt = document.createElement('option');
+            opt.value = stName;
+            opt.textContent = stName;
+            if ((co.stage || 'drafted') === stName) opt.selected = true;
+            sel.appendChild(opt);
+          });
+          sel.addEventListener('change', () => updateCompanyStage(co, sel.value));
+          tdStage.appendChild(sel);
+        } else {
+          const stPill = document.createElement('span');
+          stPill.className = 'badge badge-neutral';
+          stPill.textContent = co.status || 'queued';
+          tdStage.appendChild(stPill);
+        }
+
+        const tdAct = document.createElement('td');
+        const actWrap = document.createElement('div');
+        actWrap.style.display = 'flex';
+        actWrap.style.gap = '6px';
+        actWrap.style.flexWrap = 'wrap';
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'chip-btn';
+        editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', () => {
+          const origIdx = records.indexOf(co);
+          if (origIdx >= 0) selectCompany(origIdx);
+          setView('triage', true);
+        });
+        actWrap.appendChild(editBtn);
+
+        if (!STATE.staticExport) {
+          const pdfLink = document.createElement('a');
+          pdfLink.className = 'chip-btn';
+          pdfLink.style.textDecoration = 'none';
+          pdfLink.href = '/api/pdf/' + encodeURIComponent(co.domain) + '?theme=' + encodeURIComponent(co.theme || 'stripe_rfc') + '&download=1';
+          pdfLink.setAttribute('download', '');
+          pdfLink.textContent = 'PDF ↓';
+          actWrap.appendChild(pdfLink);
+        }
+
+        const gmLink = document.createElement('a');
+        gmLink.className = 'chip-btn';
+        gmLink.style.textDecoration = 'none';
+        gmLink.href = buildComposeUrl(co.to_email, co.subject, co.body);
+        gmLink.target = '_blank';
+        gmLink.rel = 'noopener noreferrer';
+        gmLink.textContent = 'Gmail ↗';
+        actWrap.appendChild(gmLink);
+
+        tdAct.appendChild(actWrap);
+
+        tr.appendChild(tdCo);
+        tr.appendChild(tdWho);
+        tr.appendChild(tdSig);
+        tr.appendChild(tdWords);
+        tr.appendChild(tdTheme);
+        tr.appendChild(tdDate);
+        tr.appendChild(tdStage);
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      });
+    }
+
+    /* ── Route 4: [ SLOP CHECK ] Inspector (/api/check-slop + Offline Fallback) */
+    function renderSlopFindings(findings, wordCount, scanMs) {
+      const listEl = document.getElementById('slopFindingsList');
+      const badgeEl = document.getElementById('slopSummaryBadge');
+      const statsEl = document.getElementById('slopStatsText');
+      if (!listEl || !badgeEl || !statsEl) return;
+
+      statsEl.textContent = wordCount + ' words · ' + scanMs + 'ms scan';
+      listEl.textContent = '';
+
+      if (!findings.length) {
+        badgeEl.className = 'badge badge-sage tabular';
+        badgeEl.textContent = '0 findings · clean';
+        const cleanCard = document.createElement('div');
+        cleanCard.className = 'finding-card';
+        const h = document.createElement('div');
+        h.style.fontWeight = '700';
+        h.textContent = 'No AI-slop patterns flagged.';
+        const p = document.createElement('div');
+        p.style.color = 'var(--muted)';
+        p.style.fontSize = '13px';
+        p.textContent = 'Checked 19 lexical, structural, and formatting rules (banned hype words, binary contrasts, throat-clearing openers, colon reveals, superficial -ing clauses, em-dash overuse, and decorative bolding).';
+        cleanCard.appendChild(h);
+        cleanCard.appendChild(p);
+        listEl.appendChild(cleanCard);
+        return;
+      }
+
+      badgeEl.className = 'badge badge-red tabular';
+      badgeEl.textContent = findings.length + (findings.length === 1 ? ' pattern flagged' : ' patterns flagged');
+
+      findings.forEach((f) => {
+        const card = document.createElement('div');
+        card.className = 'finding-card';
+
+        const head = document.createElement('div');
+        head.className = 'finding-head';
+        const patBadge = document.createElement('span');
+        patBadge.className = 'badge badge-red';
+        patBadge.textContent = f.pattern;
+        const lineSpan = document.createElement('span');
+        lineSpan.className = 'mono tabular';
+        lineSpan.style.fontSize = '11.5px';
+        lineSpan.style.color = 'var(--muted)';
+        lineSpan.textContent = 'Line ' + f.line_number + (f.matched ? ' · matched: "' + f.matched + '"' : '');
+        head.appendChild(patBadge);
+        head.appendChild(lineSpan);
+
+        const quote = document.createElement('div');
+        quote.className = 'finding-quote';
+        quote.textContent = '"' + (f.quote || '') + '"';
+
+        const fix = document.createElement('div');
+        fix.className = 'finding-fix';
+        fix.textContent = 'Fix: ' + (f.fix || '');
+
+        card.appendChild(head);
+        card.appendChild(quote);
+        card.appendChild(fix);
+        listEl.appendChild(card);
+      });
+    }
+
+    function clientFallbackSlopScan(text) {
+      const t0 = performance.now();
+      const findings = [];
+      const lines = (text || '').split(/\r?\n/);
+      let inFence = false;
+      lines.forEach((rawLine, idx) => {
+        const trimmed = rawLine.trim();
+        if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
+          inFence = !inFence;
+          return;
+        }
+        if (inFence || !trimmed) return;
+        const masked = normalizeForClientSlop(rawLine);
+        for (const rule of SLOP_RULES) {
+          const m = masked.match(rule.rx);
+          if (m) {
+            findings.push({
+              pattern: rule.pattern,
+              line_number: idx + 1,
+              quote: trimmed.slice(0, 160),
+              matched: m[0].trim(),
+              fix: rule.fix
+            });
+          }
+        }
+        if (slopContext !== 'document' && (masked.includes('\u2014') || /\s\u2013\s/.test(masked))) {
+          findings.push({
+            pattern: 'em_dash_overuse',
+            line_number: idx + 1,
+            quote: trimmed.slice(0, 160),
+            matched: 'em/en dash',
+            fix: 'Use zero em/en dashes in short copy; replace with commas, periods, or hyphens.'
+          });
+        }
+      });
+      const ms = (performance.now() - t0).toFixed(2);
+      const words = text.trim() ? text.trim().split(/\s+/).filter(Boolean).length : 0;
+      renderSlopFindings(findings, words, ms);
+    }
+
+    async function runSlopInspector() {
+      const input = document.getElementById('slopCheckInput');
+      if (!input) return;
+      const text = input.value || '';
+      const words = text.trim() ? text.trim().split(/\s+/).filter(Boolean).length : 0;
+      if (!text.trim()) {
+        renderSlopFindings([], 0, '0.0');
+        return;
+      }
+      if (STATE.staticExport) {
+        clientFallbackSlopScan(text);
+        return;
+      }
+      try {
+        const resp = await fetch('/api/check-slop', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
+          body: JSON.stringify({ text: text, context: slopContext })
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          renderSlopFindings(data.findings || [], data.word_count || words, data.scan_ms);
+          return;
+        }
+      } catch (_) {}
+      clientFallbackSlopScan(text);
+    }
+
+    /* ── Wire Interactive Controls & Keyboard Shortcuts ─────────────────── */
+    document.querySelectorAll('[data-nav-view]').forEach((el) => {
+      el.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        setView(el.getAttribute('data-nav-view'), true);
+      });
+    });
+    document.querySelectorAll('[data-jump-view]').forEach((el) => {
+      el.addEventListener('click', () => setView(el.getAttribute('data-jump-view'), true));
+    });
+
+    document.querySelectorAll('.mobile-pane-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-mobile-pane');
+        document.querySelectorAll('.mobile-pane-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        document.getElementById('triagePaneQueue').classList.toggle('mobile-active', target === 'queue');
+        document.getElementById('triagePaneEditor').classList.toggle('mobile-active', target === 'editor');
+        document.getElementById('triagePanePdf').classList.toggle('mobile-active', target === 'pdf');
+      });
+    });
+
+    document.querySelectorAll('#queueFilterStrip .chip-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        queueFilter = btn.getAttribute('data-qfilter') || 'all';
+        document.querySelectorAll('#queueFilterStrip .chip-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        renderQueue();
+      });
+    });
+
+    document.querySelectorAll('#pipelineStageFilters .chip-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        pipelineStageFilter = btn.getAttribute('data-pstage') || 'all';
+        document.querySelectorAll('#pipelineStageFilters .chip-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        renderPipelineTable();
+      });
+    });
+
+    const pipelineSearch = document.getElementById('pipelineSearchInput');
+    if (pipelineSearch) pipelineSearch.addEventListener('input', renderPipelineTable);
+
+    document.querySelectorAll('.theme-tab').forEach((btn) => {
+      btn.addEventListener('click', () => setTheme(btn.getAttribute('data-theme-id')));
+    });
+    [noteInput, toInput, subjectInput, bodyInput].forEach((el) => el.addEventListener('input', updateMeters));
+    document.getElementById('saveBtn').addEventListener('click', saveCurrentDraft);
+
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      applyTheme(isDarkActive() ? 'light' : 'dark', true);
+    });
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        syncThemeLabel();
+        paintAllCanvases();
+      });
+    }
+
+    document.getElementById('shortcutsBtn').addEventListener('click', () => {
+      shortcutsModal.hidden = false;
+    });
+    document.getElementById('closeShortcutsBtn').addEventListener('click', () => {
+      shortcutsModal.hidden = true;
+    });
+    shortcutsModal.addEventListener('click', (ev) => {
+      if (ev.target === shortcutsModal) shortcutsModal.hidden = true;
+    });
+
+    /* Signal Ring Hover, Click & Arrow Keys */
+    const ringWrap = document.getElementById('signalRingWrap');
+    if (ringWrap) {
+      ringWrap.addEventListener('pointermove', (ev) => {
+        const items = getSignalDataset();
+        if (!items.length) return;
+        const rect = ringWrap.getBoundingClientRect();
+        const dx = (ev.clientX - rect.left) / rect.width - 0.5;
+        const dy = (ev.clientY - rect.top) / rect.height - 0.5;
+        const r = Math.hypot(dx, dy);
+        if (r >= 0.18 && r <= 0.49) {
+          const n = Math.max(1, Math.min(items.length, 10));
+          const idx = Math.min(n - 1, Math.max(0, Math.floor(((r - 0.18) / 0.31) * n)));
+          if (idx !== focusedRingIdx) {
+            focusedRingIdx = idx;
+            paintSignalRing();
+          }
+        }
+      });
+      ringWrap.addEventListener('click', () => {
+        selectCompany(focusedRingIdx);
+        setView('triage', true);
+      });
+      ringWrap.addEventListener('keydown', (ev) => {
+        const items = getSignalDataset();
+        if (!items.length) return;
+        if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') {
+          ev.preventDefault();
+          focusedRingIdx = (focusedRingIdx + 1) % items.length;
+          paintSignalRing();
+        } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') {
+          ev.preventDefault();
+          focusedRingIdx = (focusedRingIdx - 1 + items.length) % items.length;
+          paintSignalRing();
+        } else if (ev.key === 'Enter') {
+          ev.preventDefault();
+          selectCompany(focusedRingIdx);
+          setView('triage', true);
+        }
+      });
+    }
+
+    const heroArt = document.getElementById('heroArtCanvas');
+    if (heroArt && heroArt.parentElement) {
+      heroArt.parentElement.addEventListener('pointermove', (ev) => {
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const rect = heroArt.parentElement.getBoundingClientRect();
+        heroPointer.x = Math.max(0.15, Math.min(0.85, (ev.clientX - rect.left) / rect.width));
+        heroPointer.y = Math.max(0.15, Math.min(0.85, (ev.clientY - rect.top) / rect.height));
+        paintBauhausCanvas(heroArt);
+      });
+    }
+
+    const asciiPre = document.getElementById('asciiFooterMark');
+    if (asciiPre) {
+      asciiPre.addEventListener('pointermove', (ev) => {
+        const rect = asciiPre.getBoundingClientRect();
+        renderAsciiFooter((ev.clientX - rect.left) / Math.max(1, rect.width));
+      });
+    }
+
+    /* Slop Check Inspector Controls */
+    document.querySelectorAll('#slopContextGroup .chip-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        slopContext = btn.getAttribute('data-sctx') || 'auto';
+        document.querySelectorAll('#slopContextGroup .chip-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        runSlopInspector();
+      });
+    });
+    document.getElementById('runSlopCheckBtn').addEventListener('click', runSlopInspector);
+    document.getElementById('slopCheckInput').addEventListener('input', () => {
+      if (slopDebounce) clearTimeout(slopDebounce);
+      slopDebounce = setTimeout(runSlopInspector, 120);
+    });
+    document.getElementById('loadTriageDraftBtn').addEventListener('click', () => {
+      const txt = ((subjectInput.value || '') + '\n\n' + (bodyInput.value || '')).trim();
+      document.getElementById('slopCheckInput').value = txt;
+      runSlopInspector();
+    });
+    document.getElementById('auditActiveInSlopBtn').addEventListener('click', () => {
+      const txt = ((subjectInput.value || '') + '\n\n' + (bodyInput.value || '')).trim();
+      document.getElementById('slopCheckInput').value = txt;
+      setView('slop', true);
+      runSlopInspector();
+    });
+    document.getElementById('loadBadSampleBtn').addEventListener('click', () => {
+      const badLines = [
+        "Here's the thing: I am thrilled by what your team is building!",
+        "This isn't just another queue — it's a cutting-edge paradigm shift, highlighting your focus on scale.",
+        "The best part: we can leverage synergy to supercharge velocity."
+      ];
+      document.getElementById('slopCheckInput').value = badLines.join('\n\n');
+      runSlopInspector();
+    });
+    document.getElementById('clearSlopBtn').addEventListener('click', () => {
+      document.getElementById('slopCheckInput').value = '';
+      renderSlopFindings([], 0, '0.0');
+    });
+
+    /* Global Focus-Safe Keyboard Shortcuts */
+    document.addEventListener('keydown', (ev) => {
+      const tag = (ev.target && ev.target.tagName) || '';
+      const isEditing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ev.target && ev.target.isContentEditable);
+      if (ev.key === 'Escape') {
+        if (!shortcutsModal.hidden) {
+          shortcutsModal.hidden = true;
+          return;
+        }
+        if (isEditing) {
+          ev.target.blur();
+          return;
+        }
+      }
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 's') {
+        ev.preventDefault();
+        saveCurrentDraft();
+        return;
+      }
+      if (isEditing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (ev.key === '1') setView('overview', true);
+      else if (ev.key === '2') setView('triage', true);
+      else if (ev.key === '3') setView('pipeline', true);
+      else if (ev.key === '4') setView('slop', true);
+      else if (ev.key === 'j') selectCompany(activeIdx + 1);
+      else if (ev.key === 'k') selectCompany(activeIdx - 1);
+      else if (ev.key === 't') cycleTheme();
+      else if (ev.key === 's') saveCurrentDraft();
+      else if (ev.key === 'o') window.open(openComposeBtn.href, '_blank', 'noopener,noreferrer');
+      else if (ev.key === 'e') {
+        ev.preventDefault();
+        setView('triage', true);
+        bodyInput.focus();
+      }
+      else if (ev.key === '?') {
+        ev.preventDefault();
+        shortcutsModal.hidden = !shortcutsModal.hidden;
+      }
+    });
+
+    /* Initial Boot */
+    renderAsciiFooter(0.25);
+    paintAllCanvases();
+    renderSlopFindings([], 0, '0.0');
+    setView(activeView, false);
+    if (getActiveRecords().length) {
+      selectCompany(0);
+    } else {
+      pdfFrame.hidden = true;
+      const pdfEmpty = document.getElementById('pdfEmptyCard');
+      if (pdfEmpty) pdfEmpty.hidden = false;
+      renderQueue();
+      updateMeters();
+    }
+    renderPipelineTable();
+  </script>
+</body>
+</html>

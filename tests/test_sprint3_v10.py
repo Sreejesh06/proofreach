@@ -36,7 +36,7 @@ def test_pyproject_v100_entrypoints_and_setuptools_packaging():
 
     assert data["build-system"]["build-backend"] == "setuptools.build_meta"
     assert data["project"]["name"] == "proofreach"
-    assert data["project"]["version"] == "1.1.0"
+    assert data["project"]["version"] == "1.2.0"
 
     scripts = data["project"]["scripts"]
     assert scripts["proofreach"] == "main:main"

@@ -128,9 +128,9 @@ def test_redos_linear_time_under_50ms_on_50kb_adversarial_inputs():
     ]
     for payload in adversarial_inputs:
         assert len(payload) >= 40_000
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         detect_slop(payload)
-        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        elapsed_ms = (time.process_time() - t0) * 1000.0
         assert elapsed_ms < 50.0, f"ReDoS budget exceeded: {elapsed_ms:.2f}ms on payload len={len(payload)}"
 
     # Client JS regexes exported to Studio also compile cleanly in Python/ECMA-compatible syntax

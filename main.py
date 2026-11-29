@@ -55,7 +55,7 @@ from src.providers import validate_scraper_provider, validate_search_provider
 from src.sheets_tracker import SheetsSyncError, reconcile_live_gmail, sync_google_sheet
 from src.streak_sync import DEFAULT_PIPELINE_NAME, STREAK_MCP_URL, StreakSyncError, sync_to_streak
 from src.slop_guard import detect_slop, format_slop_report
-from src.studio import create_studio_server
+from src.studio import create_studio_server, export_showcase_site
 from src.tiny_fix import scan_tiny_fixes
 from src.trace import Trace
 from src.tracker import Change, update_stages
@@ -281,7 +281,7 @@ def run(
     include_large: bool = typer.Option(False, "--include-large", help="Process growth/large companies instead of skipping them."),
     mode: str = typer.Option("internship", "--mode", help="Playbook: internship | freelance-audit | oss-first-pr | hackathon-sponsor"),
     pr_url: str = typer.Option("", "--pr-url", help="Required GitHub PR URL when --mode oss-first-pr is used."),
-    theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix"),
+    theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix | bauhaus_riso"),
     attach_pdf: bool = typer.Option(False, "--attach-pdf", help="Attach compiled Typst PDF directly via MIME multipart/mixed."),
     compose_only: bool = typer.Option(False, "--compose-only", help="Zero-OAuth mode: stage locally & emit 1-Click Gmail Web Compose links."),
     lowercase: bool = typer.Option(False, "--lowercase", help="Opt into lowercase founder-peer voice for this run."),
@@ -352,7 +352,7 @@ def target(
     include_large: bool = typer.Option(False, "--include-large", help="Process growth/large companies instead of skipping them."),
     mode: str = typer.Option("internship", "--mode", help="Playbook: internship | freelance-audit | oss-first-pr | hackathon-sponsor"),
     pr_url: str = typer.Option("", "--pr-url", help="Required GitHub PR URL when --mode oss-first-pr is used."),
-    theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix"),
+    theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix | bauhaus_riso"),
     attach_pdf: bool = typer.Option(False, "--attach-pdf", help="Attach compiled Typst PDF via MIME multipart/mixed."),
     compose_only: bool = typer.Option(False, "--compose-only", help="Zero-OAuth mode: emit 1-Click Gmail Web Compose URL without credentials.json."),
     lowercase: bool = typer.Option(False, "--lowercase", help="Opt into lowercase founder-peer voice for this run."),
@@ -407,7 +407,7 @@ def research(
     url: str = typer.Argument(..., help="Startup website to research, render local Typst PDF, and draft for."),
     mode: str = typer.Option("internship", "--mode", help="Playbook: internship | freelance-audit | oss-first-pr | hackathon-sponsor"),
     pr_url: str = typer.Option("", "--pr-url", help="Required GitHub PR URL when --mode oss-first-pr is used."),
-    theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix"),
+    theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix | bauhaus_riso"),
     gdoc: bool = typer.Option(False, "--gdoc", help="Also create a styled Google Doc via gdocs CLI / Docs API."),
     lowercase: bool = typer.Option(False, "--lowercase", help="Opt into lowercase founder-peer voice for this run."),
     scraper: Optional[str] = typer.Option(None, "--scraper", help="Subpage scraper: http | firecrawl | jina"),
@@ -1084,6 +1084,19 @@ def check_slop(
 
     if findings:
         raise typer.Exit(1)
+
+
+@app.command("export-site")
+def export_site(
+    output_dir: Path = typer.Option(Path("docs/site"), "--output-dir", "-o", help="Destination directory for index.html and SIL OFL woff2 fonts."),
+) -> None:
+    """Export the standalone interactive showcase (`docs/site/index.html` + offline SIL OFL webfonts)."""
+    try:
+        index_path = export_showcase_site(output_dir)
+    except Exception as exc:
+        console.print(f"[red]Site export failed:[/red] {escape(str(exc))}")
+        raise typer.Exit(1)
+    console.print(f"[green]SITE     [/green] Exported standalone showcase -> {index_path} (offline SIL OFL fonts included)")
 
 
 def main() -> None:

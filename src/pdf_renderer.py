@@ -21,8 +21,9 @@ if TYPE_CHECKING:  # pragma: no cover
     from src.intelligence.extractor import CompanyProfile
     from src.research import CompanyResearch, LiveIntel
 
-THEMES: tuple[str, ...] = ("stripe_rfc", "linear_minimal", "academic_systems", "arch_matrix")
-ThemeName = Literal["stripe_rfc", "linear_minimal", "academic_systems", "arch_matrix", "auto"]
+AUTO_THEMES: tuple[str, ...] = ("stripe_rfc", "linear_minimal", "academic_systems", "arch_matrix")
+THEMES: tuple[str, ...] = ("stripe_rfc", "linear_minimal", "academic_systems", "arch_matrix", "bauhaus_riso")
+ThemeName = Literal["stripe_rfc", "linear_minimal", "academic_systems", "arch_matrix", "bauhaus_riso", "auto"]
 THEMES_DIR = Path(__file__).resolve().parent / "themes"
 
 _PHASE_PREFIX_RE = re.compile(
@@ -47,7 +48,7 @@ class RenderedArtifact:
 
 
 def select_theme(user_key: str, domain: str, requested: str = "auto") -> str:
-    """Deterministically choose one of the 4 anti-fingerprint themes via SHA-256(user:domain)."""
+    """Deterministically choose one of the 4 default themes via SHA-256(user:domain), or honor any of the 5 built-in themes."""
     req = (requested or "auto").strip().lower()
     if req != "auto":
         if req not in THEMES:
@@ -55,7 +56,7 @@ def select_theme(user_key: str, domain: str, requested: str = "auto") -> str:
         return req
     seed = f"{(user_key or 'candidate').lower().strip()}:{(domain or 'startup').lower().strip()}".encode("utf-8")
     digest = hashlib.sha256(seed).digest()
-    return THEMES[digest[0] % len(THEMES)]
+    return AUTO_THEMES[digest[0] % len(AUTO_THEMES)]
 
 
 def _pretty_url(url: str) -> str:
