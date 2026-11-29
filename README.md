@@ -22,6 +22,7 @@
   <a href="#modes-and-typst-layouts"><strong>Modes &amp; Layouts</strong></a> ·
   <a href="#safety-defaults"><strong>Safety Defaults</strong></a> ·
   <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a> ·
+  <a href="docs/DEPLOYMENT.md"><strong>Deploy</strong></a> ·
   <a href="docs/SPONSORING.md"><strong>Sponsor</strong></a>
 </p>
 
@@ -179,6 +180,24 @@ warmknock sync-streak
 3. **Zero browser-cookie scraping:** Never automates LinkedIn or reads browser cookies. All signals come from public feeds (`yc-oss`, HN Algolia, GitHub REST, RSS, public `/docs`) or job alerts forwarded to your own inbox.
 4. **19-rule prose linter (`warmknock lint`):** Built-in linear-time linter catches filler phrases, puffery, weak verbs, binary contrasts, colon reveals, and formatting clutter before a draft is staged.
 5. **SSRF and Typst sandbox isolation:** Rejects loopback, RFC1918, CGNAT, and cloud-metadata IPs on every redirect hop, and compiles Typst templates inside an empty temporary root directory.
+
+---
+
+## Static showcase hosting (`$0/month` Cloudflare Workers)
+
+`warmknock export-site` outputs a self-contained static bundle in `docs/site/` (`index.html`, `_headers`, `/assets/*`, `/fonts/*`, `/logos/*`, `/mascot/*`, `/backdrops/*`). Root [`wrangler.jsonc`](wrangler.jsonc) deploys that directory to **Cloudflare Workers Static Assets** on the Workers Free plan with zero Worker script invocations, unlimited static asset requests, strict `Content-Security-Policy` and `! Cache-Control` immutable asset headers, and zero paid bindings:
+
+```bash
+# Local workerd runtime preview on http://127.0.0.1:8788
+npm --prefix web ci && npm --prefix web run build && npm --prefix web run sync-site
+warmknock export-site
+npm --prefix web run cf:dev
+
+# One-command live deploy to *.workers.dev (or automatic CI via CLOUDFLARE_API_TOKEN)
+npm --prefix web exec -- wrangler login && npm --prefix web run cf:deploy
+```
+
+See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) and [`.github/workflows/deploy-cloudflare.yml`](.github/workflows/deploy-cloudflare.yml) for GitHub Actions secrets and custom domain setup.
 
 ---
 
