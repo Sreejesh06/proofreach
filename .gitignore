@@ -31,3 +31,8 @@ tracker_export.csv
 skills-lock.json
 *.mp4
 *.mov
+
+.wrangler/
+.cloudflare/
+.dev.vars
+.dev.vars.*

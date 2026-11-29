@@ -1,0 +1,24 @@
+{
+  "$schema": "./web/node_modules/wrangler/config-schema.json",
+  // Pure Cloudflare Workers Static Assets configuration ($0.00/mo on Workers Free).
+  // Serves the stamped `docs/site` showcase directly from Cloudflare's edge with
+  // unlimited free static asset requests, zero Worker script invocations, and zero paid bindings.
+  "name": "warmknock",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  },
+  "assets": {
+    "directory": "./docs/site",
+    "not_found_handling": "single-page-application"
+  }
+}
