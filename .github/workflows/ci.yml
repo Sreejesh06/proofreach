@@ -46,3 +46,17 @@ jobs:
       - name: Run full offline test suite
         run: pytest -q
 
+  web-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Typecheck and build React Studio frontend
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
