@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>proofreach · Cold outreach grounded in open issues and docs</title>
+  <meta name="description" content="Read a seed startup's open GitHub issues, /docs, and HN threads, compile a 1-page Typst engineering note locally in 80ms, and stage a plain-text draft in Gmail.">
+  <style>
+    @font-face {
+      font-family: 'Atkinson Hyperlegible Next';
+      src: url('./fonts/AtkinsonHyperlegibleNext.woff2') format('woff2');
+      font-weight: 200 800;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Atkinson Hyperlegible Mono';
+      src: url('./fonts/AtkinsonHyperlegibleMono.woff2') format('woff2');
+      font-weight: 200 800;
+      font-style: normal;
+      font-display: swap;
+    }
+    :root {
+      color-scheme: light;
+      --bg-canvas: #F6F5F1;
+      --bg-surface: #FCFBF9;
+      --bg-subtle: #EEECE6;
+      --bg-terminal: #161615;
+      --fg-terminal: #ECE9E1;
+      --muted-terminal: #8F8A80;
+      --ok-terminal: #7EC2A8;
+      --ink-primary: #191918;
+      --ink-secondary: #57534E;
+      --ink-muted: #878279;
+      --border-hairline: rgba(25, 25, 24, 0.085);
+      --border-strong: rgba(25, 25, 24, 0.15);
+      --accent: #1E5B47;
+      --accent-soft: #E5EFEA;
+      --warn-soft: #F5EFE0;
+      --warn-ink: #7C5816;
+      --danger-soft: #F6E8E6;
+      --danger-ink: #8F2D24;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 12px;
+      --shadow-card: 0 1px 2px rgba(25, 25, 24, 0.04), 0 6px 20px -12px rgba(25, 25, 24, 0.06);
+      --sans: 'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --mono: 'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html {
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      scroll-behavior: smooth;
+    }
+    body {
+      margin: 0;
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+    }
+    [hidden] { display: none !important; }
+    a { color: inherit; text-decoration: none; }
+    code, pre, kbd, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* Top Header */
+    .site-header {
+      border-bottom: 1px solid var(--border-hairline);
+      background: rgba(246, 245, 241, 0.92);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .header-inner {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 0 24px;
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .header-inner.wide {
+      max-width: 1280px;
+    }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 650;
+      font-size: 1.02rem;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+    .brand-mark {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--bg-terminal);
+      color: var(--fg-terminal);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .meta-pill {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border-hairline);
+    }
+    .meta-pill.pine {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(30, 91, 71, 0.18);
+    }
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .nav-link, .nav-tab {
+      font-family: var(--sans);
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      cursor: pointer;
+      transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+    }
+    .nav-link:hover, .nav-tab:hover {
+      color: var(--ink-primary);
+      background: var(--bg-subtle);
+    }
+    .nav-tab[aria-current="page"] {
+      color: var(--ink-primary);
+      background: var(--bg-surface);
+      border-color: var(--border-strong);
+      box-shadow: 0 1px 2px rgba(25, 25, 24, 0.04);
+    }
+
+    /* Centered 820px Essential Column */
+    .essential-wrap {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 56px 24px 72px;
+    }
+    .hero {
+      margin-bottom: 52px;
+    }
+    .hero h1 {
+      margin: 0 0 16px;
+      font-size: clamp(1.95rem, 4vw, 2.75rem);
+      line-height: 1.13;
+      letter-spacing: -0.03em;
+      font-weight: 700;
+      color: var(--ink-primary);
+      text-wrap: balance;
+    }
+    .hero-lead {
+      margin: 0 0 28px;
+      font-size: 1.06rem;
+      line-height: 1.62;
+      color: var(--ink-secondary);
+      max-width: 62ch;
+    }
+
+    /* Grounded Dark Terminal Card */
+    .terminal-card {
+      background: var(--bg-terminal);
+      color: var(--fg-terminal);
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 14px 34px -16px rgba(25, 25, 24, 0.28);
+      overflow: hidden;
+    }
+    .terminal-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.02);
+      flex-wrap: wrap;
+    }
+    .term-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .term-tab {
+      font-family: var(--sans);
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--muted-terminal);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: color 120ms ease, background-color 120ms ease;
+    }
+    .term-tab:hover {
+      color: var(--fg-terminal);
+    }
+    .term-tab[aria-selected="true"] {
+      color: var(--fg-terminal);
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.11);
+    }
+    .copy-btn {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--fg-terminal);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: var(--radius-sm);
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: background-color 120ms ease;
+    }
+    .copy-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .terminal-cmd-row {
+      padding: 16px 18px 14px;
+      font-family: var(--mono);
+      font-size: 0.88rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .term-prompt {
+      color: var(--muted-terminal);
+      user-select: none;
+      margin-right: 8px;
+    }
+    .terminal-log {
+      padding: 13px 18px 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      line-height: 1.7;
+      color: var(--muted-terminal);
+      display: grid;
+      gap: 2px;
+    }
+    .terminal-log .ok {
+      color: var(--ok-terminal);
+      margin-right: 6px;
+    }
+    .terminal-log .hi {
+      color: var(--fg-terminal);
+    }
+
+    /* Sections */
+    .section-block {
+      margin-top: 48px;
+    }
+    .section-heading {
+      font-size: 0.8rem;
+      font-family: var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      margin: 0 0 14px;
+      font-weight: 600;
+    }
+    .steps-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+    .step-row {
+      display: grid;
+      grid-template-columns: 38px 1fr;
+      gap: 12px;
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border-hairline);
+      align-items: baseline;
+    }
+    .step-row:last-child {
+      border-bottom: none;
+    }
+    .step-num {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    .step-title {
+      font-weight: 650;
+      color: var(--ink-primary);
+      font-size: 0.96rem;
+      margin: 0 0 4px;
+    }
+    .step-desc {
+      margin: 0;
+      font-size: 0.91rem;
+      color: var(--ink-secondary);
+      line-height: 1.55;
+    }
+    .step-desc code, .mode-card code, .safety-item code {
+      font-size: 0.82rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+    }
+
+    /* 2x2 Modes Grid */
+    .modes-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .mode-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-card);
+    }
+    .mode-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .mode-name {
+      font-family: var(--mono);
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+    .mode-tag {
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+      font-family: var(--mono);
+    }
+    .mode-desc {
+      margin: 0;
+      font-size: 0.89rem;
+      color: var(--ink-secondary);
+      line-height: 1.52;
+    }
+
+    /* 3-Column Safety Strip */
+    .safety-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .safety-item {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+    .safety-title {
+      font-size: 0.88rem;
+      font-weight: 650;
+      color: var(--ink-primary);
+      margin: 0 0 4px;
+    }
+    .safety-desc {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    /* Quiet Footer */
+    .site-footer {
+      margin-top: 56px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+    .site-footer a:hover {
+      color: var(--ink-primary);
+    }
+
+    /* Studio Operational Views (Triage, Pipeline, Draft lint) */
+    .studio-wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .edu-banner {
+      margin-bottom: 16px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--warn-soft);
+      color: var(--warn-ink);
+      border: 1px solid rgba(124, 88, 22, 0.18);
+      font-size: 0.86rem;
+    }
+    .triage-grid {
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .panel-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+    .panel-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .panel-title {
+      font-size: 0.88rem;
+      font-weight: 650;
+      color: var(--ink-primary);
+      margin: 0;
+    }
+    .queue-list {
+      max-height: 640px;
+      overflow-y: auto;
+    }
+    .queue-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 12px 16px;
+      cursor: pointer;
+      font-family: var(--sans);
+      transition: background-color 120ms ease;
+    }
+    .queue-item:hover {
+      background: var(--bg-subtle);
+    }
+    .queue-item[aria-selected="true"] {
+      background: var(--accent-soft);
+    }
+    .queue-co {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--ink-primary);
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .queue-sub {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      font-family: var(--mono);
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .editor-body {
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .field-group {
+      display: grid;
+      gap: 4px;
+    }
+    .field-label {
+      font-size: 0.76rem;
+      font-family: var(--mono);
+      color: var(--ink-muted);
+    }
+    .text-input, .text-area, .select-input {
+      width: 100%;
+      font-family: var(--sans);
+      font-size: 0.9rem;
+      color: var(--ink-primary);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+    .text-area {
+      min-height: 220px;
+      line-height: 1.55;
+      resize: vertical;
+      font-family: var(--mono);
+      font-size: 0.85rem;
+    }
+    .text-input:focus, .text-area:focus, .select-input:focus {
+      outline: 2px solid rgba(30, 91, 71, 0.35);
+      outline-offset: 1px;
+      border-color: var(--accent);
+    }
+    .editor-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-top: 4px;
+    }
+    .btn {
+      font-family: var(--sans);
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover {
+      background: var(--bg-subtle);
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FCFBF9;
+    }
+    .btn-primary:hover {
+      background: #174939;
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .badge.ok {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .badge.warn {
+      background: var(--warn-soft);
+      color: var(--warn-ink);
+    }
+    .badge.danger {
+      background: var(--danger-soft);
+      color: var(--danger-ink);
+    }
+    .theme-pills {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .theme-pill {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      color: var(--ink-secondary);
+      cursor: pointer;
+    }
+    .theme-pill[aria-pressed="true"] {
+      background: var(--ink-primary);
+      color: var(--bg-surface);
+      border-color: var(--ink-primary);
+    }
+    .pdf-frame {
+      width: 100%;
+      height: 540px;
+      border: none;
+      background: var(--bg-subtle);
+      display: block;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    .data-table th {
+      text-align: left;
+      padding: 10px 14px;
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 600;
+      font-size: 0.78rem;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+    .data-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-hairline);
+      vertical-align: middle;
+    }
+    .lint-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .lint-list {
+      padding: 16px;
+      display: grid;
+      gap: 10px;
+    }
+    .lint-card {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      font-size: 0.86rem;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(25, 25, 24, 0.36);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 60;
+    }
+    .modal-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      max-width: 440px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    @media (max-width: 980px) {
+      .triage-grid, .lint-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 680px) {
+      .essential-wrap {
+        padding: 36px 18px 56px;
+      }
+      .modes-grid, .safety-strip {
+        grid-template-columns: 1fr;
+      }
+      .step-row {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        scroll-behavior: auto !important;
+      }
+    }
+    </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <a href="#" class="brand-link">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+              <path d="M3.5 4.5H12.5M3.5 8H10.5M3.5 11.5H8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+              <circle cx="12" cy="11.5" r="1.5" fill="#7EC2A8"/>
+            </svg>
+          </span>
+          <span>proofreach</span>
+        </a>
+        <span class="meta-pill">v0.3 · MIT</span>
+      </div>
+      <nav class="header-nav" aria-label="Primary">
+        <a class="nav-link" href="#how-it-works">How it works</a>
+        <a class="nav-link" href="#modes">Modes</a>
+        <a class="nav-link" href="https://github.com/Sreejesh06/proofreach" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    
+    <div class="essential-wrap">
+      <section class="hero">
+        <h1>Cold outreach grounded in a startup's open issues and docs.</h1>
+        <p class="hero-lead">
+          Point proofreach at a seed startup. It reads their open GitHub issues, <code>/docs</code>, and Launch HN threads, compiles a 1-page Typst engineering note locally in 80ms, and stages a 75-word draft in Gmail without ever auto-sending.
+        </p>
+
+        <div class="terminal-card" role="region" aria-label="Quickstart commands">
+          <div class="terminal-bar">
+            <div class="term-tabs" role="tablist" aria-label="Install method">
+              <button type="button" class="term-tab" role="tab" aria-selected="true" data-cmd="npx skills add Sreejesh06/proofreach">Agent skill</button>
+              <button type="button" class="term-tab" role="tab" aria-selected="false" data-cmd="uv tool install proofreach &amp;&amp; proofreach init --resume cv.pdf --github you">CLI</button>
+              <button type="button" class="term-tab" role="tab" aria-selected="false" data-cmd="uvx --from proofreach proofreach-mcp">MCP</button>
+            </div>
+            <button type="button" class="copy-btn" id="copyCmdBtn">Copy</button>
+          </div>
+          <div class="terminal-cmd-row">
+            <span class="term-prompt">$</span><span id="activeCmdText">npx skills add Sreejesh06/proofreach</span>
+          </div>
+          <div class="terminal-log" aria-label="Sample run output">
+            <div><span class="ok">✓</span><span class="hi">profile verified</span> from cv.pdf + github</div>
+            <div><span class="ok">✓</span><span class="hi">found 0-PR issue #142</span> on target repo</div>
+            <div><span class="ok">✓</span><span class="hi">compiled 1-page note</span> (stripe_rfc, 78ms)</div>
+            <div><span class="ok">✓</span><span class="hi">staged 82-word draft</span> · 0 lint warnings · messages.send absent</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-block" id="how-it-works">
+        <h2 class="section-heading">How a run works</h2>
+        <div class="steps-card">
+          <div class="step-row">
+            <div class="step-num">01</div>
+            <div>
+              <p class="step-title">Verify your own work first</p>
+              <p class="step-desc"><code>proofreach init</code> reads your PDF resume (including hidden LaTeX links) and public GitHub PRs into a strict URL allowlist so drafts never invent skills.</p>
+            </div>
+          </div>
+          <div class="step-row">
+            <div class="step-num">02</div>
+            <div>
+              <p class="step-title">Read live engineering surface</p>
+              <p class="step-desc"><code>tiny-fix</code> and <code>research</code> check open issues with zero open PRs, broken <code>/docs</code> links, <code>/changelog</code> pages, and Hacker News threads.</p>
+            </div>
+          </div>
+          <div class="step-row">
+            <div class="step-num">03</div>
+            <div>
+              <p class="step-title">Compile a 1-page Typst note</p>
+              <p class="step-desc">Local <code>typst</code> renders a clean PDF across four layouts (<code>stripe_rfc</code>, <code>linear_minimal</code>, <code>academic_systems</code>, <code>arch_matrix</code>) inside an isolated temp root.</p>
+            </div>
+          </div>
+          <div class="step-row">
+            <div class="step-num">04</div>
+            <div>
+              <p class="step-title">Review and open in Gmail</p>
+              <p class="step-desc">Check word count and prose lint rules in <code>studio</code> (<code>127.0.0.1:7842</code>) and open a pre-filled Gmail compose tab with send-window timing.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-block" id="modes">
+        <h2 class="section-heading">Modes</h2>
+        <div class="modes-grid">
+          <div class="mode-card">
+            <div class="mode-top">
+              <span class="mode-name">internship</span>
+              <span class="mode-tag">--mode internship</span>
+            </div>
+            <p class="mode-desc">Pitch under-25-person seed teams with a 30-day contribution plan tied to an open SDK or docs issue.</p>
+          </div>
+          <div class="mode-card">
+            <div class="mode-top">
+              <span class="mode-name">freelance-audit</span>
+              <span class="mode-tag">--mode freelance-audit</span>
+            </div>
+            <p class="mode-desc">Propose a fixed-scope weekend reliability, SDK, or MCP integration patch with concrete deliverables.</p>
+          </div>
+          <div class="mode-card">
+            <div class="mode-top">
+              <span class="mode-name">oss-first-pr</span>
+              <span class="mode-tag">requires --pr-url</span>
+            </div>
+            <p class="mode-desc">Share maintainer context only after submitting a tested pull request, with automatic tool disclosure.</p>
+          </div>
+          <div class="mode-card">
+            <div class="mode-top">
+              <span class="mode-name">hackathon-sponsor</span>
+              <span class="mode-tag">--mode hackathon-sponsor</span>
+            </div>
+            <p class="mode-desc">Draft developer-API prize tracks and workshop briefs for student engineering hackathons.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-block" id="safety">
+        <h2 class="section-heading">Safety defaults</h2>
+        <div class="safety-strip">
+          <div class="safety-item">
+            <p class="safety-title">Draft-only client</p>
+            <p class="safety-desc"><code>messages.send</code> and <code>drafts.send</code> are absent from the client and blocked in CI.</p>
+          </div>
+          <div class="safety-item">
+            <p class="safety-title">19-rule prose linter</p>
+            <p class="safety-desc"><code>proofreach lint</code> flags filler phrases, puffery, weak verbs, and formatting clutter before staging.</p>
+          </div>
+          <div class="safety-item">
+            <p class="safety-title">10 drafts/day ceiling</p>
+            <p class="safety-desc">Hard daily cap and MX verification protect personal and university <code>.edu</code> accounts.</p>
+          </div>
+        </div>
+      </section>
+
+      <footer class="site-footer">
+        <span>MIT License · Draft-only local outreach tool</span>
+        <a href="https://github.com/Sreejesh06/proofreach" target="_blank" rel="noopener noreferrer">github.com/Sreejesh06/proofreach ↗</a>
+      </footer>
+    </div>
+    
+  </main>
+
+  <script>
+    (function () {
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('.term-tab'));
+      var cmdEl = document.getElementById('activeCmdText');
+      var copyBtn = document.getElementById('copyCmdBtn');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          tabs.forEach(function (t) { t.setAttribute('aria-selected', 'false'); });
+          tab.setAttribute('aria-selected', 'true');
+          if (cmdEl) cmdEl.textContent = tab.getAttribute('data-cmd') || '';
+          if (copyBtn) copyBtn.textContent = 'Copy';
+        });
+      });
+      if (copyBtn && cmdEl) {
+        copyBtn.addEventListener('click', function () {
+          var text = cmdEl.textContent || '';
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+              copyBtn.textContent = 'Copied';
+              setTimeout(function () { copyBtn.textContent = 'Copy'; }, 1600);
+            }).catch(function () {});
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
