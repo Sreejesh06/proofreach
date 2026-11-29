@@ -44,9 +44,9 @@ npm --prefix web run cf:dry-run
 
 ---
 
-## 2. One-command interactive deploy (`*.workers.dev`)
+## 2. One-command interactive deploy (`https://warmknock.pages.dev`)
 
-Sign in once with Wrangler OAuth and publish `docs/site/` to `<your-subdomain>.workers.dev`:
+Sign in once with Wrangler OAuth and publish `docs/site/` directly to `https://warmknock.pages.dev` (single subdomain under Cloudflare's global `*.pages.dev` certificate):
 
 ```bash
 npm --prefix web exec -- wrangler login

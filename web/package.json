@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "cf:dev": "wrangler dev --config ../wrangler.jsonc --ip 127.0.0.1 --port 8788",
     "cf:dry-run": "wrangler deploy --config ../wrangler.jsonc --dry-run",
-    "cf:deploy": "wrangler deploy --config ../wrangler.jsonc"
+    "cf:deploy": "wrangler pages deploy \"$PWD/../docs/site\" --project-name warmknock --branch main --commit-dirty=true --cwd /tmp"
   },
   "dependencies": {
     "gsap": "^3.12.7",
