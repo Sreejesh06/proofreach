@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 250" width="1200" height="250" fill="none">
+  <rect x="0.5" y="0.5" width="1199" height="249" rx="12" fill="#FAF7F2" stroke="#E5DDD3"/>
+
+  <!-- Step 01 -->
+  <rect x="32" y="34" width="262" height="182" rx="10" fill="#FFFDF9" stroke="#E5DDD3"/>
+  <text x="52" y="64" fill="#C85A32" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" font-weight="700">01 · INIT</text>
+  <text x="52" y="92" fill="#231E1C" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16.5" font-weight="700">Profile allowlist</text>
+  <text x="52" y="120" fill="#5C554F" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">Extracts cv.pdf (/Annots URIs)</text>
+  <text x="52" y="140" fill="#5C554F" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">and public GitHub PRs into</text>
+  <text x="52" y="160" fill="#5C554F" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">a verified 0600 profile.json.</text>
+  <text x="52" y="194" fill="#8C8279" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">pypdf · GitHub REST</text>
+
+  <!-- Connector 1 -->
+  <path d="M298 125H318" stroke="#8C8279" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M314 121L319 125L314 129" stroke="#8C8279" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Step 02 -->
+  <rect x="323" y="34" width="262" height="182" rx="10" fill="#FFFDF9" stroke="#E5DDD3"/>
+  <text x="343" y="64" fill="#C85A32" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" font-weight="700">02 · SIGNALS</text>
+  <text x="343" y="92" fill="#231E1C" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16.5" font-weight="700">Live engineering scan</text>
+  <text x="343" y="120" fill="#5C554F" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">Checks 0-PR open issues,</text>
+  <text x="343" y="140" fill="#5C554F" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">/docs 404s, /changelog, and</text>
+  <text x="343" y="160" fill="#5C554F" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">HN threads with SSRF guards.</text>
+  <text x="343" y="194" fill="#8C8279" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">tiny-fix · research</text>
+
+  <!-- Connector 2 -->
+  <path d="M589 125H609" stroke="#8C8279" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M605 121L610 125L605 129" stroke="#8C8279" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Step 03 -->
+  <rect x="614" y="34" width="262" height="182" rx="10" fill="#FFFDF9" stroke="#E5DDD3"/>
+  <text x="634" y="64" fill="#C85A32" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" font-weight="700">03 · COMPILE</text>
+  <text x="634" y="92" fill="#231E1C" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16.5" font-weight="700">Sandboxed Typst brief</text>
+  <text x="634" y="120" fill="#5C554F" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">Renders a 1-page PDF in 80ms</text>
+  <text x="634" y="140" fill="#5C554F" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">across 4 layouts inside an</text>
+  <text x="634" y="160" fill="#5C554F" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">isolated temporary root.</text>
+  <text x="634" y="194" fill="#8C8279" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">sys.inputs JSON · 4 themes</text>
+
+  <!-- Connector 3 -->
+  <path d="M880 125H900" stroke="#8C8279" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M896 121L901 125L896 129" stroke="#8C8279" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Step 04 -->
+  <rect x="905" y="34" width="263" height="182" rx="10" fill="#FFFDF9" stroke="#E5DDD3"/>
+  <text x="925" y="64" fill="#C85A32" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" font-weight="700">04 · STAGE</text>
+  <text x="925" y="92" fill="#231E1C" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16.5" font-weight="700">Lint and Gmail draft</text>
+  <text x="925" y="120" fill="#5C554F" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">Runs 19 prose lint checks,</text>
+  <text x="925" y="140" fill="#5C554F" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">reviews in localhost Studio,</text>
+  <text x="925" y="160" fill="#5C554F" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">and opens Gmail Compose.</text>
+  <text x="925" y="194" fill="#8C8279" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">messages.send absent</text>
+</svg>
