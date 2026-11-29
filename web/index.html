@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#FAF6F0" />
+    <meta name="wk-repo" content="warmknock/warmknock" />
+    <meta name="wk-author" content="WarmKnock Contributors" />
+    <meta name="wk-guardrail" content="Draft-Only Guardrail Active" />
+    <meta
+      name="description"
+      content="WarmKnock turns your CV and public startup engineering signals into a 1-page Typst architecture note and a draft-only Gmail note."
+    />
+    <title>WarmKnock · Proof-backed startup outreach without cold-blasting</title>
+    <link rel="icon" type="image/png" href="./mascot/warmknock-mark.png" />
+    <link rel="preload" as="image" href="./backdrops/hero-warm-sky.webp" type="image/webp" fetchpriority="high" />
+    <link rel="preload" as="image" href="./mascot/mascot-knock.webp" type="image/webp" fetchpriority="high" />
+    <link rel="preload" as="font" href="./fonts/InstrumentSerif-Regular.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="font" href="./fonts/InstrumentSerif-Italic.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="font" href="./fonts/AtkinsonHyperlegibleNext.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="font" href="./fonts/AtkinsonHyperlegibleMono.woff2" type="font/woff2" crossorigin />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+      <defs>
+        <filter id="hd-soft" x="-8%" y="-25%" width="116%" height="150%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="7" result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.6" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+    </svg>
+    <div id="root"></div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>
