@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Private security advisory
+    url: https://github.com/Sreejesh06/warmknock/security/advisories/new
+    about: Report SSRF, sandbox, CSRF, or credential handling vulnerabilities privately.
