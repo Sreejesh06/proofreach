@@ -2,6 +2,16 @@
 
 All notable changes to `proofreach` are documented in this file.
 
+## [0.3.0] - 2026-11-29
+
+### Added
+- **Agent skill and 7-tool MCP server (`.agents/skills/proofreach/SKILL.md`, `src/mcp_server.py`):** Added `npx skills add Sreejesh06/proofreach` and `proofreach-mcp` over stdio (`discover_startups`, `inspect_company_signals`, `find_tiny_fixes`, `generate_teardown_pdf`, `lint_draft`, `draft_outreach_email`, and `sync_crm`) for zero-key workflows in Claude Code, Cursor, Codex, Windsurf, and Antigravity.
+- **Unclaimed issue and docs scanner (`src/tiny_fix.py`, `proofreach tiny-fix`):** Scans target GitHub repositories for open issues with `0` cross-referenced open PRs, broken `/docs` `404` links, and outdated PyPI/npm package pins, writing local `fixes/<slug>/PATCH_BRIEF.md` summaries.
+- **Built-in 19-rule prose linter (`src/prose_lint.py`, `proofreach lint`, `lint_draft`):** Linear-time (`O(N)`, ReDoS-safe) detector flagging filler vocabulary, empty phrases, throat-clearing openers, binary contrasts, colon reveals, trailing `-ing` clauses, puffery, weak verbs, and formatting clutter while skipping fenced code blocks and URLs.
+- **Outreach modes and founder call prep (`src/playbooks.py`, `proofreach prep`):** Added `--mode internship | freelance-audit | oss-first-pr | hackathon-sponsor` (requiring `--pr-url` and automatic tool disclosure on `oss-first-pr`) plus 15-minute call prep briefs.
+- **Localhost review Studio and static site export (`src/studio.py`, `proofreach studio`, `proofreach export-site`):** Loopback-only (`127.0.0.1:7842`) review UI and `docs/site/index.html` exporter styled in a low-glare Warm-Stone Light palette with bundled offline SIL OFL `Atkinson Hyperlegible Next` and `Atkinson Hyperlegible Mono` `.woff2` fonts (`font-src 'self'`), DNS-rebinding `Host` checks, and `Origin` + CSRF protection.
+- **Optional scraping/search adapters and CI packaging (`src/providers.py`, `pyproject.toml`, `.github/workflows/ci.yml`):** Added opt-in `--scraper http|firecrawl|jina` and `--search default|hn|tavily|serpapi` adapters with zero-key HTTP/HN/RSS fallbacks, console entrypoints (`proofreach`, `proofreach-mcp`), repository hygiene checks, and Python 3.11/3.13 CI.
+
 ## [0.2.0] - 2026-11-26
 
 ### Added
