@@ -30,7 +30,7 @@ from src.config import ROOT
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
-DEFAULT_SHEET_TITLE = "Sreejesh — Startup Internship Outreach & CRM Tracker"
+DEFAULT_SHEET_TITLE = "ProofReach — Startup Engineering Outreach & CRM Tracker"
 PIPELINE_TAB = "Pipeline Tracker"
 DASHBOARD_TAB = "Dashboard & KPIs"
 
@@ -497,10 +497,17 @@ def build_pipeline_rows(records: Sequence[TrackerRecord]) -> list[list[Any]]:
     return rows
 
 
-def build_dashboard_rows(total_companies: int) -> list[list[Any]]:
+def build_dashboard_rows(
+    total_companies: int,
+    *,
+    owner_name: str = "",
+    owner_email: str = "",
+) -> list[list[Any]]:
     """Build the 2D array (`A1:F14`) for `'Dashboard & KPIs'` using live formulas."""
     end_row = max(2, total_companies + 1)
     pt = f"'{PIPELINE_TAB}'"
+    title_prefix = f"{owner_name.strip()} — " if owner_name.strip() else ""
+    account_part = f"  ·  Account: {owner_email.strip()}" if owner_email.strip() else ""
 
     def _track_breakdown_formula(row_num: int) -> str:
         return (
@@ -512,9 +519,9 @@ def build_dashboard_rows(total_companies: int) -> list[list[Any]]:
         )
 
     return [
-        ["Sreejesh S — ProofReach Startup Internship Outreach & CRM Executive Dashboard", "", "", "", "", ""],
+        [f"{title_prefix}ProofReach Startup Engineering Outreach & CRM Executive Dashboard", "", "", "", "", ""],
         [
-            f"Live Formula Rollup from {pt} ({total_companies} Startups)  ·  Account: sreejesh25122006@gmail.com  ·  IST (+05:30)",
+            f"Live Formula Rollup from {pt} ({total_companies} Startups){account_part}  ·  IST (+05:30)",
             "", "", "", "", "",
         ],
         ["", "", "", "", "", ""],

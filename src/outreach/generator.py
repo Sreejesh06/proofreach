@@ -1,11 +1,11 @@
 """Draft a plain-text cold email whose project matches the company's domain, and its one follow-up.
 
 Three styles, chosen by `email_style` in profile.json:
-  short (default)  greeting, the opener, who you are, one project, one ask, two links: ~100-130 words
-  long             every section: role pitch, all matching projects, experience, stack, closing, all links
-  bespoke          company-specific structure & flaw-aligned pitch generated from live research, pushing for a call
-When `lowercase: true` is set in profile.json, all prose, subjects, follow-ups and LinkedIn notes are strictly
-lowercased (while keeping case-sensitive URL paths intact) with typographic slop stripped.
+  short             greeting, the opener, who you are, one project, one ask, two links: ~80-120 words
+  long              every section: role pitch, all matching projects, experience, stack, closing, all links
+  bespoke (default) company-specific structure & flaw-aligned pitch generated from live research, pushing for a call
+When `voice == "lowercase"` or `lowercase: true` is set in profile.json, all prose, subjects, follow-ups and LinkedIn
+notes are lowercased (while keeping case-sensitive URL paths intact) with typographic slop stripped.
 """
 
 from __future__ import annotations
@@ -57,10 +57,6 @@ def _first_sentence(paragraph: str) -> str:
 
 
 def _links(profile: Profile, limit: int) -> list[str]:
-    """Up to `limit` of portfolio, GitHub and LinkedIn, then the resume whenever it's set.
-
-    The resume is what an internship ask needs most, so it is never the link that gets cut.
-    """
     labelled = [("Portfolio", profile.portfolio), ("GitHub", profile.github), ("LinkedIn", profile.linkedin)]
     links = [f"{label}: {value}" for label, value in labelled if value][:limit]
     if profile.resume:
@@ -69,7 +65,6 @@ def _links(profile: Profile, limit: int) -> list[str]:
 
 
 def _role_line(role: Optional[str]) -> str:
-    """'I saw your Backend Intern opening.' for a role read from the company's job board, else ''."""
     if not role:
         return ""
     title = re.sub(r"\s+", " ", strip_markdown(role)).strip()
@@ -79,7 +74,6 @@ def _role_line(role: Optional[str]) -> str:
 
 
 def company_text(company: CompanyProfile) -> str:
-    """What we know the company does, in words: the text a profile's `keywords` are looked for in."""
     return f"{company.company_name}. {company.one_line_summary} {company.personalized_hook}"
 
 
@@ -112,8 +106,9 @@ def _long(company: CompanyProfile, profile: Profile, name: str, greeting: str, r
 
 
 def _bespoke_fallback(company: CompanyProfile, profile: Profile, name: str, first: str, role: str) -> EmailDraft:
-    """Fallback if `bespoke` is called in offline mode without a `CompanyResearch` object."""
-    greeting = f"hey {first}," if first else f"hey {name} team,"
+    """Fallback if `bespoke` is called in offline mode with lowercase voice and without `CompanyResearch`."""
+    use_lower = profile.effective_lowercase
+    greeting = (f"hey {first}," if first else f"hey {name} team,") if use_lower else (f"Hi {first}," if first else f"Hi {name} team,")
     proof = _first_sentence(profile.projects_for(company.core_domain, company_text(company))[0])
     cta = (profile.call_cta or DEFAULT_CALL_CTA).replace("{company}", name)
     role_part = f"saw the {strip_markdown(role)} role too. " if role else ""
@@ -128,15 +123,15 @@ def _bespoke_fallback(company: CompanyProfile, profile: Profile, name: str, firs
     subj = profile.subject.replace("{company}", name)
     body = "\n\n".join(s for s in sections if s) + "\n"
     return EmailDraft(
-        subject=_apply_case(subj, profile.lowercase or True),
-        body=_apply_case(body, profile.lowercase or True),
+        subject=_apply_case(subj, use_lower),
+        body=_apply_case(body, use_lower),
     )
 
 
 @dataclass(frozen=True)
 class LinkedInText:
-    note: str     # the connection-request note, within the note limit
-    message: str  # the longer message to send once they accept
+    note: str
+    message: str
 
 
 NOTE_ASK = "Would love to connect."
@@ -144,7 +139,6 @@ _CLAUSE_BREAKS = (", and ", ", so ", "; ", " and I ", ", which ", " - ")
 
 
 def _fit_sentence(sentence: str, budget: int) -> str:
-    """The sentence, or its first clause, ending with a full stop, within `budget` characters; else ""."""
     s = sentence.strip().rstrip(".?!")
     if len(s) + 1 <= budget:
         return s + "."
@@ -155,18 +149,22 @@ def _fit_sentence(sentence: str, budget: int) -> str:
     return ""
 
 
-def generate_linkedin(company: CompanyProfile, profile: Profile, limit: int = 200,
-                      role: Optional[str] = None,
-                      research: Optional["CompanyResearch"] = None) -> Optional[LinkedInText]:
-    """A connection note (at most `limit` characters) and a longer after-accept message, for a named founder."""
+def generate_linkedin(
+    company: CompanyProfile,
+    profile: Profile,
+    limit: int = 200,
+    role: Optional[str] = None,
+    research: Optional["CompanyResearch"] = None,
+) -> Optional[LinkedInText]:
     first = strip_markdown(company.founder_first_name or "").split(" ")[0]
     if not first:
         return None
+    use_lower = profile.effective_lowercase
     name = display_name(company.company_name)
     intro = re.sub(r"\s*\([^)]*\)", "", profile.intro).strip().rstrip(".")
-    greeting = f"hey {first}," if profile.lowercase else f"Hi {first},"
+    greeting = f"hey {first}," if use_lower else f"Hi {first},"
     me = f"I'm {profile.first_name}, {intro}."
-    note_ask = "would love to connect and jam for 10 mins." if profile.lowercase else NOTE_ASK
+    note_ask = "would love to connect and chat for 10 mins." if use_lower else NOTE_ASK
     if len(f"{greeting} {me} {note_ask}") > limit:
         me = f"I'm {profile.first_name}."
     budget = limit - len(f"{greeting} {me}  {note_ask}")
@@ -178,10 +176,11 @@ def generate_linkedin(company: CompanyProfile, profile: Profile, limit: int = 20
 
     if research is not None:
         lines = research.email_body.strip().splitlines()
+        thanks_line = f"hey {first.lower()}, thanks for connecting." if use_lower else f"Hi {first}, thanks for connecting!"
         if lines and lines[0].lower().startswith(("hey ", "hi ")):
-            lines[0] = f"hey {first.lower()}, thanks for connecting."
+            lines[0] = thanks_line
         else:
-            lines.insert(0, f"hey {first.lower()}, thanks for connecting.\n")
+            lines.insert(0, thanks_line + "\n")
         message = "\n".join(lines).rstrip() + "\n"
     else:
         sections = _short(company, profile, name, f"Hi {first},", _role_line(role))
@@ -189,19 +188,23 @@ def generate_linkedin(company: CompanyProfile, profile: Profile, limit: int = 20
         sections[-1] = profile.first_name
         message = "\n\n".join(s for s in sections if s) + "\n"
 
-    note = _apply_case(note, profile.lowercase)[:limit]
-    message = _apply_case(message, profile.lowercase)
+    note = _apply_case(note, use_lower)[:limit]
+    message = _apply_case(message, use_lower)
     _assert_plain_text(note)
     _assert_plain_text(message)
     return LinkedInText(note=note, message=message)
 
 
-def generate_followup(company_name: str, founder_name: Optional[str], profile: Profile, sent_at: datetime,
-                      subject: str = "") -> EmailDraft:
-    """A short nudge, once, about a week after your first email: same ask, the resume, nothing else."""
+def generate_followup(
+    company_name: str,
+    founder_name: Optional[str],
+    profile: Profile,
+    sent_at: datetime,
+    subject: str = "",
+) -> EmailDraft:
     name = display_name(company_name)
     first = strip_markdown(founder_name).split()[0] if founder_name and strip_markdown(founder_name) else ""
-    if profile.lowercase:
+    if profile.effective_lowercase:
         cta = (profile.call_cta or DEFAULT_CALL_CTA).replace("{company}", name)
         sections = [
             f"hey {first}," if first else f"hey {name} team,",
@@ -232,19 +235,26 @@ def generate_followup(company_name: str, founder_name: Optional[str], profile: P
     return EmailDraft(subject=reply_subject, body=body)
 
 
-def generate_email(company: CompanyProfile, profile: Profile, role: Optional[str] = None,
-                   research: Optional["CompanyResearch"] = None) -> EmailDraft:
+def generate_email(
+    company: CompanyProfile,
+    profile: Profile,
+    role: Optional[str] = None,
+    research: Optional["CompanyResearch"] = None,
+) -> EmailDraft:
     """`role`: an open internship read from the company's job board, named in the draft when given."""
+    use_lower = profile.effective_lowercase
     if research is not None:
-        subject = _apply_case(research.email_subject, profile.lowercase or True)
-        body = _apply_case(research.email_body, profile.lowercase or True)
+        subject = _apply_case(normalize_typography(research.email_subject), use_lower)
+        body = _apply_case(normalize_typography(research.email_body), use_lower)
+        if not body.endswith("\n"):
+            body += "\n"
         _assert_plain_text(body)
         _assert_plain_text(subject)
         return EmailDraft(subject=subject, body=body)
 
     name = display_name(company.company_name)
     first = strip_markdown(company.founder_first_name) if company.founder_first_name else ""
-    if profile.email_style == "bespoke":
+    if profile.email_style == "bespoke" and use_lower:
         draft = _bespoke_fallback(company, profile, name, first, role or "")
         _assert_plain_text(draft.body)
         _assert_plain_text(draft.subject)
@@ -253,8 +263,8 @@ def generate_email(company: CompanyProfile, profile: Profile, role: Optional[str
     greeting = f"Hi {first}," if first else f"Hi {name} team,"
     style = _long if profile.email_style == "long" else _short
     sections = style(company, profile, name, greeting, _role_line(role))
-    body = _apply_case("\n\n".join(s for s in sections if s) + "\n", profile.lowercase)
-    subject = _apply_case(profile.subject.replace("{company}", name), profile.lowercase)
+    body = _apply_case("\n\n".join(s for s in sections if s) + "\n", use_lower)
+    subject = _apply_case(profile.subject.replace("{company}", name), use_lower)
     _assert_plain_text(body)
     _assert_plain_text(subject)
     return EmailDraft(subject=subject, body=body)
