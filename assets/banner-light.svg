@@ -1,166 +1,202 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" fill="none" role="img" aria-label="proofreach — Proof-of-work engineering teardowns for seed startups. Draft-only. Zero AI slop.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" fill="none" role="img" aria-label="proofreach: show up in a founder's inbox with a reproducible read on their codebase. Draft-only.">
   <defs>
-    <pattern id="grid-light" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#EFEFF2" stroke-width="1"/>
-    </pattern>
-    <clipPath id="banner-clip-light">
-      <rect x="1" y="1" width="1278" height="398" rx="16"/>
+    <clipPath id="art-clip-light">
+      <rect x="1091" y="50" width="186" height="258"/>
     </clipPath>
+    <clipPath id="poster-clip-light">
+      <rect x="3" y="3" width="1274" height="414"/>
+    </clipPath>
+    <filter id="riso-grain-light" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="2" stitchTiles="stitch" result="noise"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.08  0 0 0 0 0.08  0 0 0 0 0.07  0 0 0 0.055 0"/>
+    </filter>
   </defs>
 
-  <g clip-path="url(#banner-clip-light)">
-    <!-- Canvas & Precision Architectural Grid -->
-    <rect x="0" y="0" width="1280" height="400" fill="#FAFAFA"/>
-    <rect x="0" y="0" width="1280" height="400" fill="url(#grid-light)"/>
+  <!-- Outer Ink-Ruled Poster Backdrop -->
+  <rect x="0" y="0" width="1280" height="420" fill="#141412"/>
 
-    <!-- Top Architectural Accent Hairline -->
-    <rect x="0" y="0" width="520" height="3" fill="#2563EB"/>
-    <rect x="520" y="0" width="240" height="3" fill="#059669"/>
-
-    <!-- Subtle Coordinate Crosshairs -->
-    <g fill="#D4D4D8">
-      <rect x="63" y="34" width="2" height="9"/><rect x="60" y="37" width="8" height="2"/>
-      <rect x="655" y="34" width="2" height="9"/><rect x="652" y="37" width="8" height="2"/>
+  <g clip-path="url(#poster-clip-light)">
+    <!-- ================================================================== -->
+    <!-- ROW 1 (y=3..47): Top Poster Chrome Bar (.bar)                      -->
+    <!-- ================================================================== -->
+    <rect x="3" y="3" width="56" height="44" fill="#f0e9d8"/>
+    <g transform="translate(13, 7) scale(0.5625)">
+      <rect x="3" y="3" width="58" height="58" rx="3" fill="#f0e9d8" stroke="#141412" stroke-width="3"/>
+    <!-- Risograph offset ghost behind proof sheet -->
+    <path d="M 27.5 15.5 H 44.5 L 50.5 21.5 V 51.5 H 27.5 Z" fill="#1f45a6" fill-opacity="0.26"/>
+    <!-- Left Bauhaus Signal Semicircle + Bayer Accent Bars -->
+    <path d="M 21 18 A 14 14 0 0 0 21 46 Z" fill="#1f45a6" stroke="#141412" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="19" cy="32" r="4.2" fill="#f2b51c" stroke="#141412" stroke-width="2"/>
+    <!-- Center Architectural Proof Sheet -->
+    <path d="M 25 13 H 42 L 48 19 V 49 H 25 Z" fill="#f7f2e6" stroke="#141412" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M 42 13 V 19 H 48" fill="none" stroke="#141412" stroke-width="2.2" stroke-linejoin="round"/>
+    <line x1="30" y1="23.5" x2="39.5" y2="23.5" stroke="#1f45a6" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="30" y1="29.5" x2="42.5" y2="29.5" stroke="#5d584e" stroke-width="2.2" stroke-linecap="round"/>
+    <!-- Bauhaus Red Verified Check -> Reach Vector -->
+    <path d="M 29.5 39 L 34.8 44.2 L 54.5 24.5" fill="none" stroke="#d0291c" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 46.8 24.5 H 54.5 V 32.2" fill="none" stroke="#d0291c" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
     </g>
 
-    <!-- LEFT COLUMN: Brand Identity, Positioning & Telemetry Pills -->
-    <g transform="translate(52, 46)">
-      <!-- Eyebrow Release Badge -->
-      <rect x="0" y="0" width="324" height="28" rx="6" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1"/>
-      <circle cx="14" cy="14" r="3.5" fill="#059669"/>
-      <text x="26" y="18.5" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#3F3F46" letter-spacing="0.3">v1.0  ·  MIT OPEN-CORE  ·  SKILL &amp; MCP</text>
+    <rect x="62" y="3" width="1215" height="44" fill="#f0e9d8"/>
+    <text x="80" y="30" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="12.5" font-weight="700" letter-spacing="0.8" fill="#5d584e">PROOFREACH  ·  V1.2  ·  MIT OPEN-CORE</text>
 
-      <!-- Geometric Mark + Wordmark Lockup -->
-      <g transform="translate(0, 48)">
-        <g transform="scale(0.95)">
-          <rect x="2" y="2" width="60" height="60" rx="14" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1.5"/>
-  <!-- Left Signal Radar Arcs + Origin Node -->
-  <path d="M 15.5 23.5 A 11.5 11.5 0 0 0 15.5 40.5" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round"/>
-  <path d="M 11.5 19.0 A 17.5 17.5 0 0 0 11.5 45.0" fill="none" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round" opacity="0.55"/>
-  <circle cx="16.5" cy="32" r="3.1" fill="#2563EB"/>
-  <line x1="19.5" y1="32" x2="24.0" y2="32" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round"/>
-
-  <!-- Center Architectural RFC Proof Sheet (with folded top-right corner) -->
-  <path d="M 24 14 H 41 L 47 20 V 50 H 24 Z" fill="#F8FAFC" stroke="#09090B" stroke-width="2.4" stroke-linejoin="round"/>
-  <path d="M 41 14 V 20 H 47" fill="none" stroke="#09090B" stroke-width="2.0" stroke-linejoin="round"/>
-  <!-- Internal RFC spec lines -->
-  <line x1="29" y1="24" x2="38" y2="24" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round"/>
-  <line x1="29" y1="30" x2="41" y2="30" stroke="#64748B" stroke-width="2.0" stroke-linecap="round"/>
-
-  <!-- Verified Proof Check -> Targeted Reach Vector Arrow -->
-  <path d="M 29.5 38.5 L 34.2 43.2 L 53.5 23.9" fill="none" stroke="#059669" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 46.5 23.9 H 53.5 V 30.9" fill="none" stroke="#059669" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
-        </g>
-        <text x="76" y="45" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="52" font-weight="800" letter-spacing="-1.6" fill="#09090B">proof<tspan fill="#3F3F46" font-weight="500">reach</tspan></text>
-      </g>
-
-      <!-- Tagline Copy -->
-      <text x="2" y="152" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="500" letter-spacing="-0.3" fill="#09090B">
-        Proof-of-work engineering teardowns for seed startups.
-      </text>
-      <text x="2" y="184" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="700" letter-spacing="-0.3" fill="#059669">
-        Draft-only. Zero AI slop.
-      </text>
-
-      <!-- Command Quickstart Strip -->
-      <rect x="0" y="208" width="468" height="38" rx="8" fill="#09090B" stroke="#27272A" stroke-width="1"/>
-      <text x="16" y="232" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="13" font-weight="500" fill="#71717A">$</text>
-      <text x="32" y="232" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="13" font-weight="600" fill="#FAFAFA">npx skills add Sreejesh06/proofreach</text>
-      <rect x="354" y="216" width="102" height="22" rx="4" fill="#09261E" stroke="#065F46" stroke-width="1"/>
-      <text x="405" y="231" text-anchor="middle" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#34D399">$0 API KEYS</text>
-
-      <!-- 3 Functional Feature Pills -->
-      <g transform="translate(0, 264)">
-        <rect x="0" y="0" width="166" height="28" rx="5" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
-        <text x="83" y="18.5" text-anchor="middle" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#065F46">✓ 80ms Typst RFC PDF</text>
-
-        <rect x="176" y="0" width="186" height="28" rx="5" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-        <text x="269" y="18.5" text-anchor="middle" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#1D4ED8">● Live GitHub &amp; HN Radar</text>
-
-        <rect x="372" y="0" width="176" height="28" rx="5" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1"/>
-        <text x="460" y="18.5" text-anchor="middle" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#3F3F46">⊘ drafts.create Only</text>
-      </g>
+    <!-- [ BRACKETED MONO ] Top Navigation -->
+    <g font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" letter-spacing="0.8">
+      <text x="792" y="30" fill="#5d584e">[ <tspan fill="#141412">SKILL.MD</tspan> ]</text>
+      <text x="920" y="30" fill="#5d584e">[ <tspan fill="#141412">MCP</tspan> ]</text>
+      <text x="1008" y="30" fill="#5d584e">[ <tspan fill="#141412">STUDIO</tspan> ]</text>
+      <rect x="1116" y="12" width="144" height="26" fill="#f2b51c" stroke="#141412" stroke-width="2"/>
+      <text x="1188" y="29.5" text-anchor="middle" font-weight="700" fill="#141412">[ DRAFT-ONLY ]</text>
     </g>
 
-    <!-- RIGHT COLUMN: Side-by-Side Layered Studio + Crisp White Stripe RFC Sheet (Zero Clipped Text!) -->
-    <g transform="translate(652, 34)">
-      <!-- Card 1 (Left, Visible Width 264px before overlap at x=268): Studio & CLI Telemetry -->
-      <rect x="0" y="18" width="292" height="298" rx="10" fill="#09090B" stroke="#27272A" stroke-width="1.2"/>
-      <path d="M 0 28 C 0 22.477 4.477 18 10 18 H 282 C 287.523 18 292 22.477 292 28 V 48 H 0 Z" fill="#18181B"/>
-      <line x1="0" y1="48" x2="292" y2="48" stroke="#27272A" stroke-width="1"/>
-      <circle cx="16" cy="33" r="4" fill="#3F3F46"/>
-      <circle cx="29" cy="33" r="4" fill="#3F3F46"/>
-      <circle cx="42" cy="33" r="4" fill="#3F3F46"/>
-      <text x="58" y="37" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5" font-weight="500" fill="#A1A1AA">studio · 127.0.0.1:7842</text>
+    <!-- ================================================================== -->
+    <!-- ROW 2 (y=50..308): 12-Col Poster Hero + Studio/RFC + Bauhaus Art   -->
+    <!-- ================================================================== -->
 
-      <!-- Terminal Signal Lines (all fit cleanly inside x=16..252!) -->
-      <text x="16" y="72" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#60A5FA">$ proofreach tiny-fix</text>
-      <text x="16" y="93" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10" fill="#34D399">✓ 3 GH issues (0 open PRs)</text>
-      <text x="16" y="112" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10" fill="#34D399">✓ /docs &amp; HN launch indexed</text>
-      <text x="16" y="131" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10" fill="#FBBF24">⚡ DuckDB sync OOM #142</text>
+    <!-- CELL A (cols 1..6, x=3..572): Display Wordmark + Bayer Signal Ring -->
+    <rect x="3" y="50" width="569" height="258" fill="#f0e9d8"/>
 
-      <line x1="16" y1="147" x2="246" y2="147" stroke="#27272A" stroke-width="1"/>
+    <!-- Risograph Offset Print Ghost + Bold Geometric Display -->
+    <text x="31" y="143" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="68" font-weight="800" letter-spacing="-2.9" fill="#1f45a6" fill-opacity="0.26">proofreach</text>
+    <text x="28" y="141" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="68" font-weight="800" letter-spacing="-2.9" fill="#141412">proofreach</text>
 
-      <!-- Studio Anti-Slop Meter & Draft Preview -->
-      <rect x="16" y="159" width="198" height="22" rx="4" fill="#09261E" stroke="#065F46" stroke-width="1"/>
-      <text x="115" y="174" text-anchor="middle" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#34D399">✓ 84w · 0 Slop · Optimal</text>
-
-      <text x="16" y="201" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="11" fill="#D4D4D8">Hi Alex — saw #142 on DuckDB</text>
-      <text x="16" y="218" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="11" fill="#D4D4D8">worker spikes during syncs.</text>
-      <text x="16" y="240" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="11" fill="#A1A1AA">Attached a 1-page RFC mapping</text>
-      <text x="16" y="257" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="11" fill="#A1A1AA">our bounded Arrow sink...</text>
-
-      <!-- Gmail Compose CTA -->
-      <rect x="16" y="274" width="204" height="28" rx="5" fill="#2563EB"/>
-      <text x="118" y="292" text-anchor="middle" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF">Open in Gmail Compose ↗</text>
-
-      <!-- Card 2 (Front-Right Overlapping at x=268): Crisp White Typst Stripe RFC PDF Sheet -->
-      <g transform="translate(268, 0)">
-        <rect x="4" y="4" width="312" height="332" rx="8" fill="#000000" opacity="0.08"/>
-        <rect x="0" y="0" width="312" height="332" rx="8" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1.2"/>
-
-        <!-- Top Stripe RFC Bar -->
-        <rect x="18" y="16" width="84" height="18" rx="3" fill="#09090B"/>
-        <text x="60" y="28.5" text-anchor="middle" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9.5" font-weight="700" fill="#FAFAFA">STRIPE_RFC</text>
-        <rect x="218" y="16" width="76" height="18" rx="3" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
-        <text x="256" y="28.5" text-anchor="middle" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9.5" font-weight="600" fill="#065F46">78ms PDF</text>
-
-        <!-- Document Title -->
-        <text x="18" y="54" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#09090B" letter-spacing="-0.2">Engineering Architecture Note</text>
-        <text x="18" y="70" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9.5" fill="#71717A">TARGET: mydatavalue.com  ·  SANDBOXED TYPST</text>
-        <line x1="18" y1="79" x2="294" y2="79" stroke="#E4E4E7" stroke-width="1"/>
-
-        <!-- Cobalt Left-Bordered Executive Callout -->
-        <rect x="18" y="88" width="276" height="52" rx="3" fill="#EFF6FF"/>
-        <rect x="18" y="88" width="3.5" height="52" rx="1.5" fill="#2563EB"/>
-        <text x="29" y="104" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#1D4ED8">01 · EXECUTIVE THESIS</text>
-        <text x="29" y="119" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="10" fill="#1E293B">Stream Arrow batches into bounded</text>
-        <text x="29" y="132" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="10" fill="#1E293B">ring-buffers to cut sync OOMs by 74%.</text>
-
-        <!-- Bottleneck Amber Row -->
-        <text x="18" y="158" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#71717A">02 · VERIFIED BOTTLENECK &amp; PROOF</text>
-        <rect x="18" y="165" width="276" height="44" rx="4" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
-        <text x="26" y="181" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9.5" font-weight="700" fill="#92400E">ISSUE #142 · Unclaimed (0 Open PRs)</text>
-        <text x="26" y="197" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="10" fill="#3F3F46">Unbounded worker queue on 10M+ rows</text>
-
-        <!-- Shipped Proof Match -->
-        <rect x="18" y="216" width="276" height="42" rx="4" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
-        <text x="26" y="232" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9.5" font-weight="700" fill="#065F46">SHIPPED PROOF · 643+ CNCF &amp; OSS PRs</text>
-        <text x="26" y="248" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="10" fill="#3F3F46">Zero-copy telemetry sink · p99 &lt; 4.2ms</text>
-
-        <!-- 4-Week Execution Milestones -->
-        <text x="18" y="276" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#71717A">03 · 30-DAY CONTRIBUTION PLAN</text>
-        <rect x="18" y="284" width="66" height="18" rx="3" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
-        <text x="51" y="296.5" text-anchor="middle" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#065F46">Week 1–2</text>
-        <text x="92" y="296.5" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="10" fill="#09090B">Ship PR #142 + backpressure tests</text>
-
-        <rect x="18" y="307" width="66" height="18" rx="3" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-        <text x="51" y="319.5" text-anchor="middle" font-family="'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#1D4ED8">Week 3–4</text>
-        <text x="92" y="319.5" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="10" fill="#09090B">Incremental checkpointing + bench</text>
-      </g>
+    <!-- Bayer 4x4 Pixel-Dithered Signal & Issue Ring -->
+    <g>
+      <path fill="#1f45a6" shape-rendering="crispEdges" d="M500 73h3v3h-3ZM506 73h3v3h-3ZM497 76h3v3h-3ZM503 76h3v3h-3ZM509 76h3v3h-3ZM515 76h3v3h-3ZM521 76h3v3h-3ZM482 79h3v3h-3ZM488 79h3v3h-3ZM494 79h3v3h-3ZM500 79h3v3h-3ZM506 79h9v3h-9ZM521 79h3v3h-3ZM491 82h3v3h-3ZM503 82h3v3h-3ZM509 82h3v3h-3ZM515 82h3v3h-3ZM521 82h3v3h-3ZM527 82h3v3h-3ZM476 85h3v3h-3ZM482 85h3v3h-3ZM488 85h3v3h-3ZM494 85h3v3h-3ZM500 85h3v3h-3ZM506 85h3v3h-3ZM512 85h21v3h-21ZM485 88h3v3h-3ZM491 88h3v3h-3ZM497 88h3v3h-3ZM503 88h3v3h-3ZM509 88h3v3h-3ZM515 88h9v3h-9ZM527 88h3v3h-3ZM533 88h3v3h-3ZM470 91h3v3h-3ZM476 91h3v3h-3ZM482 91h57v3h-57ZM479 94h3v3h-3ZM485 94h3v3h-3ZM491 94h3v3h-3ZM503 94h3v3h-3ZM509 94h3v3h-3ZM515 94h3v3h-3ZM521 94h9v3h-9ZM533 94h3v3h-3ZM539 94h3v3h-3ZM470 97h3v3h-3ZM476 97h15v3h-15ZM503 97h9v3h-9ZM521 97h12v3h-12ZM536 97h3v3h-3ZM542 97h3v3h-3ZM473 100h3v3h-3ZM479 100h9v3h-9ZM524 100h12v3h-12ZM539 100h3v3h-3ZM464 103h3v3h-3ZM470 103h15v3h-15ZM527 103h12v3h-12ZM542 103h3v3h-3ZM467 106h3v3h-3ZM473 106h12v3h-12ZM527 106h3v3h-3ZM533 106h3v3h-3ZM539 106h3v3h-3ZM467 109h15v3h-15ZM530 109h9v3h-9ZM542 109h3v3h-3ZM461 112h3v3h-3ZM467 112h15v3h-15ZM530 112h6v3h-6ZM539 112h3v3h-3ZM467 115h15v3h-15ZM530 115h9v3h-9ZM542 115h3v3h-3ZM548 115h3v3h-3ZM461 118h3v3h-3ZM467 118h3v3h-3ZM473 118h9v3h-9ZM533 118h3v3h-3ZM539 118h3v3h-3ZM467 121h15v3h-15ZM530 121h3v3h-3ZM536 121h3v3h-3ZM542 121h3v3h-3ZM548 121h3v3h-3ZM467 124h3v3h-3ZM473 124h3v3h-3ZM479 124h3v3h-3ZM533 124h3v3h-3ZM539 124h3v3h-3ZM545 124h3v3h-3ZM470 127h15v3h-15ZM527 127h12v3h-12ZM542 127h3v3h-3ZM467 130h3v3h-3ZM473 130h3v3h-3ZM479 130h3v3h-3ZM527 130h3v3h-3ZM533 130h3v3h-3ZM539 130h3v3h-3ZM470 133h3v3h-3ZM476 133h12v3h-12ZM524 133h9v3h-9ZM536 133h3v3h-3ZM542 133h3v3h-3ZM467 136h3v3h-3ZM473 136h3v3h-3ZM479 136h3v3h-3ZM485 136h3v3h-3ZM521 136h3v3h-3ZM527 136h3v3h-3ZM533 136h3v3h-3ZM539 136h3v3h-3ZM476 139h3v3h-3ZM482 139h15v3h-15ZM515 139h24v3h-24ZM479 142h3v3h-3ZM485 142h3v3h-3ZM491 142h3v3h-3ZM497 142h21v3h-21ZM521 142h3v3h-3ZM527 142h3v3h-3ZM533 142h3v3h-3ZM539 142h3v3h-3ZM476 145h3v3h-3ZM482 145h3v3h-3ZM488 145h45v3h-45ZM485 148h3v3h-3ZM491 148h3v3h-3ZM497 148h3v3h-3ZM503 148h9v3h-9ZM515 148h9v3h-9ZM527 148h3v3h-3ZM533 148h3v3h-3ZM482 151h3v3h-3ZM488 151h3v3h-3ZM494 151h3v3h-3ZM500 151h3v3h-3ZM506 151h18v3h-18ZM503 154h3v3h-3ZM509 154h3v3h-3ZM515 154h3v3h-3ZM521 154h3v3h-3ZM527 154h3v3h-3ZM488 157h3v3h-3ZM500 157h3v3h-3ZM506 157h3v3h-3ZM512 157h3v3h-3ZM518 157h3v3h-3Z"/>
+      <path fill="#d0291c" shape-rendering="crispEdges" d="M494 70h18v3h-18ZM494 73h6v3h-6ZM503 73h3v3h-3ZM509 73h3v3h-3ZM488 76h9v3h-9ZM500 76h3v3h-3ZM506 76h3v3h-3ZM512 76h3v3h-3ZM518 76h3v3h-3ZM485 79h3v3h-3ZM491 79h3v3h-3ZM497 79h3v3h-3ZM503 79h3v3h-3ZM515 79h3v3h-3ZM527 79h3v3h-3ZM479 82h12v3h-12ZM494 82h9v3h-9ZM506 82h3v3h-3ZM512 82h3v3h-3ZM518 82h3v3h-3ZM524 82h3v3h-3ZM530 82h3v3h-3ZM479 85h3v3h-3ZM485 85h3v3h-3ZM491 85h3v3h-3ZM497 85h3v3h-3ZM503 85h3v3h-3ZM509 85h3v3h-3ZM533 85h3v3h-3ZM473 88h12v3h-12ZM488 88h3v3h-3ZM494 88h3v3h-3ZM500 88h3v3h-3ZM506 88h3v3h-3ZM512 88h3v3h-3ZM524 88h3v3h-3ZM530 88h3v3h-3ZM536 88h3v3h-3ZM473 91h3v3h-3ZM479 91h3v3h-3ZM539 91h3v3h-3ZM467 94h12v3h-12ZM482 94h3v3h-3ZM488 94h3v3h-3ZM494 94h3v3h-3ZM506 94h3v3h-3ZM518 94h3v3h-3ZM530 94h3v3h-3ZM536 94h3v3h-3ZM542 94h3v3h-3ZM467 97h3v3h-3ZM473 97h3v3h-3ZM533 97h3v3h-3ZM539 97h3v3h-3ZM464 100h9v3h-9ZM476 100h3v3h-3ZM536 100h3v3h-3ZM542 100h6v3h-6ZM467 103h3v3h-3ZM539 103h3v3h-3ZM545 103h3v3h-3ZM464 106h3v3h-3ZM470 106h3v3h-3ZM530 106h3v3h-3ZM536 106h3v3h-3ZM542 106h6v3h-6ZM539 109h3v3h-3ZM545 109h3v3h-3ZM464 112h3v3h-3ZM536 112h3v3h-3ZM542 112h9v3h-9ZM461 115h3v3h-3ZM539 115h3v3h-3ZM545 115h3v3h-3ZM464 118h3v3h-3ZM470 118h3v3h-3ZM530 118h3v3h-3ZM536 118h3v3h-3ZM542 118h9v3h-9ZM461 121h3v3h-3ZM533 121h3v3h-3ZM539 121h3v3h-3ZM545 121h3v3h-3ZM464 124h3v3h-3ZM470 124h3v3h-3ZM476 124h3v3h-3ZM530 124h3v3h-3ZM536 124h3v3h-3ZM542 124h3v3h-3ZM467 127h3v3h-3ZM539 127h3v3h-3ZM545 127h3v3h-3ZM464 130h3v3h-3ZM470 130h3v3h-3ZM476 130h3v3h-3ZM482 130h3v3h-3ZM530 130h3v3h-3ZM536 130h3v3h-3ZM542 130h6v3h-6ZM467 133h3v3h-3ZM473 133h3v3h-3ZM533 133h3v3h-3ZM539 133h3v3h-3ZM545 133h3v3h-3ZM470 136h3v3h-3ZM476 136h3v3h-3ZM482 136h3v3h-3ZM488 136h3v3h-3ZM524 136h3v3h-3ZM530 136h3v3h-3ZM536 136h3v3h-3ZM542 136h3v3h-3ZM467 139h3v3h-3ZM473 139h3v3h-3ZM479 139h3v3h-3ZM539 139h3v3h-3ZM470 142h9v3h-9ZM482 142h3v3h-3ZM488 142h3v3h-3ZM494 142h3v3h-3ZM518 142h3v3h-3ZM524 142h3v3h-3ZM530 142h3v3h-3ZM536 142h3v3h-3ZM473 145h3v3h-3ZM479 145h3v3h-3ZM485 145h3v3h-3ZM533 145h3v3h-3ZM476 148h9v3h-9ZM488 148h3v3h-3ZM494 148h3v3h-3ZM500 148h3v3h-3ZM512 148h3v3h-3ZM524 148h3v3h-3ZM530 148h3v3h-3ZM479 151h3v3h-3ZM485 151h3v3h-3ZM491 151h3v3h-3ZM497 151h3v3h-3ZM503 151h3v3h-3ZM527 151h3v3h-3ZM482 154h21v3h-21ZM506 154h3v3h-3ZM512 154h3v3h-3ZM518 154h3v3h-3ZM524 154h3v3h-3ZM491 157h9v3h-9ZM503 157h3v3h-3ZM509 157h3v3h-3ZM515 157h3v3h-3ZM521 157h3v3h-3ZM500 160h12v3h-12Z"/>
+      <path fill="#f2b51c" shape-rendering="crispEdges" d="M518 79h3v3h-3ZM524 79h3v3h-3ZM464 109h3v3h-3ZM464 115h3v3h-3ZM464 121h3v3h-3ZM464 127h3v3h-3ZM464 133h3v3h-3ZM470 139h3v3h-3ZM542 139h3v3h-3ZM536 145h3v3h-3ZM524 151h3v3h-3ZM530 151h3v3h-3Z"/>
+      <text x="506" y="116" text-anchor="middle" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#141412">0-PR</text>
+      <text x="506" y="127" text-anchor="middle" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="8" font-weight="600" fill="#5d584e">RADAR</text>
     </g>
+
+    <!-- Grounded Provenance Readout (tabular-nums) -->
+    <rect x="28" y="173" width="10" height="10" fill="#1f45a6"/>
+    <rect x="42" y="173" width="10" height="10" fill="#d0291c"/>
+    <rect x="56" y="173" width="10" height="10" fill="#f2b51c"/>
+    <text x="76" y="182.5" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#5d584e">58 STARTUPS TESTED  ·  643+ OSS PRS  ·  0 UNVERIFIED METRICS</text>
+
+    <!-- Brutalist Offset Command Quickstart Box -->
+    <rect x="33" y="205" width="514" height="44" fill="#141412"/>
+    <rect x="28" y="200" width="514" height="44" fill="#f7f2e6" stroke="#141412" stroke-width="2.2"/>
+    <text x="44" y="227" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="13.5" font-weight="700" fill="#d0291c">$</text>
+    <text x="60" y="227" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="13.5" font-weight="700" fill="#141412">npx skills add Sreejesh06/proofreach</text>
+    <rect x="426" y="210" width="104" height="24" fill="#dde9e1" stroke="#2d6a4f" stroke-width="1.5"/>
+    <text x="478" y="226" text-anchor="middle" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#2d6a4f">$0 API KEYS</text>
+
+    <!-- Bottom Micro-Pills -->
+    <g transform="translate(28, 263)" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" font-weight="700">
+      <rect x="0" y="0" width="158" height="26" fill="#ebe3cf" stroke="#141412" stroke-width="1.8"/>
+      <text x="79" y="17" text-anchor="middle" fill="#141412">78MS TYPST PDF</text>
+
+      <rect x="170" y="0" width="174" height="26" fill="#ebe3cf" stroke="#141412" stroke-width="1.8"/>
+      <text x="257" y="17" text-anchor="middle" fill="#141412">LIVE GH &amp; HN SCAN</text>
+
+      <rect x="356" y="0" width="158" height="26" fill="#ebe3cf" stroke="#141412" stroke-width="1.8"/>
+      <text x="435" y="17" text-anchor="middle" fill="#141412">NO-AI-SLOP LINT</text>
+    </g>
+
+    <!-- CELL B (cols 7..10, x=575..1088): Overlapping Triage Studio + RFC Sheet -->
+    <rect x="575" y="50" width="513" height="258" fill="#ebe3cf"/>
+
+    <!-- Back-Left Card: Local Triage Studio (visible width before x=812 overlap = 220px) -->
+    <g transform="translate(592, 68)">
+      <rect x="5" y="5" width="248" height="222" fill="#141412"/>
+      <rect x="0" y="0" width="248" height="222" fill="#f0e9d8" stroke="#141412" stroke-width="2.2"/>
+      <rect x="0" y="0" width="248" height="28" fill="#12110f"/>
+      <line x1="0" y1="28" x2="248" y2="28" stroke="#141412" stroke-width="2"/>
+      <rect x="10" y="9" width="10" height="10" fill="#f2b51c"/>
+      <text x="26" y="18.5" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#efe8d6">[ TRIAGE ] 127.0.0.1:7842</text>
+
+      <text x="12" y="48" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#1f45a6">$ proofreach research</text>
+      <text x="12" y="66" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#2d6a4f">+ 3 GH issues (0 open PRs)</text>
+      <text x="12" y="83" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#2d6a4f">+ /docs &amp; Launch HN read</text>
+      <text x="12" y="100" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#d0291c">! #142 Parquet RSS spike</text>
+
+      <line x1="12" y1="112" x2="206" y2="112" stroke="#beb6a4" stroke-width="1.5"/>
+
+      <rect x="12" y="121" width="188" height="22" fill="#dde9e1" stroke="#2d6a4f" stroke-width="1.4"/>
+      <text x="106" y="135.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9.8" font-weight="700" fill="#2d6a4f">86 WORDS · 0 SLOP HITS</text>
+
+      <text x="12" y="160" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="10.8" fill="#141412">Hi Alex, reproduced #142</text>
+      <text x="12" y="175" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="10.8" fill="#141412">worker RSS spike on 10M</text>
+      <text x="12" y="190" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="10.8" fill="#5d584e">rows. Attached 1p note...</text>
+
+      <rect x="12" y="197" width="188" height="19" fill="#d0291c"/>
+      <text x="106" y="210" text-anchor="middle" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9.5" font-weight="700" fill="#f8f2e4">[ OPEN GMAIL ↗ ]</text>
+    </g>
+
+    <!-- Front-Right Overlapping Sheet: Warm Ivory Compiled Typst Note -->
+    <g transform="translate(812, 58)">
+      <rect x="6" y="6" width="258" height="238" rx="3" fill="#141412"/>
+      <rect x="0" y="0" width="258" height="238" rx="3" fill="#f7f2e6" stroke="#141412" stroke-width="2.2"/>
+
+      <rect x="14" y="12" width="108" height="18" fill="#1f45a6"/>
+      <text x="68" y="24.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#f8f2e4">BAUHAUS_RISO</text>
+      <rect x="172" y="12" width="72" height="18" fill="#dde9e1" stroke="#2d6a4f" stroke-width="1.2"/>
+      <text x="208" y="24.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9" font-weight="700" fill="#2d6a4f">78MS PDF</text>
+
+      <text x="14" y="47" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="13.5" font-weight="800" letter-spacing="-0.3" fill="#141412">Engineering Note: Issue #142</text>
+      <text x="14" y="61" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="9" font-weight="600" fill="#5d584e">TARGET: mydatavalue.com  ·  TYPST 0.15</text>
+      <line x1="14" y1="68" x2="244" y2="68" stroke="#d6ccb8" stroke-width="1.4"/>
+
+      <!-- 01 Summary Callout -->
+      <rect x="14" y="75" width="230" height="44" fill="#e4eaf7"/>
+      <rect x="14" y="75" width="4" height="44" fill="#1f45a6"/>
+      <text x="24" y="88.5" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="8.8" font-weight="700" fill="#1f45a6">01 · SUMMARY</text>
+      <text x="24" y="102" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="10" font-weight="600" fill="#141412">Bounded 64MB Arrow ring-buffer</text>
+      <text x="24" y="114" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="10" fill="#141412">cuts Parquet worker RSS spikes.</text>
+
+      <!-- 02 Open Gaps -->
+      <rect x="14" y="126" width="230" height="40" fill="#faecc8" stroke="#e0c270" stroke-width="1"/>
+      <text x="22" y="140" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="8.8" font-weight="700" fill="#141412">02 · OPEN GAP · GH #142 (0 PRS)</text>
+      <text x="22" y="155" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="10" fill="#141412">Unbounded batch flush on 10M rows</text>
+
+      <!-- 03 First 30 Days -->
+      <text x="14" y="182" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="8.8" font-weight="700" fill="#5d584e">03 · FIRST 30 DAYS &amp; SHIPPED WORK</text>
+      <rect x="14" y="189" width="54" height="17" fill="#d0291c"/>
+      <text x="41" y="200.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="8.5" font-weight="700" fill="#f8f2e4">W1-W2</text>
+      <text x="75" y="200.5" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="9.8" font-weight="600" fill="#141412">Ship PR #142 + ceiling tests</text>
+
+      <rect x="14" y="211" width="54" height="17" fill="#1f45a6"/>
+      <text x="41" y="222.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="8.5" font-weight="700" fill="#f8f2e4">PROOF</text>
+      <text x="75" y="222.5" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="9.8" font-weight="600" fill="#141412">Drake sink · p99 &lt; 4.2ms</text>
+    </g>
+
+    <!-- CELL C (cols 11..12, x=1091..1277): Bayer-Dithered Bauhaus .art-cell -->
+    <g clip-path="url(#art-clip-light)">
+      <rect x="1091" y="50" width="186" height="258" fill="#141412"/>
+      <path fill="#141412" shape-rendering="crispEdges" d="M1119 98h4v4h-4ZM1207 270h12v4h-12ZM1207 274h4v4h-4ZM1215 274h4v4h-4ZM1211 278h8v4h-8ZM1207 282h4v4h-4ZM1215 282h4v4h-4ZM1203 286h12v4h-12ZM1207 290h4v4h-4ZM1199 294h16v4h-16ZM1199 298h4v4h-4ZM1207 298h4v4h-4ZM1195 302h20v4h-20ZM1191 306h4v4h-4ZM1199 306h4v4h-4ZM1207 306h4v4h-4Z"/>
+      <path fill="#1f45a6" shape-rendering="crispEdges" d="M1099 98h4v4h-4ZM1107 98h4v4h-4ZM1115 98h4v4h-4ZM1091 106h4v4h-4ZM1099 106h4v4h-4ZM1107 106h4v4h-4ZM1115 106h4v4h-4ZM1123 106h4v4h-4ZM1131 106h4v4h-4ZM1091 114h4v4h-4ZM1099 114h4v4h-4ZM1107 114h4v4h-4ZM1115 114h4v4h-4ZM1123 114h4v4h-4ZM1131 114h4v4h-4ZM1139 114h4v4h-4ZM1095 118h4v4h-4ZM1111 118h4v4h-4ZM1127 118h4v4h-4ZM1091 122h4v4h-4ZM1099 122h4v4h-4ZM1107 122h4v4h-4ZM1115 122h4v4h-4ZM1123 122h4v4h-4ZM1131 122h4v4h-4ZM1139 122h4v4h-4ZM1147 122h4v4h-4ZM1103 126h4v4h-4ZM1111 126h4v4h-4ZM1119 126h4v4h-4ZM1091 130h4v4h-4ZM1099 130h4v4h-4ZM1107 130h4v4h-4ZM1115 130h4v4h-4ZM1123 130h4v4h-4ZM1131 130h4v4h-4ZM1139 130h4v4h-4ZM1147 130h4v4h-4ZM1095 134h4v4h-4ZM1103 134h4v4h-4ZM1111 134h4v4h-4ZM1119 134h4v4h-4ZM1127 134h4v4h-4ZM1143 134h4v4h-4ZM1091 138h4v4h-4ZM1099 138h4v4h-4ZM1107 138h4v4h-4ZM1115 138h4v4h-4ZM1123 138h4v4h-4ZM1131 138h4v4h-4ZM1139 138h4v4h-4ZM1147 138h4v4h-4ZM1095 142h4v4h-4ZM1103 142h4v4h-4ZM1111 142h4v4h-4ZM1119 142h4v4h-4ZM1135 142h4v4h-4ZM1091 146h4v4h-4ZM1099 146h4v4h-4ZM1107 146h4v4h-4ZM1115 146h4v4h-4ZM1123 146h4v4h-4ZM1131 146h4v4h-4ZM1139 146h4v4h-4ZM1147 146h4v4h-4ZM1095 150h4v4h-4ZM1103 150h4v4h-4ZM1111 150h4v4h-4ZM1119 150h4v4h-4ZM1127 150h4v4h-4ZM1091 154h4v4h-4ZM1099 154h4v4h-4ZM1107 154h4v4h-4ZM1115 154h4v4h-4ZM1123 154h4v4h-4ZM1131 154h4v4h-4ZM1139 154h4v4h-4ZM1147 154h4v4h-4ZM1103 158h4v4h-4ZM1119 158h4v4h-4ZM1091 162h4v4h-4ZM1099 162h4v4h-4ZM1107 162h4v4h-4ZM1115 162h4v4h-4ZM1123 162h4v4h-4ZM1131 162h4v4h-4ZM1139 162h4v4h-4ZM1095 166h4v4h-4ZM1111 166h4v4h-4ZM1091 170h4v4h-4ZM1099 170h4v4h-4ZM1107 170h4v4h-4ZM1115 170h4v4h-4ZM1123 170h4v4h-4ZM1131 170h4v4h-4ZM1139 170h4v4h-4ZM1103 174h4v4h-4ZM1119 174h4v4h-4ZM1091 178h4v4h-4ZM1099 178h4v4h-4ZM1107 178h4v4h-4ZM1115 178h4v4h-4ZM1123 178h4v4h-4ZM1131 178h4v4h-4ZM1139 178h4v4h-4ZM1095 182h4v4h-4ZM1103 182h4v4h-4ZM1111 182h4v4h-4ZM1119 182h4v4h-4ZM1127 182h4v4h-4ZM1091 186h4v4h-4ZM1099 186h4v4h-4ZM1107 186h4v4h-4ZM1115 186h4v4h-4ZM1123 186h4v4h-4ZM1131 186h4v4h-4ZM1139 186h4v4h-4ZM1147 186h4v4h-4ZM1095 190h4v4h-4ZM1103 190h4v4h-4ZM1111 190h4v4h-4ZM1119 190h4v4h-4ZM1091 194h4v4h-4ZM1099 194h4v4h-4ZM1107 194h4v4h-4ZM1115 194h4v4h-4ZM1123 194h4v4h-4ZM1131 194h4v4h-4ZM1139 194h4v4h-4ZM1147 194h4v4h-4ZM1095 198h4v4h-4ZM1103 198h4v4h-4ZM1111 198h4v4h-4ZM1119 198h4v4h-4ZM1127 198h4v4h-4ZM1091 202h4v4h-4ZM1099 202h4v4h-4ZM1107 202h4v4h-4ZM1115 202h4v4h-4ZM1123 202h4v4h-4ZM1131 202h4v4h-4ZM1139 202h4v4h-4ZM1103 206h4v4h-4ZM1119 206h4v4h-4ZM1091 210h4v4h-4ZM1099 210h4v4h-4ZM1107 210h4v4h-4ZM1115 210h4v4h-4ZM1123 210h4v4h-4ZM1131 210h4v4h-4ZM1139 210h4v4h-4ZM1095 214h4v4h-4ZM1111 214h4v4h-4ZM1091 218h4v4h-4ZM1099 218h4v4h-4ZM1107 218h4v4h-4ZM1115 218h4v4h-4ZM1123 218h4v4h-4ZM1131 218h4v4h-4ZM1091 226h4v4h-4ZM1099 226h4v4h-4ZM1107 226h4v4h-4ZM1259 246h4v4h-4ZM1275 246h4v4h-4ZM1251 254h4v4h-4ZM1267 254h4v4h-4ZM1227 262h4v4h-4ZM1235 270h4v4h-4ZM1219 286h4v4h-4ZM1219 302h4v4h-4Z"/>
+      <path fill="#d0291c" shape-rendering="crispEdges" d="M1091 54h4v4h-4ZM1099 54h4v4h-4ZM1107 54h4v4h-4ZM1115 54h4v4h-4ZM1123 54h4v4h-4ZM1131 54h4v4h-4ZM1139 54h4v4h-4ZM1147 54h4v4h-4ZM1155 54h4v4h-4ZM1163 54h4v4h-4ZM1171 54h4v4h-4ZM1179 54h4v4h-4ZM1187 54h4v4h-4ZM1195 54h4v4h-4ZM1203 54h4v4h-4ZM1211 54h4v4h-4ZM1219 54h4v4h-4ZM1227 54h4v4h-4ZM1235 54h4v4h-4ZM1243 54h4v4h-4ZM1251 54h4v4h-4ZM1259 54h4v4h-4ZM1267 54h4v4h-4ZM1275 54h4v4h-4ZM1095 58h4v4h-4ZM1111 58h4v4h-4ZM1127 58h4v4h-4ZM1143 58h4v4h-4ZM1159 58h4v4h-4ZM1175 58h4v4h-4ZM1191 58h4v4h-4ZM1207 58h4v4h-4ZM1223 58h4v4h-4ZM1239 58h4v4h-4ZM1255 58h4v4h-4ZM1271 58h4v4h-4ZM1091 62h4v4h-4ZM1099 62h4v4h-4ZM1107 62h4v4h-4ZM1115 62h4v4h-4ZM1123 62h4v4h-4ZM1131 62h4v4h-4ZM1139 62h4v4h-4ZM1147 62h4v4h-4ZM1155 62h4v4h-4ZM1163 62h4v4h-4ZM1171 62h4v4h-4ZM1179 62h4v4h-4ZM1187 62h4v4h-4ZM1195 62h4v4h-4ZM1203 62h4v4h-4ZM1211 62h4v4h-4ZM1219 62h4v4h-4ZM1227 62h4v4h-4ZM1235 62h4v4h-4ZM1243 62h4v4h-4ZM1251 62h4v4h-4ZM1259 62h4v4h-4ZM1267 62h4v4h-4ZM1275 62h4v4h-4ZM1103 66h4v4h-4ZM1119 66h4v4h-4ZM1135 66h4v4h-4ZM1151 66h4v4h-4ZM1167 66h4v4h-4ZM1183 66h4v4h-4ZM1199 66h4v4h-4ZM1215 66h4v4h-4ZM1231 66h4v4h-4ZM1247 66h4v4h-4ZM1263 66h4v4h-4ZM1091 70h4v4h-4ZM1099 70h4v4h-4ZM1107 70h4v4h-4ZM1115 70h4v4h-4ZM1123 70h4v4h-4ZM1131 70h4v4h-4ZM1139 70h4v4h-4ZM1147 70h4v4h-4ZM1155 70h4v4h-4ZM1163 70h4v4h-4ZM1171 70h4v4h-4ZM1179 70h4v4h-4ZM1187 70h4v4h-4ZM1195 70h4v4h-4ZM1203 70h4v4h-4ZM1211 70h4v4h-4ZM1219 70h4v4h-4ZM1227 70h4v4h-4ZM1235 70h4v4h-4ZM1243 70h4v4h-4ZM1251 70h4v4h-4ZM1259 70h4v4h-4ZM1267 70h4v4h-4ZM1275 70h4v4h-4ZM1095 74h4v4h-4ZM1103 74h4v4h-4ZM1111 74h4v4h-4ZM1119 74h4v4h-4ZM1127 74h4v4h-4ZM1135 74h4v4h-4ZM1143 74h4v4h-4ZM1151 74h4v4h-4ZM1159 74h4v4h-4ZM1167 74h4v4h-4ZM1175 74h4v4h-4ZM1183 74h4v4h-4ZM1191 74h4v4h-4ZM1199 74h4v4h-4ZM1207 74h4v4h-4ZM1215 74h4v4h-4ZM1223 74h4v4h-4ZM1231 74h4v4h-4ZM1239 74h4v4h-4ZM1247 74h4v4h-4ZM1255 74h4v4h-4ZM1263 74h4v4h-4ZM1091 78h12v4h-12ZM1107 78h12v4h-12ZM1123 78h12v4h-12ZM1139 78h12v4h-12ZM1155 78h12v4h-12ZM1171 78h12v4h-12ZM1187 78h12v4h-12ZM1203 78h12v4h-12ZM1095 82h4v4h-4ZM1103 82h4v4h-4ZM1111 82h4v4h-4ZM1119 82h4v4h-4ZM1127 82h4v4h-4ZM1135 82h4v4h-4ZM1143 82h4v4h-4ZM1151 82h4v4h-4ZM1159 82h4v4h-4ZM1167 82h4v4h-4ZM1091 86h4v4h-4ZM1099 86h12v4h-12ZM1115 86h8v4h-8ZM1243 86h4v4h-4ZM1251 86h4v4h-4ZM1259 86h4v4h-4ZM1267 86h4v4h-4ZM1275 86h4v4h-4ZM1199 90h4v4h-4ZM1207 90h4v4h-4ZM1215 90h4v4h-4ZM1223 90h4v4h-4ZM1231 90h4v4h-4ZM1239 90h4v4h-4ZM1247 90h4v4h-4ZM1255 90h4v4h-4ZM1263 90h4v4h-4ZM1271 90h4v4h-4ZM1147 94h4v4h-4ZM1155 94h12v4h-12ZM1171 94h12v4h-12ZM1187 94h12v4h-12ZM1203 94h12v4h-12ZM1219 94h12v4h-12ZM1235 94h12v4h-12ZM1251 94h12v4h-12ZM1267 94h12v4h-12ZM1123 98h8v4h-8ZM1135 98h4v4h-4ZM1143 98h4v4h-4ZM1151 98h4v4h-4ZM1159 98h4v4h-4ZM1167 98h4v4h-4ZM1175 98h4v4h-4ZM1183 98h4v4h-4ZM1191 98h4v4h-4ZM1199 98h4v4h-4ZM1207 98h4v4h-4ZM1215 98h4v4h-4ZM1223 98h4v4h-4ZM1231 98h4v4h-4ZM1239 98h4v4h-4ZM1247 98h4v4h-4ZM1255 98h4v4h-4ZM1263 98h4v4h-4ZM1271 98h4v4h-4ZM1131 102h4v4h-4ZM1139 102h4v4h-4ZM1147 102h4v4h-4ZM1155 102h4v4h-4ZM1163 102h4v4h-4ZM1171 102h4v4h-4ZM1179 102h4v4h-4ZM1187 102h4v4h-4ZM1195 102h4v4h-4ZM1203 102h4v4h-4ZM1211 102h4v4h-4ZM1219 102h4v4h-4ZM1227 102h4v4h-4ZM1235 102h4v4h-4ZM1243 102h4v4h-4ZM1251 102h4v4h-4ZM1259 102h4v4h-4ZM1267 102h4v4h-4ZM1275 102h4v4h-4ZM1143 106h4v4h-4ZM1151 106h4v4h-4ZM1159 106h4v4h-4ZM1167 106h4v4h-4ZM1175 106h4v4h-4ZM1183 106h4v4h-4ZM1191 106h4v4h-4ZM1199 106h4v4h-4ZM1207 106h4v4h-4ZM1215 106h4v4h-4ZM1223 106h4v4h-4ZM1231 106h4v4h-4ZM1239 106h4v4h-4ZM1247 106h4v4h-4ZM1255 106h4v4h-4ZM1263 106h4v4h-4ZM1271 106h4v4h-4ZM1143 110h8v4h-8ZM1155 110h12v4h-12ZM1171 110h12v4h-12ZM1187 110h12v4h-12ZM1203 110h12v4h-12ZM1219 110h12v4h-12ZM1235 110h12v4h-12ZM1251 110h12v4h-12ZM1267 110h12v4h-12ZM1151 114h4v4h-4ZM1159 114h4v4h-4ZM1167 114h4v4h-4ZM1175 114h4v4h-4ZM1183 114h4v4h-4ZM1191 114h4v4h-4ZM1199 114h4v4h-4ZM1207 114h4v4h-4ZM1215 114h4v4h-4ZM1223 114h4v4h-4ZM1231 114h4v4h-4ZM1239 114h4v4h-4ZM1247 114h4v4h-4ZM1255 114h4v4h-4ZM1263 114h4v4h-4ZM1271 114h4v4h-4ZM1155 118h4v4h-4ZM1163 118h4v4h-4ZM1171 118h4v4h-4ZM1179 118h4v4h-4ZM1187 118h4v4h-4ZM1195 118h4v4h-4ZM1203 118h4v4h-4ZM1211 118h4v4h-4ZM1219 118h4v4h-4ZM1227 118h4v4h-4ZM1235 118h4v4h-4ZM1243 118h4v4h-4ZM1251 118h4v4h-4ZM1259 118h4v4h-4ZM1267 118h4v4h-4ZM1275 118h4v4h-4ZM1159 122h4v4h-4ZM1167 122h4v4h-4ZM1175 122h4v4h-4ZM1183 122h4v4h-4ZM1191 122h4v4h-4ZM1199 122h4v4h-4ZM1207 122h4v4h-4ZM1215 122h4v4h-4ZM1223 122h4v4h-4ZM1231 122h4v4h-4ZM1239 122h4v4h-4ZM1247 122h4v4h-4ZM1255 122h4v4h-4ZM1263 122h4v4h-4ZM1271 122h4v4h-4ZM1155 126h12v4h-12ZM1171 126h12v4h-12ZM1187 126h12v4h-12ZM1203 126h12v4h-12ZM1219 126h12v4h-12ZM1235 126h12v4h-12ZM1251 126h12v4h-12ZM1267 126h12v4h-12ZM1159 130h4v4h-4ZM1167 130h4v4h-4ZM1175 130h4v4h-4ZM1183 130h4v4h-4ZM1191 130h4v4h-4ZM1199 130h4v4h-4ZM1207 130h4v4h-4ZM1215 130h4v4h-4ZM1223 130h4v4h-4ZM1231 130h4v4h-4ZM1239 130h4v4h-4ZM1247 130h4v4h-4ZM1255 130h4v4h-4ZM1263 130h4v4h-4ZM1271 130h4v4h-4ZM1155 134h4v4h-4ZM1163 134h12v4h-12ZM1179 134h12v4h-12ZM1195 134h12v4h-12ZM1211 134h12v4h-12ZM1227 134h12v4h-12ZM1243 134h12v4h-12ZM1259 134h12v4h-12ZM1275 134h4v4h-4ZM1159 138h4v4h-4ZM1167 138h4v4h-4ZM1175 138h4v4h-4ZM1183 138h4v4h-4ZM1191 138h4v4h-4ZM1199 138h4v4h-4ZM1207 138h4v4h-4ZM1215 138h4v4h-4ZM1223 138h4v4h-4ZM1231 138h4v4h-4ZM1239 138h4v4h-4ZM1247 138h4v4h-4ZM1255 138h4v4h-4ZM1263 138h4v4h-4ZM1271 138h4v4h-4ZM1155 142h12v4h-12ZM1171 142h12v4h-12ZM1187 142h12v4h-12ZM1203 142h12v4h-12ZM1219 142h12v4h-12ZM1235 142h12v4h-12ZM1251 142h12v4h-12ZM1267 142h12v4h-12ZM1159 146h4v4h-4ZM1167 146h4v4h-4ZM1175 146h4v4h-4ZM1183 146h4v4h-4ZM1191 146h4v4h-4ZM1199 146h4v4h-4ZM1207 146h4v4h-4ZM1215 146h4v4h-4ZM1223 146h4v4h-4ZM1231 146h4v4h-4ZM1239 146h4v4h-4ZM1247 146h4v4h-4ZM1255 146h4v4h-4ZM1263 146h4v4h-4ZM1271 146h4v4h-4ZM1155 150h4v4h-4ZM1163 150h12v4h-12ZM1179 150h12v4h-12ZM1195 150h12v4h-12ZM1211 150h12v4h-12ZM1227 150h12v4h-12ZM1243 150h12v4h-12ZM1259 150h12v4h-12ZM1275 150h4v4h-4ZM1151 154h4v4h-4ZM1159 154h4v4h-4ZM1167 154h4v4h-4ZM1175 154h4v4h-4ZM1183 154h4v4h-4ZM1191 154h4v4h-4ZM1199 154h4v4h-4ZM1207 154h4v4h-4ZM1215 154h4v4h-4ZM1223 154h4v4h-4ZM1231 154h4v4h-4ZM1239 154h4v4h-4ZM1247 154h4v4h-4ZM1255 154h4v4h-4ZM1263 154h4v4h-4ZM1271 154h4v4h-4ZM1155 158h12v4h-12ZM1171 158h12v4h-12ZM1187 158h12v4h-12ZM1203 158h12v4h-12ZM1219 158h12v4h-12ZM1235 158h12v4h-12ZM1251 158h12v4h-12ZM1267 158h12v4h-12ZM1151 162h4v4h-4ZM1159 162h4v4h-4ZM1167 162h4v4h-4ZM1175 162h4v4h-4ZM1183 162h4v4h-4ZM1191 162h4v4h-4ZM1199 162h4v4h-4ZM1207 162h4v4h-4ZM1215 162h4v4h-4ZM1223 162h4v4h-4ZM1231 162h4v4h-4ZM1239 162h4v4h-4ZM1247 162h4v4h-4ZM1255 162h4v4h-4ZM1263 162h4v4h-4ZM1271 162h4v4h-4ZM1163 166h12v4h-12ZM1179 166h12v4h-12ZM1195 166h12v4h-12ZM1211 166h12v4h-12ZM1227 166h12v4h-12ZM1243 166h12v4h-12ZM1259 166h12v4h-12ZM1275 166h4v4h-4ZM1167 170h4v4h-4ZM1175 170h4v4h-4ZM1183 170h4v4h-4ZM1191 170h4v4h-4ZM1199 170h4v4h-4ZM1207 170h4v4h-4ZM1215 170h4v4h-4ZM1223 170h4v4h-4ZM1231 170h4v4h-4ZM1239 170h4v4h-4ZM1247 170h4v4h-4ZM1255 170h4v4h-4ZM1263 170h4v4h-4ZM1271 170h4v4h-4ZM1171 174h12v4h-12ZM1187 174h12v4h-12ZM1203 174h12v4h-12ZM1219 174h12v4h-12ZM1235 174h12v4h-12ZM1251 174h12v4h-12ZM1267 174h12v4h-12ZM1183 178h4v4h-4ZM1191 178h4v4h-4ZM1199 178h4v4h-4ZM1207 178h4v4h-4ZM1215 178h4v4h-4ZM1223 178h4v4h-4ZM1231 178h4v4h-4ZM1239 178h4v4h-4ZM1247 178h4v4h-4ZM1255 178h4v4h-4ZM1263 178h4v4h-4ZM1271 178h4v4h-4ZM1183 182h8v4h-8ZM1195 182h12v4h-12ZM1211 182h12v4h-12ZM1227 182h12v4h-12ZM1243 182h12v4h-12ZM1259 182h12v4h-12ZM1275 182h4v4h-4ZM1191 186h4v4h-4ZM1199 186h4v4h-4ZM1207 186h4v4h-4ZM1215 186h4v4h-4ZM1223 186h4v4h-4ZM1231 186h4v4h-4ZM1239 186h4v4h-4ZM1247 186h4v4h-4ZM1255 186h4v4h-4ZM1263 186h4v4h-4ZM1271 186h4v4h-4ZM1191 190h88v4h-88ZM1191 194h4v4h-4ZM1199 194h4v4h-4ZM1207 194h4v4h-4ZM1215 194h4v4h-4ZM1223 194h4v4h-4ZM1231 194h4v4h-4ZM1239 194h4v4h-4ZM1247 194h4v4h-4ZM1255 194h4v4h-4ZM1263 194h4v4h-4ZM1271 194h4v4h-4ZM1195 198h12v4h-12ZM1211 198h12v4h-12ZM1227 198h12v4h-12ZM1243 198h12v4h-12ZM1259 198h12v4h-12ZM1275 198h4v4h-4ZM1199 202h4v4h-4ZM1207 202h4v4h-4ZM1215 202h4v4h-4ZM1223 202h4v4h-4ZM1231 202h4v4h-4ZM1239 202h4v4h-4ZM1247 202h4v4h-4ZM1255 202h4v4h-4ZM1263 202h4v4h-4ZM1271 202h4v4h-4ZM1199 206h80v4h-80ZM1207 210h4v4h-4ZM1215 210h4v4h-4ZM1223 210h4v4h-4ZM1231 210h4v4h-4ZM1239 210h4v4h-4ZM1247 210h4v4h-4ZM1255 210h4v4h-4ZM1263 210h4v4h-4ZM1271 210h4v4h-4ZM1203 214h4v4h-4ZM1211 214h12v4h-12ZM1227 214h12v4h-12ZM1243 214h12v4h-12ZM1259 214h12v4h-12ZM1275 214h4v4h-4ZM1207 218h4v4h-4ZM1215 218h4v4h-4ZM1223 218h4v4h-4ZM1231 218h4v4h-4ZM1239 218h4v4h-4ZM1247 218h4v4h-4ZM1255 218h4v4h-4ZM1263 218h4v4h-4ZM1271 218h4v4h-4ZM1207 222h72v4h-72ZM1207 226h4v4h-4ZM1215 226h4v4h-4ZM1223 226h4v4h-4ZM1231 226h4v4h-4ZM1239 226h4v4h-4ZM1247 226h4v4h-4ZM1255 226h4v4h-4ZM1263 226h4v4h-4ZM1271 226h4v4h-4ZM1211 230h12v4h-12ZM1227 230h12v4h-12ZM1243 230h12v4h-12ZM1259 230h12v4h-12ZM1275 230h4v4h-4ZM1207 234h4v4h-4ZM1215 234h4v4h-4ZM1223 234h4v4h-4ZM1231 234h4v4h-4ZM1239 234h4v4h-4ZM1247 234h4v4h-4ZM1255 234h4v4h-4ZM1263 234h4v4h-4ZM1271 234h4v4h-4ZM1211 238h68v4h-68ZM1215 242h4v4h-4ZM1223 242h4v4h-4ZM1231 242h4v4h-4ZM1239 242h4v4h-4ZM1247 242h4v4h-4ZM1255 242h4v4h-4ZM1263 242h4v4h-4ZM1271 242h4v4h-4ZM1211 246h40v4h-40ZM1215 250h4v4h-4ZM1223 250h4v4h-4ZM1231 250h4v4h-4ZM1239 250h4v4h-4ZM1211 254h28v4h-28ZM1215 258h4v4h-4ZM1223 258h4v4h-4ZM1211 262h16v4h-16ZM1207 266h4v4h-4ZM1215 266h4v4h-4ZM1223 266h4v4h-4ZM1219 270h4v4h-4ZM1211 274h4v4h-4ZM1207 278h4v4h-4ZM1203 282h4v4h-4ZM1211 282h4v4h-4ZM1203 290h4v4h-4ZM1211 290h4v4h-4ZM1203 298h4v4h-4ZM1211 298h4v4h-4ZM1195 306h4v4h-4ZM1203 306h4v4h-4ZM1211 306h4v4h-4Z"/>
+      <path fill="#f2b51c" shape-rendering="crispEdges" d="M1091 50h188v4h-188ZM1095 54h4v4h-4ZM1103 54h4v4h-4ZM1111 54h4v4h-4ZM1119 54h4v4h-4ZM1127 54h4v4h-4ZM1135 54h4v4h-4ZM1143 54h4v4h-4ZM1151 54h4v4h-4ZM1159 54h4v4h-4ZM1167 54h4v4h-4ZM1175 54h4v4h-4ZM1183 54h4v4h-4ZM1191 54h4v4h-4ZM1199 54h4v4h-4ZM1207 54h4v4h-4ZM1215 54h4v4h-4ZM1223 54h4v4h-4ZM1231 54h4v4h-4ZM1239 54h4v4h-4ZM1247 54h4v4h-4ZM1255 54h4v4h-4ZM1263 54h4v4h-4ZM1271 54h4v4h-4ZM1091 58h4v4h-4ZM1099 58h12v4h-12ZM1115 58h12v4h-12ZM1131 58h12v4h-12ZM1147 58h12v4h-12ZM1163 58h12v4h-12ZM1179 58h12v4h-12ZM1195 58h12v4h-12ZM1211 58h12v4h-12ZM1227 58h12v4h-12ZM1243 58h12v4h-12ZM1259 58h12v4h-12ZM1275 58h4v4h-4ZM1095 62h4v4h-4ZM1103 62h4v4h-4ZM1111 62h4v4h-4ZM1119 62h4v4h-4ZM1127 62h4v4h-4ZM1135 62h4v4h-4ZM1143 62h4v4h-4ZM1151 62h4v4h-4ZM1159 62h4v4h-4ZM1167 62h4v4h-4ZM1175 62h4v4h-4ZM1183 62h4v4h-4ZM1191 62h4v4h-4ZM1199 62h4v4h-4ZM1207 62h4v4h-4ZM1215 62h4v4h-4ZM1223 62h4v4h-4ZM1231 62h4v4h-4ZM1239 62h4v4h-4ZM1247 62h4v4h-4ZM1255 62h4v4h-4ZM1263 62h4v4h-4ZM1271 62h4v4h-4ZM1091 66h12v4h-12ZM1107 66h12v4h-12ZM1123 66h12v4h-12ZM1139 66h12v4h-12ZM1155 66h12v4h-12ZM1171 66h12v4h-12ZM1187 66h12v4h-12ZM1203 66h12v4h-12ZM1219 66h12v4h-12ZM1235 66h12v4h-12ZM1251 66h12v4h-12ZM1267 66h12v4h-12ZM1095 70h4v4h-4ZM1103 70h4v4h-4ZM1111 70h4v4h-4ZM1119 70h4v4h-4ZM1127 70h4v4h-4ZM1135 70h4v4h-4ZM1143 70h4v4h-4ZM1151 70h4v4h-4ZM1159 70h4v4h-4ZM1167 70h4v4h-4ZM1175 70h4v4h-4ZM1183 70h4v4h-4ZM1191 70h4v4h-4ZM1199 70h4v4h-4ZM1207 70h4v4h-4ZM1215 70h4v4h-4ZM1223 70h4v4h-4ZM1231 70h4v4h-4ZM1239 70h4v4h-4ZM1247 70h4v4h-4ZM1255 70h4v4h-4ZM1263 70h4v4h-4ZM1271 70h4v4h-4ZM1091 74h4v4h-4ZM1099 74h4v4h-4ZM1107 74h4v4h-4ZM1115 74h4v4h-4ZM1123 74h4v4h-4ZM1131 74h4v4h-4ZM1139 74h4v4h-4ZM1147 74h4v4h-4ZM1155 74h4v4h-4ZM1163 74h4v4h-4ZM1171 74h4v4h-4ZM1179 74h4v4h-4ZM1187 74h4v4h-4ZM1195 74h4v4h-4ZM1203 74h4v4h-4ZM1211 74h4v4h-4ZM1219 74h4v4h-4ZM1227 74h4v4h-4ZM1235 74h4v4h-4ZM1243 74h4v4h-4ZM1251 74h4v4h-4ZM1259 74h4v4h-4ZM1103 78h4v4h-4ZM1119 78h4v4h-4ZM1135 78h4v4h-4ZM1151 78h4v4h-4ZM1167 78h4v4h-4ZM1183 78h4v4h-4ZM1199 78h4v4h-4ZM1215 78h4v4h-4ZM1091 82h4v4h-4ZM1099 82h4v4h-4ZM1107 82h4v4h-4ZM1115 82h4v4h-4ZM1123 82h4v4h-4ZM1131 82h4v4h-4ZM1139 82h4v4h-4ZM1147 82h4v4h-4ZM1155 82h4v4h-4ZM1163 82h4v4h-4ZM1095 86h4v4h-4ZM1111 86h4v4h-4ZM1247 86h4v4h-4ZM1255 86h4v4h-4ZM1263 86h4v4h-4ZM1271 86h4v4h-4ZM1195 90h4v4h-4ZM1203 90h4v4h-4ZM1211 90h4v4h-4ZM1219 90h4v4h-4ZM1227 90h4v4h-4ZM1235 90h4v4h-4ZM1243 90h4v4h-4ZM1251 90h4v4h-4ZM1259 90h4v4h-4ZM1267 90h4v4h-4ZM1275 90h4v4h-4ZM1151 94h4v4h-4ZM1167 94h4v4h-4ZM1183 94h4v4h-4ZM1199 94h4v4h-4ZM1215 94h4v4h-4ZM1231 94h4v4h-4ZM1247 94h4v4h-4ZM1263 94h4v4h-4ZM1131 98h4v4h-4ZM1139 98h4v4h-4ZM1147 98h4v4h-4ZM1155 98h4v4h-4ZM1163 98h4v4h-4ZM1171 98h4v4h-4ZM1179 98h4v4h-4ZM1187 98h4v4h-4ZM1195 98h4v4h-4ZM1203 98h4v4h-4ZM1211 98h4v4h-4ZM1219 98h4v4h-4ZM1227 98h4v4h-4ZM1235 98h4v4h-4ZM1243 98h4v4h-4ZM1251 98h4v4h-4ZM1259 98h4v4h-4ZM1267 98h4v4h-4ZM1275 98h4v4h-4ZM1135 102h4v4h-4ZM1143 102h4v4h-4ZM1151 102h4v4h-4ZM1159 102h4v4h-4ZM1167 102h4v4h-4ZM1175 102h4v4h-4ZM1183 102h4v4h-4ZM1191 102h4v4h-4ZM1199 102h4v4h-4ZM1207 102h4v4h-4ZM1215 102h4v4h-4ZM1223 102h4v4h-4ZM1231 102h4v4h-4ZM1239 102h4v4h-4ZM1247 102h4v4h-4ZM1255 102h4v4h-4ZM1263 102h4v4h-4ZM1271 102h4v4h-4ZM1139 106h4v4h-4ZM1147 106h4v4h-4ZM1155 106h4v4h-4ZM1163 106h4v4h-4ZM1171 106h4v4h-4ZM1179 106h4v4h-4ZM1187 106h4v4h-4ZM1195 106h4v4h-4ZM1203 106h4v4h-4ZM1211 106h4v4h-4ZM1219 106h4v4h-4ZM1227 106h4v4h-4ZM1235 106h4v4h-4ZM1243 106h4v4h-4ZM1251 106h4v4h-4ZM1259 106h4v4h-4ZM1267 106h4v4h-4ZM1275 106h4v4h-4ZM1151 110h4v4h-4ZM1167 110h4v4h-4ZM1183 110h4v4h-4ZM1199 110h4v4h-4ZM1215 110h4v4h-4ZM1231 110h4v4h-4ZM1247 110h4v4h-4ZM1263 110h4v4h-4ZM1147 114h4v4h-4ZM1155 114h4v4h-4ZM1163 114h4v4h-4ZM1171 114h4v4h-4ZM1179 114h4v4h-4ZM1187 114h4v4h-4ZM1195 114h4v4h-4ZM1203 114h4v4h-4ZM1211 114h4v4h-4ZM1219 114h4v4h-4ZM1227 114h4v4h-4ZM1235 114h4v4h-4ZM1243 114h4v4h-4ZM1251 114h4v4h-4ZM1259 114h4v4h-4ZM1267 114h4v4h-4ZM1275 114h4v4h-4ZM1151 118h4v4h-4ZM1159 118h4v4h-4ZM1167 118h4v4h-4ZM1175 118h4v4h-4ZM1183 118h4v4h-4ZM1191 118h4v4h-4ZM1199 118h4v4h-4ZM1207 118h4v4h-4ZM1215 118h4v4h-4ZM1223 118h4v4h-4ZM1231 118h4v4h-4ZM1239 118h4v4h-4ZM1247 118h4v4h-4ZM1255 118h4v4h-4ZM1263 118h4v4h-4ZM1271 118h4v4h-4ZM1155 122h4v4h-4ZM1163 122h4v4h-4ZM1171 122h4v4h-4ZM1179 122h4v4h-4ZM1187 122h4v4h-4ZM1195 122h4v4h-4ZM1203 122h4v4h-4ZM1211 122h4v4h-4ZM1219 122h4v4h-4ZM1227 122h4v4h-4ZM1235 122h4v4h-4ZM1243 122h4v4h-4ZM1251 122h4v4h-4ZM1259 122h4v4h-4ZM1267 122h4v4h-4ZM1275 122h4v4h-4ZM1167 126h4v4h-4ZM1183 126h4v4h-4ZM1199 126h4v4h-4ZM1215 126h4v4h-4ZM1231 126h4v4h-4ZM1247 126h4v4h-4ZM1263 126h4v4h-4ZM1155 130h4v4h-4ZM1163 130h4v4h-4ZM1171 130h4v4h-4ZM1179 130h4v4h-4ZM1187 130h4v4h-4ZM1195 130h4v4h-4ZM1203 130h4v4h-4ZM1211 130h4v4h-4ZM1219 130h4v4h-4ZM1227 130h4v4h-4ZM1235 130h4v4h-4ZM1243 130h4v4h-4ZM1251 130h4v4h-4ZM1259 130h4v4h-4ZM1267 130h4v4h-4ZM1275 130h4v4h-4ZM1159 134h4v4h-4ZM1175 134h4v4h-4ZM1191 134h4v4h-4ZM1207 134h4v4h-4ZM1223 134h4v4h-4ZM1239 134h4v4h-4ZM1255 134h4v4h-4ZM1271 134h4v4h-4ZM1155 138h4v4h-4ZM1163 138h4v4h-4ZM1171 138h4v4h-4ZM1179 138h4v4h-4ZM1187 138h4v4h-4ZM1195 138h4v4h-4ZM1203 138h4v4h-4ZM1211 138h4v4h-4ZM1219 138h4v4h-4ZM1227 138h4v4h-4ZM1235 138h4v4h-4ZM1243 138h4v4h-4ZM1251 138h4v4h-4ZM1259 138h4v4h-4ZM1267 138h4v4h-4ZM1275 138h4v4h-4ZM1167 142h4v4h-4ZM1183 142h4v4h-4ZM1199 142h4v4h-4ZM1215 142h4v4h-4ZM1231 142h4v4h-4ZM1247 142h4v4h-4ZM1263 142h4v4h-4ZM1155 146h4v4h-4ZM1163 146h4v4h-4ZM1171 146h4v4h-4ZM1179 146h4v4h-4ZM1187 146h4v4h-4ZM1195 146h4v4h-4ZM1203 146h4v4h-4ZM1211 146h4v4h-4ZM1219 146h4v4h-4ZM1227 146h4v4h-4ZM1235 146h4v4h-4ZM1243 146h4v4h-4ZM1251 146h4v4h-4ZM1259 146h4v4h-4ZM1267 146h4v4h-4ZM1275 146h4v4h-4ZM1159 150h4v4h-4ZM1175 150h4v4h-4ZM1191 150h4v4h-4ZM1207 150h4v4h-4ZM1223 150h4v4h-4ZM1239 150h4v4h-4ZM1255 150h4v4h-4ZM1271 150h4v4h-4ZM1155 154h4v4h-4ZM1163 154h4v4h-4ZM1171 154h4v4h-4ZM1179 154h4v4h-4ZM1187 154h4v4h-4ZM1195 154h4v4h-4ZM1203 154h4v4h-4ZM1211 154h4v4h-4ZM1219 154h4v4h-4ZM1227 154h4v4h-4ZM1235 154h4v4h-4ZM1243 154h4v4h-4ZM1251 154h4v4h-4ZM1259 154h4v4h-4ZM1267 154h4v4h-4ZM1275 154h4v4h-4ZM1151 158h4v4h-4ZM1167 158h4v4h-4ZM1183 158h4v4h-4ZM1199 158h4v4h-4ZM1215 158h4v4h-4ZM1231 158h4v4h-4ZM1247 158h4v4h-4ZM1263 158h4v4h-4ZM1147 162h4v4h-4ZM1155 162h4v4h-4ZM1163 162h4v4h-4ZM1171 162h4v4h-4ZM1179 162h4v4h-4ZM1187 162h4v4h-4ZM1195 162h4v4h-4ZM1203 162h4v4h-4ZM1211 162h4v4h-4ZM1219 162h4v4h-4ZM1227 162h4v4h-4ZM1235 162h4v4h-4ZM1243 162h4v4h-4ZM1251 162h4v4h-4ZM1259 162h4v4h-4ZM1267 162h4v4h-4ZM1275 162h4v4h-4ZM1143 166h20v4h-20ZM1175 166h4v4h-4ZM1191 166h4v4h-4ZM1207 166h4v4h-4ZM1223 166h4v4h-4ZM1239 166h4v4h-4ZM1255 166h4v4h-4ZM1271 166h4v4h-4ZM1143 170h24v4h-24ZM1171 170h4v4h-4ZM1179 170h4v4h-4ZM1187 170h4v4h-4ZM1195 170h4v4h-4ZM1203 170h4v4h-4ZM1211 170h4v4h-4ZM1219 170h4v4h-4ZM1227 170h4v4h-4ZM1235 170h4v4h-4ZM1243 170h4v4h-4ZM1251 170h4v4h-4ZM1259 170h4v4h-4ZM1267 170h4v4h-4ZM1275 170h4v4h-4ZM1147 174h24v4h-24ZM1183 174h4v4h-4ZM1199 174h4v4h-4ZM1215 174h4v4h-4ZM1231 174h4v4h-4ZM1247 174h4v4h-4ZM1263 174h4v4h-4ZM1147 178h36v4h-36ZM1187 178h4v4h-4ZM1195 178h4v4h-4ZM1203 178h4v4h-4ZM1211 178h4v4h-4ZM1219 178h4v4h-4ZM1227 178h4v4h-4ZM1235 178h4v4h-4ZM1243 178h4v4h-4ZM1251 178h4v4h-4ZM1259 178h4v4h-4ZM1267 178h4v4h-4ZM1275 178h4v4h-4ZM1147 182h36v4h-36ZM1191 182h4v4h-4ZM1207 182h4v4h-4ZM1223 182h4v4h-4ZM1239 182h4v4h-4ZM1255 182h4v4h-4ZM1271 182h4v4h-4ZM1151 186h40v4h-40ZM1195 186h4v4h-4ZM1203 186h4v4h-4ZM1211 186h4v4h-4ZM1219 186h4v4h-4ZM1227 186h4v4h-4ZM1235 186h4v4h-4ZM1243 186h4v4h-4ZM1251 186h4v4h-4ZM1259 186h4v4h-4ZM1267 186h4v4h-4ZM1275 186h4v4h-4ZM1151 190h40v4h-40ZM1151 194h40v4h-40ZM1195 194h4v4h-4ZM1203 194h4v4h-4ZM1211 194h4v4h-4ZM1219 194h4v4h-4ZM1227 194h4v4h-4ZM1235 194h4v4h-4ZM1243 194h4v4h-4ZM1251 194h4v4h-4ZM1259 194h4v4h-4ZM1267 194h4v4h-4ZM1275 194h4v4h-4ZM1151 198h44v4h-44ZM1207 198h4v4h-4ZM1223 198h4v4h-4ZM1239 198h4v4h-4ZM1255 198h4v4h-4ZM1271 198h4v4h-4ZM1147 202h52v4h-52ZM1203 202h4v4h-4ZM1211 202h4v4h-4ZM1219 202h4v4h-4ZM1227 202h4v4h-4ZM1235 202h4v4h-4ZM1243 202h4v4h-4ZM1251 202h4v4h-4ZM1259 202h4v4h-4ZM1267 202h4v4h-4ZM1275 202h4v4h-4ZM1147 206h52v4h-52ZM1143 210h64v4h-64ZM1211 210h4v4h-4ZM1219 210h4v4h-4ZM1227 210h4v4h-4ZM1235 210h4v4h-4ZM1243 210h4v4h-4ZM1251 210h4v4h-4ZM1259 210h4v4h-4ZM1267 210h4v4h-4ZM1275 210h4v4h-4ZM1139 214h64v4h-64ZM1207 214h4v4h-4ZM1223 214h4v4h-4ZM1239 214h4v4h-4ZM1255 214h4v4h-4ZM1271 214h4v4h-4ZM1135 218h72v4h-72ZM1211 218h4v4h-4ZM1219 218h4v4h-4ZM1227 218h4v4h-4ZM1235 218h4v4h-4ZM1243 218h4v4h-4ZM1251 218h4v4h-4ZM1259 218h4v4h-4ZM1267 218h4v4h-4ZM1275 218h4v4h-4ZM1127 222h80v4h-80ZM1115 226h92v4h-92ZM1211 226h4v4h-4ZM1219 226h4v4h-4ZM1227 226h4v4h-4ZM1235 226h4v4h-4ZM1243 226h4v4h-4ZM1251 226h4v4h-4ZM1259 226h4v4h-4ZM1267 226h4v4h-4ZM1275 226h4v4h-4ZM1091 230h120v4h-120ZM1223 230h4v4h-4ZM1239 230h4v4h-4ZM1255 230h4v4h-4ZM1271 230h4v4h-4ZM1091 234h116v4h-116ZM1211 234h4v4h-4ZM1219 234h4v4h-4ZM1227 234h4v4h-4ZM1235 234h4v4h-4ZM1243 234h4v4h-4ZM1251 234h4v4h-4ZM1259 234h4v4h-4ZM1267 234h4v4h-4ZM1275 234h4v4h-4ZM1091 238h120v4h-120ZM1091 242h124v4h-124ZM1219 242h4v4h-4ZM1227 242h4v4h-4ZM1235 242h4v4h-4ZM1243 242h4v4h-4ZM1251 242h4v4h-4ZM1259 242h4v4h-4ZM1267 242h4v4h-4ZM1275 242h4v4h-4ZM1091 246h120v4h-120ZM1091 250h124v4h-124ZM1219 250h4v4h-4ZM1227 250h4v4h-4ZM1235 250h4v4h-4ZM1091 254h120v4h-120ZM1091 258h124v4h-124ZM1219 258h4v4h-4ZM1227 258h4v4h-4ZM1091 262h120v4h-120ZM1091 266h116v4h-116ZM1211 266h4v4h-4ZM1219 266h4v4h-4ZM1091 270h116v4h-116ZM1091 274h116v4h-116ZM1091 278h116v4h-116ZM1091 282h112v4h-112ZM1091 286h112v4h-112ZM1091 290h112v4h-112ZM1091 294h108v4h-108ZM1091 298h108v4h-108ZM1091 302h104v4h-104ZM1091 306h100v4h-100Z"/>
+      <path fill="#f8f2e4" shape-rendering="crispEdges" d="M1267 74h12v4h-12ZM1219 78h60v4h-60ZM1171 82h108v4h-108ZM1123 86h120v4h-120ZM1091 90h104v4h-104ZM1091 94h56v4h-56ZM1091 98h8v4h-8ZM1103 98h4v4h-4ZM1111 98h4v4h-4ZM1091 102h40v4h-40ZM1095 106h4v4h-4ZM1103 106h4v4h-4ZM1111 106h4v4h-4ZM1119 106h4v4h-4ZM1127 106h4v4h-4ZM1135 106h4v4h-4ZM1091 110h52v4h-52ZM1095 114h4v4h-4ZM1103 114h4v4h-4ZM1111 114h4v4h-4ZM1119 114h4v4h-4ZM1127 114h4v4h-4ZM1135 114h4v4h-4ZM1143 114h4v4h-4ZM1091 118h4v4h-4ZM1099 118h12v4h-12ZM1115 118h12v4h-12ZM1131 118h20v4h-20ZM1095 122h4v4h-4ZM1103 122h4v4h-4ZM1111 122h4v4h-4ZM1119 122h4v4h-4ZM1127 122h4v4h-4ZM1135 122h4v4h-4ZM1143 122h4v4h-4ZM1151 122h4v4h-4ZM1091 126h12v4h-12ZM1107 126h4v4h-4ZM1115 126h4v4h-4ZM1123 126h32v4h-32ZM1095 130h4v4h-4ZM1103 130h4v4h-4ZM1111 130h4v4h-4ZM1119 130h4v4h-4ZM1127 130h4v4h-4ZM1135 130h4v4h-4ZM1143 130h4v4h-4ZM1151 130h4v4h-4ZM1091 134h4v4h-4ZM1099 134h4v4h-4ZM1107 134h4v4h-4ZM1115 134h4v4h-4ZM1123 134h4v4h-4ZM1131 134h12v4h-12ZM1147 134h8v4h-8ZM1095 138h4v4h-4ZM1103 138h4v4h-4ZM1111 138h4v4h-4ZM1119 138h4v4h-4ZM1127 138h4v4h-4ZM1135 138h4v4h-4ZM1143 138h4v4h-4ZM1151 138h4v4h-4ZM1091 142h4v4h-4ZM1099 142h4v4h-4ZM1107 142h4v4h-4ZM1115 142h4v4h-4ZM1123 142h12v4h-12ZM1139 142h16v4h-16ZM1095 146h4v4h-4ZM1103 146h4v4h-4ZM1111 146h4v4h-4ZM1119 146h4v4h-4ZM1127 146h4v4h-4ZM1135 146h4v4h-4ZM1143 146h4v4h-4ZM1151 146h4v4h-4ZM1091 150h4v4h-4ZM1099 150h4v4h-4ZM1107 150h4v4h-4ZM1115 150h4v4h-4ZM1123 150h4v4h-4ZM1131 150h24v4h-24ZM1095 154h4v4h-4ZM1103 154h4v4h-4ZM1111 154h4v4h-4ZM1119 154h4v4h-4ZM1127 154h4v4h-4ZM1135 154h4v4h-4ZM1143 154h4v4h-4ZM1091 158h12v4h-12ZM1107 158h12v4h-12ZM1123 158h28v4h-28ZM1095 162h4v4h-4ZM1103 162h4v4h-4ZM1111 162h4v4h-4ZM1119 162h4v4h-4ZM1127 162h4v4h-4ZM1135 162h4v4h-4ZM1143 162h4v4h-4ZM1091 166h4v4h-4ZM1099 166h12v4h-12ZM1115 166h28v4h-28ZM1095 170h4v4h-4ZM1103 170h4v4h-4ZM1111 170h4v4h-4ZM1119 170h4v4h-4ZM1127 170h4v4h-4ZM1135 170h4v4h-4ZM1091 174h12v4h-12ZM1107 174h12v4h-12ZM1123 174h24v4h-24ZM1095 178h4v4h-4ZM1103 178h4v4h-4ZM1111 178h4v4h-4ZM1119 178h4v4h-4ZM1127 178h4v4h-4ZM1135 178h4v4h-4ZM1143 178h4v4h-4ZM1091 182h4v4h-4ZM1099 182h4v4h-4ZM1107 182h4v4h-4ZM1115 182h4v4h-4ZM1123 182h4v4h-4ZM1131 182h16v4h-16ZM1095 186h4v4h-4ZM1103 186h4v4h-4ZM1111 186h4v4h-4ZM1119 186h4v4h-4ZM1127 186h4v4h-4ZM1135 186h4v4h-4ZM1143 186h4v4h-4ZM1091 190h4v4h-4ZM1099 190h4v4h-4ZM1107 190h4v4h-4ZM1115 190h4v4h-4ZM1123 190h28v4h-28ZM1095 194h4v4h-4ZM1103 194h4v4h-4ZM1111 194h4v4h-4ZM1119 194h4v4h-4ZM1127 194h4v4h-4ZM1135 194h4v4h-4ZM1143 194h4v4h-4ZM1091 198h4v4h-4ZM1099 198h4v4h-4ZM1107 198h4v4h-4ZM1115 198h4v4h-4ZM1123 198h4v4h-4ZM1131 198h20v4h-20ZM1095 202h4v4h-4ZM1103 202h4v4h-4ZM1111 202h4v4h-4ZM1119 202h4v4h-4ZM1127 202h4v4h-4ZM1135 202h4v4h-4ZM1143 202h4v4h-4ZM1091 206h12v4h-12ZM1107 206h12v4h-12ZM1123 206h24v4h-24ZM1095 210h4v4h-4ZM1103 210h4v4h-4ZM1111 210h4v4h-4ZM1119 210h4v4h-4ZM1127 210h4v4h-4ZM1135 210h4v4h-4ZM1091 214h4v4h-4ZM1099 214h12v4h-12ZM1115 214h24v4h-24ZM1095 218h4v4h-4ZM1103 218h4v4h-4ZM1111 218h4v4h-4ZM1119 218h4v4h-4ZM1127 218h4v4h-4ZM1091 222h36v4h-36ZM1095 226h4v4h-4ZM1103 226h4v4h-4ZM1111 226h4v4h-4ZM1251 246h8v4h-8ZM1263 246h12v4h-12ZM1243 250h36v4h-36ZM1239 254h12v4h-12ZM1255 254h12v4h-12ZM1271 254h8v4h-8ZM1231 258h48v4h-48ZM1231 262h48v4h-48ZM1227 266h52v4h-52ZM1223 270h12v4h-12ZM1239 270h40v4h-40ZM1219 274h60v4h-60ZM1219 278h60v4h-60ZM1219 282h60v4h-60ZM1215 286h4v4h-4ZM1223 286h56v4h-56ZM1215 290h64v4h-64ZM1215 294h64v4h-64ZM1215 298h64v4h-64ZM1215 302h4v4h-4ZM1223 302h56v4h-56ZM1215 306h64v4h-64Z"/>
+    </g>
+
+    <!-- ================================================================== -->
+    <!-- ROW 3 (y=311..417): Coral .sub-cell + Yellow .lead-cell            -->
+    <!-- ================================================================== -->
+
+    <!-- Coral .sub-cell (x=3..464) -->
+    <rect x="3" y="311" width="461" height="106" fill="#d0291c"/>
+    <!-- Spine connector + circular 01 node -->
+    <rect x="39" y="311" width="4" height="106" fill="#12110f" fill-opacity="0.28"/>
+    <circle cx="41" cy="364" r="18" fill="#12110f"/>
+    <text x="41" y="368.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#efe8d6">01</text>
+    <text x="74" y="356" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.3" fill="#f8f2e4">Show up in a founder's inbox with</text>
+    <text x="74" y="383" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.3" fill="#f8f2e4">a reproducible read on their code.</text>
+
+    <!-- Yellow .lead-cell (x=467..1277) -->
+    <rect x="467" y="311" width="810" height="106" fill="#f2b51c"/>
+    <text x="496" y="357.5" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="25.5" font-weight="800" letter-spacing="-0.7" fill="#d0291c" fill-opacity="0.24">80ms local Typst notes. Live 0-PR issue scan. Gmail drafts only.</text>
+    <text x="494" y="356" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="25.5" font-weight="800" letter-spacing="-0.7" fill="#141412">80ms local Typst notes. Live 0-PR issue scan. Gmail drafts only.</text>
+    <g font-family="'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11.8" font-weight="700" fill="#141412" fill-opacity="0.88">
+      <text x="494" y="391">skill ·· claude / cursor / codex</text>
+      <text x="774" y="391">mcp ·· 7 tools (uvx)</text>
+      <text x="962" y="391">lint ·· no-ai-slop</text>
+      <text x="1132" y="391">send ·· manual</text>
+    </g>
+
+    <!-- Subtle Risograph Paper Grain Overlay -->
+    <rect x="3" y="3" width="1274" height="414" filter="url(#riso-grain-light)" pointer-events="none"/>
   </g>
-
-  <!-- Crisp 1px Outer Card Frame -->
-  <rect x="1" y="1" width="1278" height="398" rx="16" fill="none" stroke="#E4E4E7" stroke-width="1.5"/>
 </svg>

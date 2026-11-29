@@ -1,27 +1,31 @@
 #!/usr/bin/env python3
 """
-Programmatic 1920x1080 60fps product motion renderer for proofreach.
+Programmatic 1920x1080 60fps product motion renderer for proofreach (Sprint 5 v1.2.0).
 
-Synthesizes Remotion / Emil Kowalski cubic-bezier & overdamped spring physics
-with floating-point SVG frame generation -> parallel `rsvg-convert` Cairo
-rasterization -> `ffmpeg` H.264 60fps MP4 + 2-pass Lanczos palette GIF.
+Transplants https://tilo.so/'s Risograph + Bauhaus Poster visual identity:
+  - Warm newsprint (#f0e9d8) & dark charcoal (#12110f) 3px ink-ruled poster grid
+  - Atkinson Hyperlegible Next & Atkinson Hyperlegible Mono typography
+  - Ordered 4x4 Bayer pixel dithering (Signal Ring & Bauhaus geometric art strip)
+  - [ BRACKETED MONO ] navigation & brutalist 6px offset card shadows
+  - Signature cubic-bezier(0.22, 0.7, 0.2, 1) fold easing & critically damped springs
+  - Real compiled Typst 0.15 PDF sheets (bauhaus_riso, stripe_rfc, linear_minimal)
 
-4 Crisp Scenes (18.0s @ 60fps = 1,080 frames):
+4 Crisp Poster Scenes (18.0s @ 60fps = 1,080 frames):
   - Scene 1 (0.0s - 4.2s): `$ proofreach init --resume sreejesh_cv.pdf --github Sreejesh06`
-      -> instant verified profile card (643+ OSS PRs, 5 Shipped Systems, 0 API Keys via MCP)
+      -> verified ProfileV2 poster sheet (643+ OSS PRs, 5 Shipped Systems, $0 extra keys)
   - Scene 2 (4.2s - 9.0s): `$ proofreach research https://mydatavalue.com --mode internship`
-      -> live signal radar locking onto GitHub issues (0 open PRs), /docs, HN & quick-fix
-  - Scene 3 (9.0s - 14.0s): Smooth perceptual-scale zoom reveal of compiled Typst RFC PDFs
-      cycling `Stripe RFC` -> `Linear Minimal` -> `Arch Matrix` in 78ms
-  - Scene 4 (14.0s - 18.0s): `proofreach studio` green anti-slop guardrail check
-      (`86 words · 0 slop · Draft-Only Guardrail Active`) -> `[Open in Gmail Compose ↗]`
-      + closing `github.com/Sreejesh06/proofreach` title card.
+      -> 0-PR GitHub issue & /docs wedge scan + Bayer 4x4 pixel-dithered Signal Radar
+  - Scene 3 (9.0s - 14.0s): Perceptual-scale camera glide over real compiled Typst sheets
+      cycling `bauhaus_riso` (76ms) -> `stripe_rfc` (78ms) -> `linear_minimal` (74ms)
+  - Scene 4 (14.0s - 18.0s): `[ TRIAGE ]` localhost Studio (`86 words · 0 slop findings`)
+      -> tactile `[ OPEN GMAIL ↗ ]` offset-press + closing `tilo.so`-styled poster card.
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 import html
 import json
@@ -35,12 +39,45 @@ import tempfile
 WIDTH = 1920
 HEIGHT = 1080
 
-FONT_SANS = "'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif"
-FONT_MONO = "'JetBrains Mono', 'JetBrainsMono Nerd Font Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+FONT_SANS = "'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif"
+FONT_MONO = "'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+
+# tilo.so Extracted Tokens (Light Newsprint & Dark Charcoal + Bauhaus Primaries)
+C_PAPER = "#f0e9d8"
+C_SURF1 = "#ebe3cf"
+C_SURF2 = "#e3dac3"
+C_INSET = "#f7f2e6"
+C_INK = "#141412"
+C_MUTED = "#5d584e"
+C_HAIRLINE = "#c4bcab"
+
+C_NIGHT = "#12110f"
+C_NIGHT_S1 = "#181714"
+C_NIGHT_S2 = "#211f1b"
+C_NIGHT_INK = "#efe8d6"
+C_NIGHT_MUTED = "#a59f91"
+
+C_RED = "#d0291c"
+C_RED_DARK = "#f0533f"
+C_BLUE = "#1f45a6"
+C_BLUE_DARK = "#6684ff"
+C_YELLOW = "#f2b51c"
+C_YELLOW_DARK = "#f5c442"
+C_ON_RED = "#f8f2e4"
+C_SAGE = "#2d6a4f"
+C_SAGE_BG = "#dde9e1"
+C_SAGE_DARK = "#52b788"
+
+BAYER_4X4 = (
+    (0, 8, 2, 10),
+    (12, 4, 14, 6),
+    (3, 11, 1, 9),
+    (15, 7, 13, 5),
+)
 
 
 # ---------------------------------------------------------------------------
-# Frame-deterministic Easing & Spring Physics (Remotion / Emil Kowalski curves)
+# Frame-deterministic Easing & Spring Physics (tilo.so cubic-bezier(.22,.7,.2,1))
 # ---------------------------------------------------------------------------
 
 def clamp01(x: float) -> float:
@@ -48,7 +85,6 @@ def clamp01(x: float) -> float:
 
 
 def solve_cubic_bezier(p1x: float, p1y: float, p2x: float, p2y: float, x: float) -> float:
-    """Exact Newton-Raphson solver for CSS cubic-bezier(p1x, p1y, p2x, p2y)."""
     x = clamp01(x)
     if x in (0.0, 1.0):
         return x
@@ -83,48 +119,150 @@ def solve_cubic_bezier(p1x: float, p1y: float, p2x: float, p2y: float, x: float)
     return clamp01(sample_y(t_est))
 
 
-def ease_ui_out(t: float) -> float:
-    """Emil Kowalski strong UI ease-out: cubic-bezier(0.23, 1, 0.32, 1)."""
-    return solve_cubic_bezier(0.23, 1.0, 0.32, 1.0, t)
+def ease_tilo_fold(t: float) -> float:
+    """Signature tilo.so fold & surface curve: cubic-bezier(0.22, 0.7, 0.2, 1.0)."""
+    return solve_cubic_bezier(0.22, 0.70, 0.20, 1.0, t)
 
 
-def ease_expo_out(t: float) -> float:
-    """Remotion snappy entrance curve: cubic-bezier(0.16, 1, 0.3, 1)."""
-    return solve_cubic_bezier(0.16, 1.0, 0.3, 1.0, t)
+def ease_tilo_exit(t: float) -> float:
+    """Extracted tilo.so return curve: cubic-bezier(0.42, 0.0, 0.2, 1.0)."""
+    return solve_cubic_bezier(0.42, 0.0, 0.20, 1.0, t)
 
 
-def ease_sheet_glide(t: float) -> float:
-    """Linear/iOS sheet glide: cubic-bezier(0.32, 0.72, 0, 1)."""
-    return solve_cubic_bezier(0.32, 0.72, 0.0, 1.0, t)
-
-
-def spring_critically_damped(t: float, omega: float = 11.0) -> float:
-    """Overdamped / critically damped spring (damping >= 200, zero cartoon bounce)."""
+def spring_critically_damped(t: float, omega: float = 11.5) -> float:
     t = clamp01(t)
     raw = 1.0 - (1.0 + omega * t) * math.exp(-omega * t)
     end = 1.0 - (1.0 + omega) * math.exp(-omega)
     return clamp01(raw / end)
 
 
-def interp(t: float, t0: float, t1: float, v0: float, v1: float, ease_fn=ease_ui_out) -> float:
+def interp(t: float, t0: float, t1: float, v0: float, v1: float, ease_fn=ease_tilo_fold) -> float:
     if t1 <= t0:
         return v1
     p = clamp01((t - t0) / (t1 - t0))
-    e = ease_fn(p)
-    return v0 + (v1 - v0) * e
+    return v0 + (v1 - v0) * ease_fn(p)
 
 
-def perceptual_scale(t: float, t0: float, t1: float, s0: float, s1: float, ease_fn=ease_expo_out) -> float:
-    """Remotion `perceptual-scale` exponential zoom compensation."""
+def perceptual_scale(t: float, t0: float, t1: float, s0: float, s1: float, ease_fn=ease_tilo_fold) -> float:
     if t1 <= t0:
         return s1
     p = clamp01((t - t0) / (t1 - t0))
-    e = ease_fn(p)
-    return s0 * ((s1 / s0) ** e)
+    return s0 * ((s1 / s0) ** ease_fn(p))
 
 
 # ---------------------------------------------------------------------------
-# Optional Typst Pre-Renderer for Scene 3 PDF Sheets
+# Procedural Bayer 4x4 Pixel Dither Precomputations
+# ---------------------------------------------------------------------------
+
+def _bayer_th(gx: int, gy: int) -> float:
+    return (BAYER_4X4[gy & 3][gx & 3] + 0.5) / 16.0
+
+
+def _encode_runs(grid: dict[tuple[int, int], str], x0: int, y0: int, px: int) -> str:
+    by_color: dict[str, dict[int, list[int]]] = defaultdict(lambda: defaultdict(list))
+    for (gx, gy), col in grid.items():
+        by_color[col][gy].append(gx)
+
+    out: list[str] = []
+    for col in sorted(by_color.keys()):
+        cmds: list[str] = []
+        rows = by_color[col]
+        for gy in sorted(rows.keys()):
+            xs = sorted(rows[gy])
+            s = xs[0]
+            p = xs[0]
+            for x in xs[1:]:
+                if x == p + 1:
+                    p = x
+                else:
+                    rx, ry, rw = x0 + s * px, y0 + gy * px, (p - s + 1) * px
+                    cmds.append(f"M{rx} {ry}h{rw}v{px}h-{rw}Z")
+                    s = p = x
+            rx, ry, rw = x0 + s * px, y0 + gy * px, (p - s + 1) * px
+            cmds.append(f"M{rx} {ry}h{rw}v{px}h-{rw}Z")
+        out.append(f'<path fill="{col}" shape-rendering="crispEdges" d="{"".join(cmds)}"/>')
+    return "".join(out)
+
+
+def build_bauhaus_strip_svg(x0: int, y0: int, width: int, height: int, px: int = 6) -> str:
+    gw = int(math.ceil(width / px))
+    gh = int(math.ceil(height / px))
+    grid: dict[tuple[int, int], str] = {}
+    cream = "#f8f2e4"
+    for gy in range(gh):
+        ny = gy / max(1.0, gh - 1)
+        for gx in range(gw):
+            nx = gx / max(1.0, gw - 1)
+            th = _bayer_th(gx, gy)
+            d_arch = math.hypot((nx - 0.90) * 1.15, (ny - 0.30) * 1.55)
+            d_lobe1 = math.hypot((nx - 0.08) * 1.35, (ny - 0.34) * 2.3)
+            d_lobe2 = math.hypot((nx - 0.06) * 1.35, (ny - 0.55) * 2.4)
+            d_sun = math.hypot((nx - 0.18) * 1.05, (ny - 0.78) * 1.35)
+            d_corner = math.hypot((nx - 0.96) * 1.2, (ny - 0.98) * 1.6)
+
+            if d_corner < 0.36:
+                c = cream if (0.82 - d_corner) > th * 0.55 else C_BLUE_DARK
+            elif d_lobe1 < 0.36 or d_lobe2 < 0.34:
+                edge = min(d_lobe1, d_lobe2)
+                c = C_BLUE_DARK if (0.38 - edge * 0.7) > th * 0.65 else cream
+            elif d_sun < 0.48:
+                grad = 1.0 - (ny - 0.54) * 1.25
+                c = C_YELLOW_DARK if grad > th * 0.45 else C_RED_DARK
+            elif ny < 0.14 - 0.05 * nx:
+                c = C_YELLOW_DARK if (0.68 - ny * 2.2) > th else C_RED_DARK
+            elif 0.14 - 0.05 * nx <= ny < 0.18 - 0.05 * nx:
+                c = cream
+            elif d_arch < 0.88:
+                grad = 0.35 + 0.55 * (1.0 - ny)
+                c = C_YELLOW_DARK if grad * 0.55 > th else C_RED_DARK
+            else:
+                stipple = 0.42 * (1.0 - abs(ny - 0.58))
+                c = C_RED_DARK if stipple > th else C_INK
+            grid[(gx, gy)] = c
+    return _encode_runs(grid, x0, y0, px)
+
+
+def build_dither_ring_svg(cx: int, cy: int, r_outer: int, r_inner: int, px: int, phase_deg: float, dark: bool = False) -> str:
+    cols = int(math.ceil((2 * r_outer) / px)) + 2
+    x0 = cx - (cols * px) // 2
+    y0 = cy - (cols * px) // 2
+    grid: dict[tuple[int, int], str] = {}
+    c_b = C_BLUE_DARK if dark else C_BLUE
+    c_r = C_RED_DARK if dark else C_RED
+    c_y = C_YELLOW_DARK if dark else C_YELLOW
+
+    for gy in range(cols):
+        for gx in range(cols):
+            dx = x0 + gx * px + px * 0.5 - cx
+            dy = y0 + gy * px + px * 0.5 - cy
+            dist = math.hypot(dx, dy)
+            if not (r_inner <= dist <= r_outer):
+                continue
+            ang = (math.degrees(math.atan2(dy, dx)) - phase_deg + 360.0) % 360.0
+            rt = (dist - r_inner) / max(1.0, (r_outer - r_inner))
+            sweep = 1.0 - (ang / 360.0)
+            mix = 0.52 * rt + 0.48 * sweep
+            th = _bayer_th(gx, gy)
+            if ang < 28.0:
+                grid[(gx, gy)] = c_y if rt > th * 0.6 else c_r
+            elif mix > th + 0.16:
+                grid[(gx, gy)] = c_r
+            else:
+                grid[(gx, gy)] = c_b
+    return _encode_runs(grid, x0, y0, px)
+
+
+STATIC_SCENE3_ART = build_bauhaus_strip_svg(1716, 86, 174, 964, px=6)
+STATIC_OUTRO_ART = build_bauhaus_strip_svg(1520, 92, 372, 656, px=6)
+STATIC_OUTRO_RING = build_dither_ring_svg(982, 274, 86, 48, 5, phase_deg=270.0, dark=True)
+RADAR_RING_STEPS = [
+    build_dither_ring_svg(416, 304, 178, 128, 5, phase_deg=step * 15.0, dark=False)
+    for step in range(24)
+]
+
+
+# ---------------------------------------------------------------------------
+# Typst Sheet Pre-Renderer (bauhaus_riso, stripe_rfc, linear_minimal)
 # ---------------------------------------------------------------------------
 
 SAMPLE_TYPST_PAYLOAD = {
@@ -133,17 +271,18 @@ SAMPLE_TYPST_PAYLOAD = {
     "company_url": "https://mydatavalue.com",
     "founder_name": "Alex Rivera",
     "target_role_track": "Systems & Data Engineering Intern",
+    "outreach_mode": "internship",
     "doc_title": "Bounded Arrow Batch Sink & Zero-OOM Parquet Sync",
-    "doc_subtitle": "Engineering Architecture Teardown & 30-Day Contribution Plan",
+    "doc_subtitle": "Engineering Note & 30-Day Contribution Plan",
     "author_name": "Sreejesh S",
     "author_headline": "Systems & AI Infrastructure Builder · 643+ Merged CNCF & OSS PRs",
     "author_links": [{"label": "github.com/Sreejesh06", "url": "https://github.com/Sreejesh06"}],
-    "human_note": "Reproduced worker RSS spike above 10M rows on issue #142; bounded 64MB Arrow ring-buffer eliminates peak allocation.",
-    "company_stand": "MyDataValue ingests high-volume customer event streams into warehouse-native Parquet tables for seed & Series A analytics teams.",
+    "human_note": "Reproduced worker RSS spike above 10M rows on issue #142; bounded 64MB Arrow ring-buffer caps peak memory.",
+    "company_stand": "MyDataValue ingests high-volume customer event streams into warehouse-native Parquet tables for seed and Series A analytics teams.",
     "realtime_signals": [
         "GitHub Issue #142 (0 open PRs): Worker RSS spikes during 10M+ row Parquet compaction.",
-        "Changelog v0.8: Shipped DuckDB incremental sync worker & webhook batch router.",
-        "Launch HN Thread: Founders highlighted sub-minute warehouse sync latency as top Q4 priority.",
+        "Changelog v0.8: Shipped DuckDB incremental sync worker and webhook batch router.",
+        "Launch HN Thread: Founders named sub-minute warehouse sync latency top Q4 priority.",
     ],
     "stack_and_architecture": [
         "Ingestion: Python asyncio workers + DuckDB / PyArrow zero-copy record batches.",
@@ -151,38 +290,54 @@ SAMPLE_TYPST_PAYLOAD = {
     ],
     "flaws_and_gaps": [
         "Issue #142: Unbounded in-memory batch accumulation before Parquet row-group flush causes OOM kills on bursty tenants.",
-        "Docs /quickstart: Retry idempotency key header missing from webhook batch example (duplicate row groups on 502 retry).",
+        "Docs /quickstart: Retry idempotency key header missing from webhook batch snippet (duplicate row groups on 502 retry).",
     ],
     "contribution_plan": [
-        {"phase": "Week 1–2", "detail": "Ship PR #142 adding bounded 64MB Arrow ring-buffer + spill-to-disk backpressure with memory ceiling tests."},
-        {"phase": "Week 2–3", "detail": "Add idempotent row-group checkpointing + fix /docs quickstart retry snippet with integration harness."},
-        {"phase": "Week 3–4", "detail": "Ship per-tenant throughput & p99 flush telemetry dashboard with CI regression benchmarks."},
+        {"phase": "Week 1-2", "detail": "Ship PR #142 adding bounded 64MB Arrow ring-buffer and spill-to-disk backpressure with memory ceiling tests."},
+        {"phase": "Week 2-3", "detail": "Add idempotent row-group checkpointing and fix /docs quickstart retry snippet with integration harness."},
+        {"phase": "Week 3-4", "detail": "Ship per-tenant throughput and p99 flush telemetry check with CI regression benchmarks."},
     ],
     "shipped_systems": [
-        {"name": "Drake", "domain": "AI & MCP Infrastructure", "impact": "Zero-copy streaming pipeline & MCP tool router handling 14k ops/s at p99 < 4.2ms.", "url": "https://github.com/Sreejesh06"},
-        {"name": "CNCF & Open-Source Core", "domain": "Cloud-Native Systems", "impact": "643+ merged upstream PRs across distributed telemetry, CLI tooling, and runtime reliability.", "url": "https://github.com/Sreejesh06"},
+        {"name": "Drake", "domains": ["AI & MCP Infra"], "summary": "Zero-copy streaming pipeline and MCP tool router handling 14k ops/s at p99 < 4.2ms.", "url": "https://github.com/Sreejesh06"},
+        {"name": "CNCF & Open-Source Core", "domains": ["Cloud-Native"], "summary": "643+ merged upstream PRs across distributed telemetry, CLI tooling, and runtime reliability.", "url": "https://github.com/Sreejesh06"},
     ],
-    "proof_metrics": ["643+ Merged OSS PRs", "5 Shipped Production Systems", "p99 < 4.2ms Sink Latency"],
+    "proof_metrics": ["643+ Merged OSS PRs", "5 Shipped Systems", "p99 < 4.2ms Sink Latency"],
     "call_questions": [
-        "Are bursts primarily wide JSON schemas or high-cardinality event spikes per tenant?",
-        "Would bounded local NVMe spill fit current worker container limits before S3 multipart upload?",
+        "Are bursts mainly wide JSON schemas or high-cardinality event spikes per tenant?",
+        "Would bounded local NVMe spill fit worker container limits before S3 multipart upload?",
     ],
 }
 
 
 def prepare_typst_sheets(themes_dir: Path | None) -> dict[str, str]:
-    """Compile real .typ themes to inline base64 PNG data URIs if typst + themes_dir exist."""
+    """Compile real .typ themes (including bauhaus_riso) to inline base64 PNG data URIs."""
     sheets: dict[str, str] = {}
-    if not themes_dir or not themes_dir.is_dir():
-        return sheets
     try:
         import typst  # type: ignore
     except ImportError:
         return sheets
 
-    for name in ("stripe_rfc", "linear_minimal", "arch_matrix"):
-        src_typ = themes_dir / f"{name}.typ"
-        if not src_typ.is_file():
+    candidate_dirs: list[Path] = []
+    if themes_dir and themes_dir.is_dir():
+        candidate_dirs.append(themes_dir)
+    repo_themes = Path(__file__).resolve().parents[1] / "src" / "themes"
+    if repo_themes.is_dir():
+        candidate_dirs.append(repo_themes)
+    spec_themes = Path(__file__).resolve().parents[2] / "specs" / "themes"
+    if spec_themes.is_dir():
+        candidate_dirs.append(spec_themes)
+    hq_spec_themes = Path("/Users/sreejesh/.gemini/antigravity/scratch/proofreach-hq/specs/themes")
+    if hq_spec_themes.is_dir():
+        candidate_dirs.append(hq_spec_themes)
+
+    for name in ("bauhaus_riso", "stripe_rfc", "linear_minimal"):
+        src_typ: Path | None = None
+        for d in candidate_dirs:
+            cand = d / f"{name}.typ"
+            if cand.is_file():
+                src_typ = cand
+                break
+        if not src_typ:
             continue
         with tempfile.TemporaryDirectory() as iso_tmp:
             iso_root = Path(iso_tmp)
@@ -203,61 +358,87 @@ def prepare_typst_sheets(themes_dir: Path | None) -> dict[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# Reusable Precision Brand Mark & Top HUD Chrome
+# Reusable Bauhaus Stamp Mark & Top Poster Chrome Bar (.bar)
 # ---------------------------------------------------------------------------
 
-def brand_mark_mini() -> str:
-    return """
-    <rect x="0" y="0" width="38" height="38" rx="9" fill="#111113" stroke="#27272A" stroke-width="1.5"/>
-    <path d="M 9.5 14 A 7 7 0 0 0 9.5 24" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round"/>
-    <circle cx="10.2" cy="19" r="2" fill="#3B82F6"/>
-    <path d="M 14.5 8.5 H 25 L 29 12.5 V 29.5 H 14.5 Z" fill="#141418" stroke="#FAFAFA" stroke-width="1.8" stroke-linejoin="round"/>
-    <line x1="17.5" y1="15" x2="23.5" y2="15" stroke="#3B82F6" stroke-width="1.6" stroke-linecap="round"/>
-    <path d="M 18 23 L 21 26 L 32.5 14.5" fill="none" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M 28 14.5 H 32.5 V 19" fill="none" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+def stamp_mark_svg(dark: bool = False) -> str:
+    bg = C_NIGHT if dark else C_PAPER
+    ink = C_NIGHT_INK if dark else C_INK
+    sheet = C_NIGHT_S1 if dark else C_INSET
+    blue = C_BLUE_DARK if dark else C_BLUE
+    red = C_RED_DARK if dark else C_RED
+    yellow = C_YELLOW_DARK if dark else C_YELLOW
+    riso = C_RED_DARK if dark else C_BLUE
+    return f"""
+    <rect x="2" y="2" width="44" height="44" rx="2" fill="{bg}" stroke="{ink}" stroke-width="2.5"/>
+    <path d="M 21 12 H 34 L 38.5 16.5 V 39 H 21 Z" fill="{riso}" fill-opacity="0.28"/>
+    <path d="M 16 14 A 10.5 10.5 0 0 0 16 34 Z" fill="{blue}" stroke="{ink}" stroke-width="1.8" stroke-linejoin="round"/>
+    <circle cx="14.5" cy="24" r="3.2" fill="{yellow}" stroke="{ink}" stroke-width="1.6"/>
+    <path d="M 19 10 H 32 L 36.5 14.5 V 37 H 19 Z" fill="{sheet}" stroke="{ink}" stroke-width="2" stroke-linejoin="round"/>
+    <line x1="23" y1="18" x2="30" y2="18" stroke="{blue}" stroke-width="2" stroke-linecap="round"/>
+    <line x1="23" y1="22.5" x2="32.5" y2="22.5" stroke="{C_MUTED}" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M 22.5 29.5 L 26.5 33.5 L 41.5 18.5" fill="none" stroke="{red}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 35.5 18.5 H 41.5 V 24.5" fill="none" stroke="{red}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
     """
 
 
-def top_hud_bar(t: float, active_scene: int) -> str:
+def top_poster_bar(t: float, active_scene: int) -> str:
     steps = [
-        (1, "01 · INIT PROFILE"),
-        (2, "02 · SIGNAL RADAR"),
-        (3, "03 · 78ms TYPST RFC"),
-        (4, "04 · DRAFT STUDIO"),
+        (1, "01 INIT PROFILE"),
+        (2, "02 SIGNAL RADAR"),
+        (3, "03 TYPST 78MS"),
+        (4, "04 TRIAGE STUDIO"),
     ]
-    pills = []
-    px = 930
+    nav_items: list[str] = []
+    px = 918
     for idx, label in steps:
         is_active = idx == active_scene
-        bg = "#111C38" if is_active else "#111113"
-        border = "#2563EB" if is_active else "#27272A"
-        fg = "#FAFAFA" if is_active else "#71717A"
-        dot = "#10B981" if idx < active_scene else ("#3B82F6" if is_active else "#3F3F46")
-        pills.append(f"""
-        <g transform="translate({px}, 16)">
-          <rect x="0" y="0" width="212" height="32" rx="6" fill="{bg}" stroke="{border}" stroke-width="1.2"/>
-          <circle cx="15" cy="16" r="4" fill="{dot}"/>
-          <text x="28" y="20.5" font-family="{FONT_MONO}" font-size="12.5" font-weight="600" fill="{fg}">{label}</text>
-        </g>""")
-        px += 224
+        is_done = idx < active_scene
+        if is_active:
+            nav_items.append(f"""
+            <g transform="translate({px}, 22)">
+              <rect x="3" y="3" width="228" height="38" fill="{C_INK}"/>
+              <rect x="0" y="0" width="228" height="38" fill="{C_YELLOW}" stroke="{C_INK}" stroke-width="2.2"/>
+              <text x="114" y="24.5" text-anchor="middle" font-family="{FONT_MONO}" font-size="13.5" font-weight="700" letter-spacing="0.7" fill="{C_INK}">[ {label} ]</text>
+            </g>""")
+        else:
+            fg = C_SAGE if is_done else C_INK
+            br = C_SAGE if is_done else C_MUTED
+            nav_items.append(f"""
+            <g transform="translate({px}, 22)">
+              <rect x="0" y="0" width="228" height="38" fill="{C_SURF1}" stroke="{C_INK}" stroke-width="1.8"/>
+              <text x="114" y="24.5" text-anchor="middle" font-family="{FONT_MONO}" font-size="13" font-weight="700" letter-spacing="0.7" fill="{br}">[ <tspan fill="{fg}">{label}</tspan> ]</text>
+            </g>""")
+        px += 240
 
-    progress_w = int(1920 * clamp01(t / 18.0))
+    prog_w = int(1860 * clamp01(t / 18.0))
     return f"""
-    <rect x="0" y="0" width="1920" height="64" fill="#0D0D10"/>
-    <line x1="0" y1="64" x2="1920" y2="64" stroke="#27272A" stroke-width="1"/>
-    <rect x="0" y="63" width="{progress_w}" height="2" fill="#2563EB"/>
-    <g transform="translate(48, 13)">
-      {brand_mark_mini()}
-      <text x="50" y="26" font-family="{FONT_SANS}" font-size="22" font-weight="800" letter-spacing="-0.6" fill="#FAFAFA">proof<tspan fill="#A1A1AA" font-weight="500">reach</tspan></text>
-      <rect x="180" y="7" width="196" height="24" rx="5" fill="#09261E" stroke="#065F46" stroke-width="1"/>
-      <text x="278" y="23" text-anchor="middle" font-family="{FONT_MONO}" font-size="11.5" font-weight="600" fill="#34D399">⊘ DRAFT-ONLY ENGINE</text>
+    <!-- Top Poster Chrome Bar (.bar) -->
+    <rect x="30" y="16" width="76" height="68" fill="{C_PAPER}"/>
+    <g transform="translate(44, 26)">
+      {stamp_mark_svg(dark=False)}
     </g>
-    {"".join(pills)}
+    <line x1="106" y1="16" x2="106" y2="84" stroke="{C_INK}" stroke-width="3"/>
+
+    <rect x="109" y="16" width="1781" height="68" fill="{C_PAPER}"/>
+    <text x="134" y="58.5" font-family="{FONT_SANS}" font-size="32" font-weight="800" letter-spacing="-1.2" fill="{C_BLUE}" fill-opacity="0.25">proofreach</text>
+    <text x="132" y="57" font-family="{FONT_SANS}" font-size="32" font-weight="800" letter-spacing="-1.2" fill="{C_INK}">proofreach</text>
+
+    <rect x="322" y="32" width="194" height="34" fill="{C_RED}"/>
+    <text x="419" y="54" text-anchor="middle" font-family="{FONT_MONO}" font-size="12.5" font-weight="700" letter-spacing="0.8" fill="{C_ON_RED}">[ DRAFT-ONLY ]</text>
+
+    <text x="538" y="54" font-family="{FONT_MONO}" font-size="13" font-weight="600" fill="{C_MUTED}">v1.2  ·  MIT Open-Core</text>
+
+    {"".join(nav_items)}
+
+    <!-- 3px Ink Divider + Bauhaus Red Timeline Spine -->
+    <line x1="30" y1="84" x2="1890" y2="84" stroke="{C_INK}" stroke-width="3"/>
+    <rect x="30" y="81" width="{prog_w}" height="4" fill="{C_RED}"/>
     """
 
 
 # ---------------------------------------------------------------------------
-# SCENE 1 (0.0s - 4.2s): CLI Init -> Verified Provenance Card
+# SCENE 1 (0.0s - 4.2s): CLI Init -> Verified ProfileV2 Poster Sheet
 # ---------------------------------------------------------------------------
 
 def render_scene_1(t: float) -> str:
@@ -265,526 +446,623 @@ def render_scene_1(t: float) -> str:
     typed_chars = int(interp(t, 0.08, 1.25, 4, len(cmd), ease_fn=lambda p: p))
     shown_cmd = html.escape(cmd[:typed_chars])
     cursor_on = (int(t * 4) % 2 == 0) or (t < 1.28)
-    cursor_svg = f'<rect x="{48 + len(shown_cmd) * 10.2:.1f}" y="138" width="9" height="20" fill="#3B82F6"/>' if cursor_on and t < 1.55 else ""
+    cursor_svg = (
+        f'<rect x="{88 + len(shown_cmd) * 10.1:.1f}" y="393" width="10" height="22" fill="{C_YELLOW_DARK}"/>'
+        if cursor_on and t < 1.55
+        else ""
+    )
 
     log_items = [
-        (1.32, "#34D399", "✓ Parsed sreejesh_cv.pdf (text + 9 hidden LaTeX /Annots /URI links)"),
-        (1.56, "#34D399", "✓ GitHub REST @Sreejesh06 · verified repos, READMEs & merged PRs"),
-        (1.80, "#60A5FA", "✓ Provenance allowlist active · 0 unverified metrics permitted"),
-        (2.04, "#34D399", "✓ Wrote profile.json (0600 perms · ProfileV2 universal schema)"),
+        (1.30, C_SAGE_DARK, "+ Parsed sreejesh_cv.pdf (text + 9 hidden LaTeX /Annots /URI links)"),
+        (1.54, C_SAGE_DARK, "+ GitHub REST @Sreejesh06 (verified repos, READMEs, merged PRs)"),
+        (1.78, C_YELLOW_DARK, "+ Provenance allowlist active (0 unverified metrics permitted)"),
+        (2.02, C_BLUE_DARK, "+ Wrote profile.json (0600 perms · ProfileV2 schema)"),
     ]
     logs_svg = []
     for idx, (t_start, color, line) in enumerate(log_items):
         if t >= t_start:
-            op = interp(t, t_start, t_start + 0.24, 0.0, 1.0, ease_expo_out)
-            dy = interp(t, t_start, t_start + 0.24, 14.0, 0.0, ease_expo_out)
-            ly = 204 + idx * 38 + dy
+            op = interp(t, t_start, t_start + 0.24, 0.0, 1.0, ease_tilo_fold)
+            dy = interp(t, t_start, t_start + 0.24, 14.0, 0.0, ease_tilo_fold)
+            ly = 478 + idx * 44 + dy
             logs_svg.append(
-                f'<text x="32" y="{ly:.1f}" opacity="{op:.3f}" font-family="{FONT_MONO}" font-size="15.5" font-weight="500" fill="{color}">{html.escape(line)}</text>'
+                f'<text x="76" y="{ly:.1f}" opacity="{op:.3f}" font-family="{FONT_MONO}" font-size="15.5" font-weight="600" fill="{color}">{html.escape(line)}</text>'
             )
 
-    # Right Verified Profile Card springs in at t = 1.85s
-    card_op = interp(t, 1.82, 2.22, 0.0, 1.0, ease_expo_out)
-    card_sc = perceptual_scale(t, 1.82, 2.30, 0.93, 1.0, spring_critically_damped)
-    card_dy = interp(t, 1.82, 2.30, 26.0, 0.0, ease_expo_out)
+    card_op = interp(t, 1.78, 2.18, 0.0, 1.0, ease_tilo_fold)
+    card_sc = perceptual_scale(t, 1.78, 2.28, 0.94, 1.0, spring_critically_damped)
+    card_dy = interp(t, 1.78, 2.28, 24.0, 0.0, ease_tilo_fold)
 
-    prs_val = int(round(interp(t, 2.05, 2.85, 0.0, 643.0, ease_expo_out)))
-    sys_val = int(round(interp(t, 2.15, 2.75, 0.0, 5.0, ease_expo_out)))
-
-    exit_op = interp(t, 3.92, 4.20, 1.0, 0.0, ease_sheet_glide) if t > 3.92 else 1.0
+    prs_val = int(round(interp(t, 2.02, 2.82, 0.0, 643.0, ease_tilo_fold)))
+    sys_val = int(round(interp(t, 2.12, 2.72, 0.0, 5.0, ease_tilo_fold)))
+    exit_op = interp(t, 3.92, 4.20, 1.0, 0.0, ease_tilo_exit) if t > 3.92 else 1.0
 
     return f"""
     <g opacity="{exit_op:.3f}">
-      <!-- Section Headline -->
-      <text x="84" y="136" font-family="{FONT_MONO}" font-size="14" font-weight="700" fill="#60A5FA" letter-spacing="1.0">STEP 01 · 60-SECOND ZERO-OAUTH ONBOARDING</text>
-      <text x="84" y="182" font-family="{FONT_SANS}" font-size="38" font-weight="800" letter-spacing="-1.0" fill="#FAFAFA">Ground every claim in verified code &amp; resume provenance.</text>
+      <!-- Poster Header Strip (y=87..228) with .spine 01 Node -->
+      <rect x="30" y="87" width="1860" height="141" fill="{C_SURF1}"/>
+      <line x1="30" y1="228" x2="1890" y2="228" stroke="{C_INK}" stroke-width="3"/>
+      <rect x="82" y="87" width="4" height="141" fill="{C_RED}"/>
+      <circle cx="84" cy="157" r="24" fill="{C_RED}" stroke="{C_INK}" stroke-width="2.5"/>
+      <text x="84" y="162.5" text-anchor="middle" font-family="{FONT_MONO}" font-size="16" font-weight="700" fill="{C_ON_RED}">01</text>
 
-      <!-- Left Terminal Window -->
-      <g transform="translate(84, 226)">
-        <rect x="0" y="0" width="840" height="520" rx="14" fill="#111113" stroke="#27272A" stroke-width="1.5"/>
-        <path d="M 0 14 C 0 6.268 6.268 0 14 0 H 826 C 833.732 0 840 6.268 840 14 V 48 H 0 Z" fill="#18181B"/>
-        <line x1="0" y1="48" x2="840" y2="48" stroke="#27272A" stroke-width="1"/>
-        <circle cx="24" cy="24" r="6" fill="#3F3F46"/>
-        <circle cx="44" cy="24" r="6" fill="#3F3F46"/>
-        <circle cx="64" cy="24" r="6" fill="#3F3F46"/>
-        <text x="420" y="29" text-anchor="middle" font-family="{FONT_MONO}" font-size="13" fill="#A1A1AA">zsh — proofreach init (zero OAuth required)</text>
+      <text x="132" y="132" font-family="{FONT_MONO}" font-size="13.5" font-weight="700" letter-spacing="1.0" fill="{C_RED}">STEP 01  ·  60-SECOND ZERO-OAUTH ONBOARDING</text>
+      <text x="134" y="185" font-family="{FONT_SANS}" font-size="44" font-weight="800" letter-spacing="-1.6" fill="{C_BLUE}" fill-opacity="0.22">Ground every claim in verified code and resume links.</text>
+      <text x="132" y="183" font-family="{FONT_SANS}" font-size="44" font-weight="800" letter-spacing="-1.6" fill="{C_INK}">Ground every claim in verified code and resume links.</text>
 
-        <!-- Prompt Line -->
-        <rect x="20" y="72" width="800" height="96" rx="8" fill="#0B0B0E" stroke="#1F1F23" stroke-width="1"/>
-        <text x="32" y="106" font-family="{FONT_MONO}" font-size="13" fill="#71717A">~/projects/proofreach</text>
-        <text x="32" y="154" font-family="{FONT_MONO}" font-size="16.5" font-weight="600" fill="#60A5FA">$</text>
-        <text x="48" y="154" font-family="{FONT_MONO}" font-size="16.5" font-weight="600" fill="#FAFAFA">{shown_cmd}</text>
+      <!-- Vertical Poster Split (x=948) -->
+      <line x1="948" y1="228" x2="948" y2="958" stroke="{C_INK}" stroke-width="3"/>
+
+      <!-- LEFT CELL: Dark Charcoal CLI Window -->
+      <rect x="30" y="231" width="918" height="727" fill="{C_PAPER}"/>
+      <g>
+        <rect x="64" y="274" width="846" height="632" fill="{C_INK}"/>
+        <rect x="56" y="266" width="846" height="632" fill="{C_NIGHT}" stroke="{C_INK}" stroke-width="3"/>
+        <rect x="56" y="266" width="846" height="52" fill="{C_NIGHT_S1}"/>
+        <line x1="56" y1="318" x2="902" y2="318" stroke="{C_NIGHT_S2}" stroke-width="2"/>
+        <rect x="78" y="284" width="14" height="14" fill="{C_RED_DARK}"/>
+        <rect x="98" y="284" width="14" height="14" fill="{C_YELLOW_DARK}"/>
+        <rect x="118" y="284" width="14" height="14" fill="{C_BLUE_DARK}"/>
+        <text x="479" y="298" text-anchor="middle" font-family="{FONT_MONO}" font-size="13.5" font-weight="700" fill="{C_NIGHT_MUTED}">[ ZSH ]  proofreach init  ·  zero OAuth</text>
+
+        <!-- Prompt Box -->
+        <rect x="76" y="340" width="806" height="92" fill="#0d0c0a" stroke="{C_NIGHT_S2}" stroke-width="2"/>
+        <text x="92" y="370" font-family="{FONT_MONO}" font-size="13" font-weight="600" fill="{C_NIGHT_MUTED}">~/projects/proofreach</text>
+        <text x="72" y="411" font-family="{FONT_MONO}" font-size="16.5" font-weight="700" fill="{C_RED_DARK}">  $</text>
+        <text x="108" y="411" font-family="{FONT_MONO}" font-size="16.5" font-weight="700" fill="{C_NIGHT_INK}">{shown_cmd}</text>
         {cursor_svg}
 
-        <!-- Verification Output -->
         {"".join(logs_svg)}
 
-        <!-- Bottom Zero-Key Hint Bar -->
-        <rect x="24" y="446" width="792" height="50" rx="8" fill="#09261E" stroke="#065F46" stroke-width="1"/>
-        <text x="44" y="476" font-family="{FONT_MONO}" font-size="14" font-weight="600" fill="#34D399">● Ready for Claude Code / Cursor / Codex / Antigravity via SKILL.md &amp; MCP</text>
+        <!-- Bottom Skill/MCP Banner -->
+        <rect x="76" y="814" width="806" height="58" fill="{C_YELLOW_DARK}"/>
+        <text x="98" y="849" font-family="{FONT_MONO}" font-size="14.5" font-weight="700" fill="{C_INK}">[ READY ]  Works inside Claude Code, Cursor, Codex &amp; Antigravity ($0 keys)</text>
       </g>
 
-      <!-- Right Verified Profile Summary Card -->
-      <g opacity="{card_op:.3f}" transform="translate(1408, {486 + card_dy:.1f}) scale({card_sc:.4f}) translate(-448, -260)">
-        <rect x="0" y="0" width="896" height="520" rx="14" fill="#111113" stroke="#3F3F46" stroke-width="1.6"/>
-        <rect x="0" y="0" width="896" height="5" rx="2.5" fill="#10B981"/>
+      <!-- RIGHT CELL: Warm Ivory ProfileV2 Provenance Poster Card -->
+      <rect x="951" y="231" width="939" height="727" fill="{C_SURF1}"/>
+      <g opacity="{card_op:.3f}" transform="translate(1420, {588 + card_dy:.1f}) scale({card_sc:.4f}) translate(-430, -316)">
+        <rect x="8" y="8" width="860" height="632" fill="{C_INK}"/>
+        <rect x="0" y="0" width="860" height="632" fill="{C_INSET}" stroke="{C_INK}" stroke-width="3"/>
 
-        <!-- Header -->
-        <rect x="32" y="28" width="236" height="28" rx="5" fill="#09261E" stroke="#065F46" stroke-width="1"/>
-        <text x="150" y="46.5" text-anchor="middle" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="#34D399">✓ PROVENANCE VERIFIED</text>
-        <text x="864" y="46.5" text-anchor="end" font-family="{FONT_MONO}" font-size="12.5" fill="#71717A">ProfileV2 · @Sreejesh06</text>
+        <!-- Top Provenance Strip -->
+        <rect x="0" y="0" width="860" height="54" fill="{C_BLUE}"/>
+        <line x1="0" y1="54" x2="860" y2="54" stroke="{C_INK}" stroke-width="2.5"/>
+        <text x="28" y="34" font-family="{FONT_MONO}" font-size="14" font-weight="700" letter-spacing="0.8" fill="{C_ON_RED}">[ PROFILEV2 · PROVENANCE ALLOWLISTED ]</text>
+        <text x="832" y="34" text-anchor="end" font-family="{FONT_MONO}" font-size="13.5" font-weight="700" fill="{C_YELLOW_DARK}">@Sreejesh06</text>
 
-        <text x="32" y="96" font-family="{FONT_SANS}" font-size="30" font-weight="800" fill="#FAFAFA" letter-spacing="-0.6">Sreejesh S</text>
-        <text x="32" y="124" font-family="{FONT_SANS}" font-size="16" fill="#A1A1AA">Systems, AI Agents &amp; Cloud-Native Infrastructure · github.com/Sreejesh06</text>
-        <line x1="32" y1="146" x2="864" y2="146" stroke="#27272A" stroke-width="1"/>
+        <text x="32" y="106" font-family="{FONT_SANS}" font-size="34" font-weight="800" letter-spacing="-0.9" fill="{C_INK}">Sreejesh S</text>
+        <text x="32" y="136" font-family="{FONT_SANS}" font-size="17" font-weight="600" fill="{C_MUTED}">Systems, AI Agents &amp; Cloud-Native Infrastructure  ·  github.com/Sreejesh06</text>
+        <line x1="32" y1="158" x2="828" y2="158" stroke="{C_INK}" stroke-width="2"/>
 
-        <!-- 3 High-Impact Metric Tiles -->
-        <g transform="translate(32, 168)">
-          <rect x="0" y="0" width="266" height="136" rx="10" fill="#16161A" stroke="#27272A" stroke-width="1.2"/>
-          <text x="22" y="34" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="#34D399">MERGED UPSTREAM</text>
-          <text x="22" y="88" font-family="{FONT_MONO}" font-size="46" font-weight="800" fill="#FAFAFA">{prs_val}+</text>
-          <text x="22" y="116" font-family="{FONT_SANS}" font-size="15" font-weight="600" fill="#A1A1AA">OSS PRs (CNCF &amp; Core)</text>
+        <!-- 3 Bauhaus Primary Metric Tiles (tabular-nums) -->
+        <g transform="translate(32, 180)">
+          <rect x="4" y="4" width="252" height="150" fill="{C_INK}"/>
+          <rect x="0" y="0" width="252" height="150" fill="{C_YELLOW}" stroke="{C_INK}" stroke-width="2.4"/>
+          <text x="20" y="34" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="{C_INK}">MERGED UPSTREAM</text>
+          <text x="20" y="96" font-family="{FONT_MONO}" font-size="52" font-weight="800" fill="{C_INK}">{prs_val}+</text>
+          <text x="20" y="128" font-family="{FONT_SANS}" font-size="15.5" font-weight="700" fill="{C_INK}">CNCF &amp; Core OSS PRs</text>
 
-          <rect x="283" y="0" width="266" height="136" rx="10" fill="#16161A" stroke="#27272A" stroke-width="1.2"/>
-          <text x="305" y="34" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="#60A5FA">ALLOWLISTED PROOF</text>
-          <text x="305" y="88" font-family="{FONT_MONO}" font-size="46" font-weight="800" fill="#FAFAFA">{sys_val}</text>
-          <text x="305" y="116" font-family="{FONT_SANS}" font-size="15" font-weight="600" fill="#A1A1AA">Shipped Systems</text>
+          <rect x="276" y="4" width="252" height="150" fill="{C_INK}"/>
+          <rect x="272" y="0" width="252" height="150" fill="{C_BLUE}" stroke="{C_INK}" stroke-width="2.4"/>
+          <text x="292" y="34" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="{C_ON_RED}">SHIPPED WORK</text>
+          <text x="292" y="96" font-family="{FONT_MONO}" font-size="52" font-weight="800" fill="{C_ON_RED}">{sys_val}</text>
+          <text x="292" y="128" font-family="{FONT_SANS}" font-size="15.5" font-weight="700" fill="{C_ON_RED}">Production Repos</text>
 
-          <rect x="566" y="0" width="266" height="136" rx="10" fill="#09261E" stroke="#065F46" stroke-width="1.2"/>
-          <text x="588" y="34" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="#34D399">AGENT NATIVE</text>
-          <text x="588" y="88" font-family="{FONT_MONO}" font-size="46" font-weight="800" fill="#34D399">0</text>
-          <text x="588" y="116" font-family="{FONT_SANS}" font-size="15" font-weight="600" fill="#D1FAE5">API Keys via MCP</text>
+          <rect x="548" y="4" width="252" height="150" fill="{C_INK}"/>
+          <rect x="544" y="0" width="252" height="150" fill="{C_SAGE_BG}" stroke="{C_INK}" stroke-width="2.4"/>
+          <text x="564" y="34" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="{C_SAGE}">AGENT SKILL &amp; MCP</text>
+          <text x="564" y="96" font-family="{FONT_MONO}" font-size="52" font-weight="800" fill="{C_SAGE}">$0</text>
+          <text x="564" y="128" font-family="{FONT_SANS}" font-size="15.5" font-weight="700" fill="{C_INK}">Extra LLM API Keys</text>
         </g>
 
-        <!-- Indexed Shipped Systems List -->
-        <g transform="translate(32, 326)">
-          <text x="0" y="20" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="#71717A">INDEXED SHIPPED PROOF REPOSITORIES</text>
-          <rect x="0" y="34" width="832" height="62" rx="8" fill="#16161A" stroke="#27272A" stroke-width="1"/>
-          <text x="20" y="60" font-family="{FONT_MONO}" font-size="14" font-weight="700" fill="#FAFAFA">Drake  ·  ContextOps  ·  Finance-RAG  ·  Kaaval  ·  Aegis</text>
-          <text x="20" y="82" font-family="{FONT_SANS}" font-size="13.5" fill="#A1A1AA">Every cited URL &amp; latency metric locked to verified GitHub / PDF provenance</text>
+        <!-- tilo.so dt ·· dd Monospace Index Rows -->
+        <g transform="translate(32, 368)">
+          <text x="0" y="20" font-family="{FONT_MONO}" font-size="13" font-weight="700" letter-spacing="0.8" fill="{C_RED}">INDEXED PROVENANCE ROWS</text>
+          <line x1="0" y1="32" x2="796" y2="32" stroke="{C_INK}" stroke-width="2"/>
 
-          <rect x="0" y="110" width="832" height="54" rx="8" fill="#111C38" stroke="#1E3A8A" stroke-width="1"/>
-          <text x="20" y="142" font-family="{FONT_MONO}" font-size="13.5" font-weight="600" fill="#93C5FD">✓ Voice: natural sentence-case  ·  Touch #1 target: 70–95w  ·  Daily cap: 10/day</text>
+          <text x="0" y="64" font-family="{FONT_MONO}" font-size="15" font-weight="600" fill="{C_MUTED}">repos ··</text>
+          <text x="136" y="64" font-family="{FONT_MONO}" font-size="15" font-weight="700" fill="{C_INK}">Drake  ·  ContextOps  ·  Finance-RAG  ·  Kaaval  ·  Aegis</text>
+          <line x1="0" y1="80" x2="796" y2="80" stroke="{C_HAIRLINE}" stroke-width="1.5"/>
+
+          <text x="0" y="112" font-family="{FONT_MONO}" font-size="15" font-weight="600" fill="{C_MUTED}">metrics ··</text>
+          <text x="136" y="112" font-family="{FONT_MONO}" font-size="15" font-weight="700" fill="{C_INK}">14k ops/s  ·  p99 &lt; 4.2ms  ·  9 PDF /Annots verified</text>
+          <line x1="0" y1="128" x2="796" y2="128" stroke="{C_HAIRLINE}" stroke-width="1.5"/>
+
+          <text x="0" y="160" font-family="{FONT_MONO}" font-size="15" font-weight="600" fill="{C_MUTED}">guard ··</text>
+          <text x="136" y="160" font-family="{FONT_MONO}" font-size="15" font-weight="700" fill="{C_SAGE}">70-95w plain text  ·  no-ai-slop lint  ·  10/day cap</text>
         </g>
       </g>
+
+      <!-- Bottom Coral + Yellow Strip (y=958..1064) -->
+      <line x1="30" y1="958" x2="1890" y2="958" stroke="{C_INK}" stroke-width="3"/>
+      <rect x="30" y="961" width="664" height="89" fill="{C_RED}"/>
+      <text x="58" y="1013" font-family="{FONT_SANS}" font-size="22" font-weight="800" fill="{C_ON_RED}">Zero fabricated metrics. Every number maps to code.</text>
+      <line x1="694" y1="958" x2="694" y2="1050" stroke="{C_INK}" stroke-width="3"/>
+      <rect x="697" y="961" width="1193" height="89" fill="{C_YELLOW}"/>
+      <text x="730" y="1012" font-family="{FONT_MONO}" font-size="16.5" font-weight="700" fill="{C_INK}">input ·· cv.pdf + @github&#160;&#160;&#160;|&#160;&#160;&#160;perms ·· 0600 local&#160;&#160;&#160;|&#160;&#160;&#160;oauth ·· none required</text>
     </g>
     """
 
 
 # ---------------------------------------------------------------------------
-# SCENE 2 (4.2s - 9.0s): Live Signal Harvester & Unclaimed Quick-Fix Radar
+# SCENE 2 (4.2s - 9.0s): Live Signal Harvester & Bayer 4x4 Signal Radar
 # ---------------------------------------------------------------------------
 
 def render_scene_2(t: float) -> str:
     st = t - 4.2
-    enter_op = interp(st, 0.0, 0.28, 0.0, 1.0, ease_expo_out)
-    exit_op = interp(t, 8.72, 9.00, 1.0, 0.0, ease_sheet_glide) if t > 8.72 else 1.0
+    enter_op = interp(st, 0.0, 0.28, 0.0, 1.0, ease_tilo_fold)
+    exit_op = interp(t, 8.72, 9.00, 1.0, 0.0, ease_tilo_exit) if t > 8.72 else 1.0
     op = enter_op * exit_op
 
     cmd = "proofreach research https://mydatavalue.com --mode internship"
-    typed_n = int(interp(st, 0.05, 1.15, 6, len(cmd), ease_fn=lambda p: p))
+    typed_n = int(interp(st, 0.05, 1.12, 6, len(cmd), ease_fn=lambda p: p))
     shown_cmd = html.escape(cmd[:typed_n])
 
     signals = [
-        (1.20, "GITHUB #142", "#FBBF24", "#291D09", "#78350F", "Worker RSS memory spike on 10M+ Parquet flush", "0 OPEN PRs · UNCLAIMED"),
-        (1.75, "/DOCS AUDIT", "#60A5FA", "#111C38", "#1E3A8A", "/docs/quickstart missing retry idempotency header", "TINY-FIX WEDGE"),
-        (2.30, "LAUNCH HN", "#34D399", "#09261E", "#065F46", "Founders flagged sub-minute DuckDB sync as #1 priority", "HIGH INTENT"),
-        (2.85, "PROOF MATCH", "#34D399", "#09261E", "#065F46", "Mapped -> Drake bounded 64MB Arrow sink (p99 < 4.2ms)", "PROVENANCE LOCKED"),
+        (1.18, "GITHUB #142", C_YELLOW, C_INK, "Worker RSS memory spike on 10M+ Parquet flush", "0 OPEN PRS"),
+        (1.72, "/DOCS AUDIT", C_BLUE, C_ON_RED, "/docs/quickstart missing retry idempotency header", "TINY-FIX WEDGE"),
+        (2.26, "LAUNCH HN", C_SAGE, C_ON_RED, "Founders named sub-minute DuckDB sync top Q4 goal", "LIVE THREAD"),
+        (2.80, "PROOF MATCH", C_RED, C_ON_RED, "Mapped to Drake bounded 64MB Arrow sink (p99 < 4.2ms)", "ALLOWLISTED"),
     ]
     cards_svg = []
-    for idx, (t_in, tag, fg, bg_tint, bd_tint, desc, right_pill) in enumerate(signals):
+    for idx, (t_in, tag, pill_bg, pill_fg, desc, right_pill) in enumerate(signals):
         if st >= t_in:
-            c_op = interp(st, t_in, t_in + 0.30, 0.0, 1.0, ease_expo_out)
-            c_dx = interp(st, t_in, t_in + 0.30, -22.0, 0.0, ease_expo_out)
-            cy = 186 + idx * 88
+            c_op = interp(st, t_in, t_in + 0.30, 0.0, 1.0, ease_tilo_fold)
+            c_dx = interp(st, t_in, t_in + 0.30, -24.0, 0.0, ease_tilo_fold)
+            cy = 442 + idx * 110
             cards_svg.append(f"""
-            <g opacity="{c_op:.3f}" transform="translate({24 + c_dx:.1f}, {cy})">
-              <rect x="0" y="0" width="844" height="74" rx="9" fill="#16161A" stroke="#27272A" stroke-width="1.2"/>
-              <rect x="14" y="14" width="136" height="24" rx="4" fill="{bg_tint}" stroke="{bd_tint}" stroke-width="1"/>
-              <text x="82" y="30" text-anchor="middle" font-family="{FONT_MONO}" font-size="11" font-weight="700" fill="{fg}">{html.escape(tag)}</text>
-              <text x="164" y="31" font-family="{FONT_MONO}" font-size="11.5" font-weight="700" fill="{fg}">{html.escape(right_pill)}</text>
-              <text x="16" y="57" font-family="{FONT_SANS}" font-size="15.5" font-weight="500" fill="#E4E4E7">{html.escape(desc)}</text>
+            <g opacity="{c_op:.3f}" transform="translate({62 + c_dx:.1f}, {cy})">
+              <rect x="4" y="4" width="888" height="92" fill="{C_INK}"/>
+              <rect x="0" y="0" width="888" height="92" fill="{C_INSET}" stroke="{C_INK}" stroke-width="2.4"/>
+              <rect x="16" y="14" width="148" height="26" fill="{pill_bg}" stroke="{C_INK}" stroke-width="1.6"/>
+              <text x="90" y="32" text-anchor="middle" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="{pill_fg}">{html.escape(tag)}</text>
+              <text x="180" y="32" font-family="{FONT_MONO}" font-size="12.5" font-weight="700" fill="{C_RED}">[ {html.escape(right_pill)} ]</text>
+              <text x="16" y="68" font-family="{FONT_SANS}" font-size="18.5" font-weight="700" fill="{C_INK}">{html.escape(desc)}</text>
             </g>""")
 
-    # Right Radar HUD sweep
-    cx, cy = 416, 272
-    angle_deg = (st * 135.0) % 360.0
-    angle_rad = math.radians(angle_deg)
-    bx = cx + 196 * math.cos(angle_rad)
-    by = cy + 196 * math.sin(angle_rad)
-    trail_rad = math.radians(angle_deg - 42.0)
-    tx = cx + 196 * math.cos(trail_rad)
-    ty = cy + 196 * math.sin(trail_rad)
+    cx, cy = 416, 304
+    step_idx = int((st * 8.0)) % 24
+    ring_svg = RADAR_RING_STEPS[step_idx]
+    angle_rad = math.radians((step_idx * 15.0) % 360.0)
+    bx = cx + 174 * math.cos(angle_rad)
+    by = cy + 174 * math.sin(angle_rad)
 
     nodes = [
-        (1.25, cx + 108, cy - 86, "#FBBF24", "GH Issue #142 (0 PRs)"),
-        (1.80, cx - 128, cy - 58, "#60A5FA", "/docs/quickstart"),
-        (2.35, cx - 96, cy + 108, "#34D399", "Launch HN Thread"),
-        (2.90, cx + 116, cy + 94, "#10B981", "Drake Proof Wedge"),
+        (1.24, cx + 112, cy - 92, C_YELLOW, C_INK, "GH #142 · 0 PRs"),
+        (1.78, cx - 126, cy - 68, C_BLUE, C_ON_RED, "/docs/quickstart"),
+        (2.32, cx - 108, cy + 98, C_SAGE, C_ON_RED, "Launch HN Thread"),
+        (2.86, cx + 114, cy + 92, C_RED, C_ON_RED, "Drake Sink Match"),
     ]
     nodes_svg = []
-    for t_lock, nx, ny, ncolor, nlabel in nodes:
-        locked = st >= t_lock
-        col = ncolor if locked else "#3F3F46"
-        ring_sc = interp(st, t_lock, t_lock + 0.35, 1.8, 1.0, ease_expo_out) if locked else 1.0
-        nodes_svg.append(f"""
-        <g transform="translate({nx}, {ny})">
-          <circle cx="0" cy="0" r="{14 * ring_sc:.1f}" fill="none" stroke="{col}" stroke-width="1.6" opacity="{0.85 if locked else 0.3}"/>
-          <circle cx="0" cy="0" r="5.5" fill="{col}"/>
-          <rect x="-92" y="18" width="184" height="24" rx="5" fill="#0D0D10" stroke="{col}" stroke-width="1"/>
-          <text x="0" y="34" text-anchor="middle" font-family="{FONT_MONO}" font-size="11" font-weight="600" fill="{col if locked else '#71717A'}">{html.escape(nlabel)}</text>
-        </g>""")
+    for t_lock, nx, ny, nbg, nfg, nlabel in nodes:
+        if st >= t_lock:
+            n_op = interp(st, t_lock, t_lock + 0.25, 0.0, 1.0, ease_tilo_fold)
+            n_sc = perceptual_scale(st, t_lock, t_lock + 0.32, 0.88, 1.0, spring_critically_damped)
+            nodes_svg.append(f"""
+            <g opacity="{n_op:.3f}" transform="translate({nx}, {ny}) scale({n_sc:.3f})">
+              <circle cx="0" cy="0" r="8" fill="{nbg}" stroke="{C_INK}" stroke-width="2.5"/>
+              <rect x="-86" y="14" width="178" height="28" fill="{C_INK}"/>
+              <rect x="-90" y="10" width="178" height="28" fill="{nbg}" stroke="{C_INK}" stroke-width="2"/>
+              <text x="-1" y="29" text-anchor="middle" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="{nfg}">{html.escape(nlabel)}</text>
+            </g>""")
 
     return f"""
     <g opacity="{op:.3f}">
-      <text x="84" y="136" font-family="{FONT_MONO}" font-size="14" font-weight="700" fill="#FBBF24" letter-spacing="1.0">STEP 02 · LIVE TECHNICAL SIGNAL &amp; UNCLAIMED ISSUE RADAR</text>
-      <text x="84" y="182" font-family="{FONT_SANS}" font-size="38" font-weight="800" letter-spacing="-1.0" fill="#FAFAFA">Skip generic marketing copy. Lock onto real engineering bottlenecks.</text>
+      <!-- Poster Header Strip -->
+      <rect x="30" y="87" width="1860" height="141" fill="{C_SURF1}"/>
+      <line x1="30" y1="228" x2="1890" y2="228" stroke="{C_INK}" stroke-width="3"/>
+      <rect x="82" y="87" width="4" height="141" fill="{C_RED}"/>
+      <circle cx="84" cy="157" r="24" fill="{C_RED}" stroke="{C_INK}" stroke-width="2.5"/>
+      <text x="84" y="162.5" text-anchor="middle" font-family="{FONT_MONO}" font-size="16" font-weight="700" fill="{C_ON_RED}">02</text>
 
-      <!-- Left Harvester Console -->
-      <g transform="translate(84, 226)">
-        <rect x="0" y="0" width="892" height="556" rx="14" fill="#111113" stroke="#27272A" stroke-width="1.5"/>
-        <path d="M 0 14 C 0 6.268 6.268 0 14 0 H 878 C 885.732 0 892 6.268 892 14 V 48 H 0 Z" fill="#18181B"/>
-        <line x1="0" y1="48" x2="892" y2="48" stroke="#27272A" stroke-width="1"/>
-        <circle cx="24" cy="24" r="6" fill="#3F3F46"/>
-        <circle cx="44" cy="24" r="6" fill="#3F3F46"/>
-        <circle cx="64" cy="24" r="6" fill="#3F3F46"/>
-        <text x="446" y="29" text-anchor="middle" font-family="{FONT_MONO}" font-size="13" fill="#A1A1AA">LiveIntelCollector + tiny_fix.py (SSRF &amp; DOM-injection guarded)</text>
+      <text x="132" y="132" font-family="{FONT_MONO}" font-size="13.5" font-weight="700" letter-spacing="1.0" fill="{C_BLUE}">STEP 02  ·  PUBLIC SURFACE &amp; UNCLAIMED ISSUE RADAR</text>
+      <text x="134" y="185" font-family="{FONT_SANS}" font-size="44" font-weight="800" letter-spacing="-1.6" fill="{C_RED}" fill-opacity="0.22">Skip generic intros. Lock onto live codebase bottlenecks.</text>
+      <text x="132" y="183" font-family="{FONT_SANS}" font-size="44" font-weight="800" letter-spacing="-1.6" fill="{C_INK}">Skip generic intros. Lock onto live codebase bottlenecks.</text>
 
-        <rect x="24" y="68" width="844" height="96" rx="8" fill="#0B0B0E" stroke="#1F1F23" stroke-width="1"/>
-        <text x="40" y="100" font-family="{FONT_MONO}" font-size="12.5" fill="#71717A">TARGET: https://mydatavalue.com  ·  PLAYBOOK: internship</text>
-        <text x="40" y="138" font-family="{FONT_MONO}" font-size="16" font-weight="600" fill="#60A5FA">$ <tspan fill="#FAFAFA">{shown_cmd}</tspan></text>
+      <line x1="1018" y1="228" x2="1018" y2="958" stroke="{C_INK}" stroke-width="3"/>
 
-        {"".join(cards_svg)}
-      </g>
+      <!-- LEFT CELL: Harvester Feed -->
+      <rect x="30" y="231" width="988" height="727" fill="{C_PAPER}"/>
+      <rect x="66" y="266" width="888" height="146" fill="{C_INK}"/>
+      <rect x="60" y="260" width="888" height="146" fill="{C_NIGHT}" stroke="{C_INK}" stroke-width="2.6"/>
+      <text x="84" y="300" font-family="{FONT_MONO}" font-size="13" font-weight="700" fill="{C_YELLOW_DARK}">TARGET ·· https://mydatavalue.com&#160;&#160;|&#160;&#160;MODE ·· internship&#160;&#160;|&#160;&#160;SSRF GUARD ·· ON</text>
+      <line x1="84" y1="318" x2="924" y2="318" stroke="{C_NIGHT_S2}" stroke-width="2"/>
+      <text x="84" y="366" font-family="{FONT_MONO}" font-size="17" font-weight="700" fill="{C_RED_DARK}">$ <tspan fill="{C_NIGHT_INK}">{shown_cmd}</tspan></text>
 
-      <!-- Right Geometric Signal Radar -->
-      <g transform="translate(1004, 226)">
-        <rect x="0" y="0" width="832" height="556" rx="14" fill="#111113" stroke="#27272A" stroke-width="1.5"/>
-        <rect x="0" y="0" width="832" height="48" rx="14" fill="#18181B"/>
-        <rect x="0" y="24" width="832" height="24" fill="#18181B"/>
-        <line x1="0" y1="48" x2="832" y2="48" stroke="#27272A" stroke-width="1"/>
-        <text x="28" y="30" font-family="{FONT_MONO}" font-size="13" font-weight="700" fill="#FAFAFA">PUBLIC SURFACE TELEMETRY  ·  mydatavalue.com</text>
-        <text x="804" y="30" text-anchor="end" font-family="{FONT_MONO}" font-size="12" font-weight="600" fill="#34D399">ZERO BROWSER SCRAPING</text>
+      {"".join(cards_svg)}
 
-        <!-- Radar Rings & Crosshair -->
-        <circle cx="{cx}" cy="{cy}" r="196" fill="#0B0B0E" stroke="#27272A" stroke-width="1.5"/>
-        <circle cx="{cx}" cy="{cy}" r="136" fill="none" stroke="#1F1F23" stroke-width="1.2" stroke-dasharray="6 6"/>
-        <circle cx="{cx}" cy="{cy}" r="74" fill="none" stroke="#1F1F23" stroke-width="1.2"/>
-        <line x1="{cx - 210}" y1="{cy}" x2="{cx + 210}" y2="{cy}" stroke="#18181B" stroke-width="1.2"/>
-        <line x1="{cx}" y1="{cy - 206}" x2="{cx}" y2="{cy + 206}" stroke="#18181B" stroke-width="1.2"/>
+      <!-- RIGHT CELL: Bayer 4x4 Pixel-Dithered Signal Ring -->
+      <rect x="1021" y="231" width="869" height="727" fill="{C_SURF1}"/>
+      <g transform="translate(1039, 254)">
+        <rect x="6" y="6" width="832" height="674" fill="{C_INK}"/>
+        <rect x="0" y="0" width="832" height="674" fill="{C_PAPER}" stroke="{C_INK}" stroke-width="2.6"/>
+        <rect x="0" y="0" width="832" height="52" fill="{C_NIGHT}"/>
+        <text x="24" y="32" font-family="{FONT_MONO}" font-size="13.5" font-weight="700" fill="{C_NIGHT_INK}">[ BAYER SIGNAL RING ]  mydatavalue.com</text>
+        <text x="808" y="32" text-anchor="end" font-family="{FONT_MONO}" font-size="12.5" font-weight="700" fill="{C_YELLOW_DARK}">ZERO BROWSER SCRAPING</text>
 
-        <!-- Sweep Sector & Vector Beam -->
-        <path d="M {cx} {cy} L {tx:.1f} {ty:.1f} A 196 196 0 0 1 {bx:.1f} {by:.1f} Z" fill="#2563EB" opacity="0.16"/>
-        <line x1="{cx}" y1="{cy}" x2="{bx:.1f}" y2="{by:.1f}" stroke="#3B82F6" stroke-width="2.4" stroke-linecap="round"/>
-        <circle cx="{cx}" cy="{cy}" r="6" fill="#3B82F6"/>
+        <!-- Crosshairs & Inner Circles -->
+        <circle cx="{cx}" cy="{cy}" r="190" fill="{C_INSET}" stroke="{C_INK}" stroke-width="2.2"/>
+        <circle cx="{cx}" cy="{cy}" r="122" fill="none" stroke="{C_HAIRLINE}" stroke-width="1.6" stroke-dasharray="6 6"/>
+        <circle cx="{cx}" cy="{cy}" r="62" fill="none" stroke="{C_HAIRLINE}" stroke-width="1.6"/>
+        <line x1="{cx - 205}" y1="{cy}" x2="{cx + 205}" y2="{cy}" stroke="{C_HAIRLINE}" stroke-width="1.5"/>
+        <line x1="{cx}" y1="{cy - 205}" x2="{cx}" y2="{cy + 205}" stroke="{C_HAIRLINE}" stroke-width="1.5"/>
+
+        <!-- Bayer 4x4 Dithered Ring + Vector Sweep Needle -->
+        {ring_svg}
+        <line x1="{cx}" y1="{cy}" x2="{bx:.1f}" y2="{by:.1f}" stroke="{C_INK}" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="{cx}" cy="{cy}" r="9" fill="{C_RED}" stroke="{C_INK}" stroke-width="2.5"/>
 
         {"".join(nodes_svg)}
 
-        <!-- Bottom Patch Brief Status -->
-        <rect x="28" y="486" width="776" height="48" rx="8" fill="#291D09" stroke="#78350F" stroke-width="1"/>
-        <text x="416" y="515" text-anchor="middle" font-family="{FONT_MONO}" font-size="13.5" font-weight="600" fill="#FBBF24">⚡ Unclaimed Issue #142 + /docs quickstart wedge staged -&gt; compiling Typst RFC...</text>
+        <rect x="28" y="592" width="776" height="54" fill="{C_YELLOW}" stroke="{C_INK}" stroke-width="2.2"/>
+        <text x="416" y="625" text-anchor="middle" font-family="{FONT_MONO}" font-size="14.5" font-weight="700" fill="{C_INK}">[ LOCKED ]  Issue #142 (0 PRs) + /docs retry wedge -&gt; compiling Typst PDF</text>
       </g>
+
+      <!-- Bottom Strip -->
+      <line x1="30" y1="958" x2="1890" y2="958" stroke="{C_INK}" stroke-width="3"/>
+      <rect x="30" y="961" width="680" height="89" fill="{C_BLUE}"/>
+      <text x="64" y="1014" font-family="{FONT_SANS}" font-size="23" font-weight="800" fill="{C_ON_RED}">Checks cross-referenced PRs before claiming an issue.</text>
+      <line x1="710" y1="958" x2="710" y2="1050" stroke="{C_INK}" stroke-width="3"/>
+      <rect x="713" y="961" width="1177" height="89" fill="{C_PAPER}"/>
+      <text x="746" y="1012" font-family="{FONT_MONO}" font-size="16.5" font-weight="700" fill="{C_INK}">sources ·· github rest / hn / docs&#160;&#160;&#160;|&#160;&#160;&#160;dom-strip ·· hidden prompt-injection removed</text>
     </g>
     """
 
 
 # ---------------------------------------------------------------------------
-# SCENE 3 (9.0s - 14.0s): Smooth Zoom-In Reveal of Real Compiled Typst RFC PDFs
+# SCENE 3 (9.0s - 14.0s): Smooth Zoom Reveal of Real Compiled Typst PDFs
 # ---------------------------------------------------------------------------
 
 def fallback_rfc_sheet_svg(theme_key: str) -> str:
-    """Clean vector sheet fallback if typst pre-rendered PNG is unavailable."""
-    title_bg = "#09090B" if theme_key == "arch_matrix" else "#EFF6FF"
-    title_fg = "#FAFAFA" if theme_key == "arch_matrix" else "#09090B"
+    is_riso = theme_key == "bauhaus_riso"
+    bg = "#f0e9d8" if is_riso else "#ffffff"
+    bar = C_RED if is_riso else C_BLUE
     return f"""
-    <rect x="0" y="0" width="760" height="980" rx="8" fill="#FFFFFF"/>
-    <rect x="36" y="36" width="688" height="96" rx="6" fill="{title_bg}"/>
-    <text x="60" y="78" font-family="{FONT_SANS}" font-size="24" font-weight="800" fill="{title_fg}">Bounded Arrow Batch Sink &amp; Zero-OOM Parquet Sync</text>
-    <text x="60" y="108" font-family="{FONT_MONO}" font-size="14" fill="#64748B">THEME: {theme_key.upper()}  ·  PREPARED FOR MYDATAVALUE</text>
+    <rect x="0" y="0" width="760" height="984" fill="{bg}"/>
+    <rect x="32" y="32" width="696" height="104" fill="{bar}"/>
+    <text x="56" y="78" font-family="{FONT_SANS}" font-size="26" font-weight="800" fill="{C_ON_RED}">Bounded Arrow Batch Sink &amp; Zero-OOM Parquet Sync</text>
+    <text x="56" y="112" font-family="{FONT_MONO}" font-size="14" font-weight="700" fill="{C_ON_RED}">THEME: {html.escape(theme_key.upper())}  ·  MYDATAVALUE</text>
     """
 
 
 def render_scene_3(t: float, sheets: dict[str, str]) -> str:
     st = t - 9.0
-    enter_op = interp(st, 0.0, 0.28, 0.0, 1.0, ease_expo_out)
-    exit_op = interp(t, 13.72, 14.00, 1.0, 0.0, ease_sheet_glide) if t > 13.72 else 1.0
+    enter_op = interp(st, 0.0, 0.28, 0.0, 1.0, ease_tilo_fold)
+    exit_op = interp(t, 13.72, 14.00, 1.0, 0.0, ease_tilo_exit) if t > 13.72 else 1.0
     op = enter_op * exit_op
 
-    # Cycle 3 anti-fingerprint themes across 5.0s:
-    # 0.0 - 1.75s: stripe_rfc (78ms)
-    # 1.75 - 3.40s: linear_minimal (74ms)
-    # 3.40 - 5.00s: arch_matrix (81ms)
-    if st < 1.75:
+    # Lead with the new tilo.so-styled bauhaus_riso theme!
+    if st < 1.85:
         active_idx = 0
+        theme_key = "bauhaus_riso"
+        ms = 76
+        local_t = st
+    elif st < 3.45:
+        active_idx = 1
         theme_key = "stripe_rfc"
         ms = 78
-        local_t = st
-    elif st < 3.40:
-        active_idx = 1
-        theme_key = "linear_minimal"
-        ms = 74
-        local_t = st - 1.75
+        local_t = st - 1.85
     else:
         active_idx = 2
-        theme_key = "arch_matrix"
-        ms = 81
-        local_t = st - 3.40
+        theme_key = "linear_minimal"
+        ms = 74
+        local_t = st - 3.45
 
-    # Smooth perceptual zoom-in + crisp theme swap settle
-    base_zoom = perceptual_scale(st, 0.0, 4.8, 0.94, 1.04, ease_ui_out)
-    swap_pop = perceptual_scale(local_t, 0.0, 0.34, 0.95, 1.0, spring_critically_damped)
+    base_zoom = perceptual_scale(st, 0.0, 4.8, 0.92, 1.03, ease_tilo_fold)
+    swap_pop = perceptual_scale(local_t, 0.0, 0.32, 0.96, 1.0, spring_critically_damped)
     zoom = base_zoom * swap_pop
-    pan_y = interp(st, 0.0, 4.8, 30.0, 4.0, ease_ui_out)
+    pan_y = interp(st, 0.0, 4.8, 28.0, 2.0, ease_tilo_fold)
 
     theme_tabs = [
-        ("stripe_rfc", "01 · Stripe RFC", "Engineering RFC metadata + cobalt thesis", "78ms"),
-        ("linear_minimal", "02 · Linear Minimal", "Swiss monochrome memo + left rail indices", "74ms"),
-        ("arch_matrix", "03 · Arch Matrix", "Obsidian masthead + Bottleneck-Proof grid", "81ms"),
+        ("bauhaus_riso", "01 · Bauhaus Riso", "Warm #f0e9d8 newsprint + red spine nodes", "76ms"),
+        ("stripe_rfc", "02 · Stripe RFC", "Engineering note header + cobalt summary", "78ms"),
+        ("linear_minimal", "03 · Linear Minimal", "Swiss monochrome memo + left rail indices", "74ms"),
     ]
     tabs_svg = []
     for idx, (_key, name, desc, lat) in enumerate(theme_tabs):
         is_sel = idx == active_idx
-        bg = "#111C38" if is_sel else "#141418"
-        bd = "#2563EB" if is_sel else "#27272A"
-        fg = "#FAFAFA" if is_sel else "#A1A1AA"
-        pill_bg = "#09261E" if is_sel else "#18181B"
-        pill_fg = "#34D399" if is_sel else "#71717A"
-        ty = 324 + idx * 106
-        tabs_svg.append(f"""
-        <g transform="translate(84, {ty})">
-          <rect x="0" y="0" width="560" height="92" rx="10" fill="{bg}" stroke="{bd}" stroke-width="{1.8 if is_sel else 1.1}"/>
-          <text x="24" y="36" font-family="{FONT_SANS}" font-size="20" font-weight="700" fill="{fg}">{name}</text>
-          <rect x="448" y="16" width="90" height="26" rx="5" fill="{pill_bg}"/>
-          <text x="493" y="33.5" text-anchor="middle" font-family="{FONT_MONO}" font-size="12.5" font-weight="700" fill="{pill_fg}">{lat}</text>
-          <text x="24" y="66" font-family="{FONT_SANS}" font-size="14.5" fill="#A1A1AA">{desc}</text>
-        </g>""")
+        ty = 368 + idx * 116
+        if is_sel:
+            tabs_svg.append(f"""
+            <g transform="translate(64, {ty})">
+              <rect x="6" y="6" width="584" height="98" fill="{C_INK}"/>
+              <rect x="0" y="0" width="584" height="98" fill="{C_YELLOW}" stroke="{C_INK}" stroke-width="2.6"/>
+              <text x="24" y="40" font-family="{FONT_SANS}" font-size="22" font-weight="800" fill="{C_INK}">{name}</text>
+              <rect x="464" y="16" width="98" height="30" fill="{C_INK}"/>
+              <text x="513" y="36" text-anchor="middle" font-family="{FONT_MONO}" font-size="13.5" font-weight="700" fill="{C_YELLOW_DARK}">{lat}</text>
+              <text x="24" y="74" font-family="{FONT_SANS}" font-size="15.5" font-weight="600" fill="{C_INK}">{desc}</text>
+            </g>""")
+        else:
+            tabs_svg.append(f"""
+            <g transform="translate(64, {ty})">
+              <rect x="0" y="0" width="584" height="98" fill="{C_INSET}" stroke="{C_INK}" stroke-width="2"/>
+              <text x="24" y="40" font-family="{FONT_SANS}" font-size="21" font-weight="700" fill="{C_INK}">{name}</text>
+              <rect x="464" y="16" width="98" height="30" fill="{C_SURF2}" stroke="{C_INK}" stroke-width="1.5"/>
+              <text x="513" y="36" text-anchor="middle" font-family="{FONT_MONO}" font-size="13" font-weight="700" fill="{C_INK}">{lat}</text>
+              <text x="24" y="74" font-family="{FONT_SANS}" font-size="15" font-weight="500" fill="{C_MUTED}">{desc}</text>
+            </g>""")
 
     sheet_uri = sheets.get(theme_key)
-    if sheet_uri:
-        sheet_inner = f'<image href="{sheet_uri}" x="0" y="0" width="760" height="984" preserveAspectRatio="xMidYMin meet"/>'
-    else:
-        sheet_inner = fallback_rfc_sheet_svg(theme_key)
+    sheet_inner = (
+        f'<image href="{sheet_uri}" x="0" y="0" width="760" height="984" preserveAspectRatio="xMidYMin meet"/>'
+        if sheet_uri
+        else fallback_rfc_sheet_svg(theme_key)
+    )
 
     return f"""
     <g opacity="{op:.3f}">
-      <!-- Left Telemetry & Theme Switcher Column -->
-      <text x="84" y="136" font-family="{FONT_MONO}" font-size="14" font-weight="700" fill="#34D399" letter-spacing="1.0">STEP 03 · SANDBOXED LOCAL TYPST PDF ENGINE</text>
-      <text x="84" y="184" font-family="{FONT_SANS}" font-size="38" font-weight="800" letter-spacing="-1.0" fill="#FAFAFA">Bespoke 1-page RFCs</text>
-      <text x="84" y="230" font-family="{FONT_SANS}" font-size="38" font-weight="800" letter-spacing="-1.0" fill="#10B981">compiled locally in {ms}ms.</text>
-      <text x="84" y="268" font-family="{FONT_SANS}" font-size="16.5" fill="#A1A1AA">4 anti-fingerprint editorial themes hashed per (user, domain)</text>
-      <text x="84" y="292" font-family="{FONT_SANS}" font-size="16.5" fill="#71717A">Zero Google Docs OAuth  ·  deterministic offline PDF export</text>
+      <!-- Left Poster Column (x=30..704) -->
+      <rect x="30" y="87" width="674" height="963" fill="{C_PAPER}"/>
+      <line x1="704" y1="84" x2="704" y2="1050" stroke="{C_INK}" stroke-width="3"/>
+
+      <!-- Spine 03 Badge -->
+      <circle cx="88" cy="144" r="24" fill="{C_RED}" stroke="{C_INK}" stroke-width="2.5"/>
+      <text x="88" y="149.5" text-anchor="middle" font-family="{FONT_MONO}" font-size="16" font-weight="700" fill="{C_ON_RED}">03</text>
+      <text x="128" y="150" font-family="{FONT_MONO}" font-size="14" font-weight="700" letter-spacing="0.9" fill="{C_RED}">SANDBOXED LOCAL TYPST ENGINE</text>
+
+      <text x="66" y="218" font-family="{FONT_SANS}" font-size="44" font-weight="800" letter-spacing="-1.6" fill="{C_INK}">1-page engineering</text>
+      <text x="66" y="268" font-family="{FONT_SANS}" font-size="44" font-weight="800" letter-spacing="-1.6" fill="{C_BLUE}">notes in {ms}ms.</text>
+      <text x="66" y="310" font-family="{FONT_SANS}" font-size="17.5" font-weight="600" fill="{C_MUTED}">5 anti-fingerprint themes  ·  zero Google Docs OAuth</text>
+      <text x="66" y="338" font-family="{FONT_MONO}" font-size="14" font-weight="700" fill="{C_SAGE}">[ REAL COMPILED TYPST 0.15 PDF PREVIEW -&gt; ]</text>
 
       {"".join(tabs_svg)}
 
-      <!-- Security Invariant Box -->
-      <g transform="translate(84, 654)">
-        <rect x="0" y="0" width="560" height="128" rx="10" fill="#111113" stroke="#27272A" stroke-width="1.2"/>
-        <text x="24" y="34" font-family="{FONT_MONO}" font-size="12.5" font-weight="700" fill="#60A5FA">ZERO-INJECTION SANDBOX CONTRACT</text>
-        <text x="24" y="64" font-family="{FONT_MONO}" font-size="13" fill="#D4D4D8">typst.compile(root=isolated_tmp, sys_inputs=...)</text>
-        <text x="24" y="90" font-family="{FONT_SANS}" font-size="14" fill="#A1A1AA">Untrusted scraped text enters strictly as byte-decoded JSON —</text>
-        <text x="24" y="110" font-family="{FONT_SANS}" font-size="14" fill="#A1A1AA">immune to #include LFI, $math crashes, and template fingerprinting.</text>
+      <!-- Sandbox Contract Callout -->
+      <g transform="translate(64, 738)">
+        <rect x="6" y="6" width="584" height="270" fill="{C_INK}"/>
+        <rect x="0" y="0" width="584" height="270" fill="{C_NIGHT}" stroke="{C_INK}" stroke-width="2.5"/>
+        <rect x="0" y="0" width="584" height="44" fill="{C_RED}"/>
+        <text x="22" y="28" font-family="{FONT_MONO}" font-size="13" font-weight="700" fill="{C_ON_RED}">[ ZERO-INJECTION SANDBOX CONTRACT ]</text>
+        <text x="22" y="84" font-family="{FONT_MONO}" font-size="14.5" font-weight="700" fill="{C_YELLOW_DARK}">typst.compile(root=iso_tmp, sys_inputs=...)</text>
+        <text x="22" y="122" font-family="{FONT_SANS}" font-size="16" fill="{C_NIGHT_INK}">Scraped text enters strictly as byte-decoded JSON.</text>
+        <text x="22" y="150" font-family="{FONT_SANS}" font-size="16" fill="{C_NIGHT_MUTED}">Blocks #include LFI, $math syntax panics, and</text>
+        <text x="22" y="178" font-family="{FONT_SANS}" font-size="16" fill="{C_NIGHT_MUTED}">raw javascript: links via safe-link() allowlist.</text>
+        <text x="22" y="232" font-family="{FONT_MONO}" font-size="13.5" font-weight="700" fill="{C_SAGE_DARK}">pages ·· 1&#160;&#160;&#160;|&#160;&#160;&#160;warnings ·· 0&#160;&#160;&#160;|&#160;&#160;&#160;network ·· offline</text>
       </g>
 
-      <!-- Right Framed PDF Viewport with Smooth Camera Zoom -->
+      <!-- Center PDF Drafting Stage (x=707..1713) -->
       <defs>
         <clipPath id="pdf-stage-clip">
-          <rect x="704" y="104" width="1132" height="916" rx="16"/>
+          <rect x="707" y="87" width="1006" height="963"/>
+        </clipPath>
+        <clipPath id="s3-art-clip">
+          <rect x="1716" y="87" width="174" height="963"/>
         </clipPath>
       </defs>
-      <rect x="704" y="104" width="1132" height="916" rx="16" fill="#121216" stroke="#27272A" stroke-width="1.5"/>
+      <rect x="707" y="87" width="1006" height="963" fill="{C_NIGHT_S1}"/>
 
       <g clip-path="url(#pdf-stage-clip)">
-        <g transform="translate(1270, {562 + pan_y:.2f}) scale({zoom:.4f}) translate(-380, -450)">
-          <rect x="10" y="14" width="760" height="984" rx="8" fill="#000000" opacity="0.55"/>
-          <rect x="-2" y="-2" width="764" height="988" rx="9" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="2"/>
+        <g transform="translate(1210, {568 + pan_y:.2f}) scale({zoom:.4f}) translate(-380, -455)">
+          <rect x="12" y="12" width="764" height="988" fill="#000000" fill-opacity="0.65"/>
+          <rect x="-3" y="-3" width="766" height="990" fill="#ffffff" stroke="{C_INK}" stroke-width="3"/>
           {sheet_inner}
         </g>
 
-        <!-- Floating Live Compile Badge (bottom-right dock, zero overlap with header) -->
-        <g transform="translate(1580, 962)">
-          <rect x="0" y="0" width="232" height="38" rx="8" fill="#09090B" stroke="#10B981" stroke-width="1.5"/>
-          <circle cx="20" cy="19" r="4.5" fill="#10B981"/>
-          <text x="34" y="24" font-family="{FONT_MONO}" font-size="13" font-weight="700" fill="#34D399">Compiled in {ms}ms</text>
+        <!-- Brutalist Stamp Badge -->
+        <g transform="translate(1414, 976)">
+          <rect x="5" y="5" width="268" height="46" fill="#000000"/>
+          <rect x="0" y="0" width="268" height="46" fill="{C_YELLOW_DARK}" stroke="{C_INK}" stroke-width="2.5"/>
+          <text x="134" y="29" text-anchor="middle" font-family="{FONT_MONO}" font-size="14.5" font-weight="700" fill="{C_INK}">[ COMPILED IN {ms}MS ]</text>
         </g>
+      </g>
+
+      <!-- Right Bayer-Dithered Bauhaus Art Strip (x=1716..1890) -->
+      <line x1="1713" y1="84" x2="1713" y2="1050" stroke="{C_INK}" stroke-width="3"/>
+      <g clip-path="url(#s3-art-clip)">
+        <rect x="1716" y="87" width="174" height="963" fill="{C_INK}"/>
+        {STATIC_SCENE3_ART}
       </g>
     </g>
     """
 
 
 # ---------------------------------------------------------------------------
-# SCENE 4 (14.0s - 18.0s): Studio Anti-Slop Check -> Gmail CTA + Closing Card
+# SCENE 4 (14.0s - 18.0s): [ TRIAGE ] Studio -> [ OPEN GMAIL ↗ ] + Closing Poster
 # ---------------------------------------------------------------------------
 
 def render_scene_4(t: float, sheets: dict[str, str]) -> str:
     st = t - 14.0
-    enter_op = interp(st, 0.0, 0.26, 0.0, 1.0, ease_expo_out)
+    enter_op = interp(st, 0.0, 0.26, 0.0, 1.0, ease_tilo_fold)
+    studio_op = enter_op * (interp(t, 16.18, 16.48, 1.0, 0.0, ease_tilo_exit) if t > 16.18 else 1.0)
 
-    # Sub-phase A (14.0s - 16.45s): Full Studio UI + CTA click
-    # Sub-phase B (16.25s - 18.00s): Closing Title Card reveal
-    studio_op = enter_op * (interp(t, 16.22, 16.52, 1.0, 0.0, ease_sheet_glide) if t > 16.22 else 1.0)
+    # Cursor glides to [ OPEN GMAIL ↗ ] button (center ~ 845, 922) and depresses brutalist offset shadow!
+    cur_x = interp(st, 0.32, 1.28, 1140.0, 880.0, ease_tilo_fold)
+    cur_y = interp(st, 0.32, 1.28, 995.0, 924.0, ease_tilo_fold)
+    is_pressed = 1.32 <= st <= 1.68
+    btn_dx = 4.0 if (1.34 <= st <= 1.56) else 0.0
+    btn_dy = 4.0 if (1.34 <= st <= 1.56) else 0.0
+    btn_bg = C_BLUE if is_pressed else C_RED
+    click_ring_op = interp(st, 1.35, 1.72, 0.95, 0.0, ease_tilo_fold) if is_pressed else 0.0
 
-    # Cursor glide toward [Open in Gmail Compose ↗] button (center ~ 960, 866)
-    cur_x = interp(st, 0.35, 1.35, 1180.0, 995.0, ease_ui_out)
-    cur_y = interp(st, 0.35, 1.35, 955.0, 866.0, ease_ui_out)
-    click_press = 1.0
-    click_ring_op = 0.0
-    if 1.40 <= st <= 1.72:
-        click_press = 0.965 if st < 1.54 else 1.0
-        click_ring_op = interp(st, 1.42, 1.72, 0.9, 0.0, ease_expo_out)
-
-    sheet_uri = sheets.get("stripe_rfc")
+    sheet_uri = sheets.get("bauhaus_riso") or sheets.get("stripe_rfc")
     mini_pdf = (
-        f'<image href="{sheet_uri}" x="24" y="76" width="436" height="564" preserveAspectRatio="xMidYMin meet"/>'
+        f'<image href="{sheet_uri}" x="28" y="82" width="438" height="568" preserveAspectRatio="xMidYMin meet"/>'
         if sheet_uri
-        else '<rect x="24" y="76" width="436" height="564" rx="6" fill="#FFFFFF"/>'
+        else f'<rect x="28" y="82" width="438" height="568" fill="{C_PAPER}"/>'
     )
 
     studio_layer = ""
     if studio_op > 0.005:
         studio_layer = f"""
         <g opacity="{studio_op:.3f}">
-          <!-- Studio Window Shell -->
-          <g transform="translate(76, 98)">
-            <rect x="0" y="0" width="1768" height="916" rx="14" fill="#111113" stroke="#27272A" stroke-width="1.6"/>
-            <!-- Top Studio Bar -->
-            <path d="M 0 14 C 0 6.268 6.268 0 14 0 H 1754 C 1761.732 0 1768 6.268 1768 14 V 54 H 0 Z" fill="#18181B"/>
-            <line x1="0" y1="54" x2="1768" y2="54" stroke="#27272A" stroke-width="1"/>
-            <circle cx="24" cy="27" r="5" fill="#10B981"/>
-            <text x="40" y="32" font-family="{FONT_MONO}" font-size="14" font-weight="700" fill="#FAFAFA">proofreach studio  ·  127.0.0.1:7842 (CSRF &amp; loopback locked)</text>
-            <rect x="1450" y="13" width="294" height="28" rx="5" fill="#09261E" stroke="#065F46" stroke-width="1"/>
-            <text x="1597" y="31.5" text-anchor="middle" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="#34D399">DAILY CRAFTSMANSHIP: 3 / 10</text>
+          <!-- Operational Studio App Bar (y=87..146) -->
+          <rect x="30" y="87" width="1860" height="59" fill="{C_SURF1}"/>
+          <line x1="30" y1="146" x2="1890" y2="146" stroke="{C_INK}" stroke-width="2.5"/>
+          <g font-family="{FONT_MONO}" font-size="13" font-weight="700" letter-spacing="0.8">
+            <text x="58" y="122" fill="{C_MUTED}">[ OVERVIEW ]</text>
+            <rect x="194" y="99" width="128" height="34" fill="{C_INK}"/>
+            <text x="258" y="121" text-anchor="middle" fill="{C_PAPER}">[ TRIAGE ]</text>
+            <text x="348" y="122" fill="{C_MUTED}">[ PIPELINE ]</text>
+            <text x="488" y="122" fill="{C_MUTED}">[ SLOP CHECK ]</text>
+          </g>
+          <text x="1160" y="122" font-family="{FONT_MONO}" font-size="13" font-weight="700" fill="{C_MUTED}">127.0.0.1:7842  ·  Host/Origin/CSRF Guarded</text>
+          <rect x="1584" y="99" width="282" height="34" fill="{C_SAGE_BG}" stroke="{C_SAGE}" stroke-width="1.8"/>
+          <text x="1725" y="121" text-anchor="middle" font-family="{FONT_MONO}" font-size="12.5" font-weight="700" fill="{C_SAGE}">DAILY SEND CAP: 3 / 10</text>
 
-            <!-- Pane Dividers -->
-            <line x1="376" y1="54" x2="376" y2="916" stroke="#27272A" stroke-width="1"/>
-            <line x1="1284" y1="54" x2="1284" y2="916" stroke="#27272A" stroke-width="1"/>
+          <!-- 3-Pane Operational Triage Workspace (y=148..1050) -->
+          <!-- LEFT RAIL (x=30..418) -->
+          <rect x="30" y="148" width="388" height="902" fill="{C_SURF1}"/>
+          <line x1="418" y1="146" x2="418" y2="1050" stroke="{C_INK}" stroke-width="2"/>
+          <text x="54" y="186" font-family="{FONT_MONO}" font-size="12.5" font-weight="700" letter-spacing="0.8" fill="{C_MUTED}">QUEUE  ·  3 DRAFTS READY</text>
 
-            <!-- LEFT PANE: Startup Triage Queue -->
-            <text x="24" y="88" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="#71717A" letter-spacing="0.8">STARTUP QUEUE (3 READY)</text>
-            <g transform="translate(18, 106)">
-              <rect x="0" y="0" width="340" height="104" rx="8" fill="#18181B" stroke="#2563EB" stroke-width="1.5"/>
-              <rect x="0" y="0" width="4" height="104" rx="2" fill="#2563EB"/>
-              <text x="18" y="30" font-family="{FONT_SANS}" font-size="17" font-weight="700" fill="#FAFAFA">MyDataValue</text>
-              <text x="322" y="30" text-anchor="end" font-family="{FONT_MONO}" font-size="11.5" fill="#34D399">86w · READY</text>
-              <text x="18" y="54" font-family="{FONT_MONO}" font-size="12" fill="#A1A1AA">Alex Rivera · Seed · Data Infra</text>
-              <rect x="18" y="68" width="112" height="22" rx="4" fill="#291D09"/>
-              <text x="74" y="83" text-anchor="middle" font-family="{FONT_MONO}" font-size="11" font-weight="600" fill="#FBBF24">GH #142 (0 PRs)</text>
-              <rect x="138" y="68" width="92" height="22" rx="4" fill="#111C38"/>
-              <text x="184" y="83" text-anchor="middle" font-family="{FONT_MONO}" font-size="11" font-weight="600" fill="#60A5FA">Launch HN</text>
-            </g>
+          <!-- Active Queue Item -->
+          <g transform="translate(48, 206)">
+            <rect x="4" y="4" width="352" height="118" fill="{C_INK}"/>
+            <rect x="0" y="0" width="352" height="118" fill="{C_INSET}" stroke="{C_INK}" stroke-width="2.2"/>
+            <rect x="0" y="0" width="7" height="118" fill="{C_RED}"/>
+            <text x="22" y="34" font-family="{FONT_SANS}" font-size="19" font-weight="800" fill="{C_INK}">MyDataValue</text>
+            <text x="334" y="33" text-anchor="end" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="{C_SAGE}">86W · 0 SLOP</text>
+            <text x="22" y="60" font-family="{FONT_MONO}" font-size="12.5" font-weight="600" fill="{C_MUTED}">Alex Rivera · Seed · Data Infra</text>
+            <rect x="22" y="76" width="128" height="24" fill="{C_YELLOW}" stroke="{C_INK}" stroke-width="1.4"/>
+            <text x="86" y="92" text-anchor="middle" font-family="{FONT_MONO}" font-size="11" font-weight="700" fill="{C_INK}">GH #142 (0 PRS)</text>
+            <rect x="160" y="76" width="114" height="24" fill="{C_BLUE}"/>
+            <text x="217" y="92" text-anchor="middle" font-family="{FONT_MONO}" font-size="11" font-weight="700" fill="{C_ON_RED}">BAUHAUS_RISO</text>
+          </g>
 
-            <g transform="translate(18, 224)">
-              <rect x="0" y="0" width="340" height="88" rx="8" fill="#141418" stroke="#27272A" stroke-width="1"/>
-              <text x="18" y="30" font-family="{FONT_SANS}" font-size="16" font-weight="600" fill="#D4D4D8">TraceGrid AI</text>
-              <text x="18" y="54" font-family="{FONT_MONO}" font-size="12" fill="#71717A">YC F25 · 2 GH Issues · linear_minimal</text>
-            </g>
-            <g transform="translate(18, 326)">
-              <rect x="0" y="0" width="340" height="88" rx="8" fill="#141418" stroke="#27272A" stroke-width="1"/>
-              <text x="18" y="30" font-family="{FONT_SANS}" font-size="16" font-weight="600" fill="#D4D4D8">Kerno Labs</text>
-              <text x="18" y="54" font-family="{FONT_MONO}" font-size="12" fill="#71717A">Launch HN · /docs wedge · arch_matrix</text>
-            </g>
+          <g transform="translate(48, 344)">
+            <rect x="0" y="0" width="352" height="94" fill="{C_PAPER}" stroke="{C_HAIRLINE}" stroke-width="1.6"/>
+            <text x="20" y="34" font-family="{FONT_SANS}" font-size="17" font-weight="700" fill="{C_INK}">TraceGrid</text>
+            <text x="334" y="33" text-anchor="end" font-family="{FONT_MONO}" font-size="12" font-weight="600" fill="{C_MUTED}">82W · DRAFTED</text>
+            <text x="20" y="62" font-family="{FONT_MONO}" font-size="12" fill="{C_MUTED}">YC F25 · 2 open issues · stripe_rfc</text>
+          </g>
 
-            <!-- Keyboard Shortcut Legend -->
-            <rect x="18" y="836" width="340" height="56" rx="8" fill="#141418" stroke="#27272A" stroke-width="1"/>
-            <text x="188" y="869" text-anchor="middle" font-family="{FONT_MONO}" font-size="12" fill="#A1A1AA">[j/k] Navigate  ·  [t] Theme  ·  [o] Compose</text>
+          <g transform="translate(48, 454)">
+            <rect x="0" y="0" width="352" height="94" fill="{C_PAPER}" stroke="{C_HAIRLINE}" stroke-width="1.6"/>
+            <text x="20" y="34" font-family="{FONT_SANS}" font-size="17" font-weight="700" fill="{C_INK}">Kerno Labs</text>
+            <text x="334" y="33" text-anchor="end" font-family="{FONT_MONO}" font-size="12" font-weight="600" fill="{C_MUTED}">79W · DRAFTED</text>
+            <text x="20" y="62" font-family="{FONT_MONO}" font-size="12" fill="{C_MUTED}">Launch HN · /docs fix · linear_minimal</text>
+          </g>
 
-            <!-- CENTER PANE: Green Anti-Slop Check + Human-Reviewed Draft -->
-            <g transform="translate(408, 76)">
-              <!-- Big Emerald Guardrail Banner -->
-              <rect x="0" y="0" width="844" height="62" rx="10" fill="#09261E" stroke="#10B981" stroke-width="1.6"/>
-              <circle cx="28" cy="31" r="8" fill="#10B981"/>
-              <text x="48" y="37" font-family="{FONT_MONO}" font-size="17" font-weight="700" fill="#34D399">86 words · 0 slop · Draft-Only Guardrail Active</text>
-              <text x="824" y="36" text-anchor="end" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="#A7F3D0">OPTIMAL MOBILE SKIM</text>
+          <rect x="48" y="972" width="352" height="52" fill="{C_PAPER}" stroke="{C_INK}" stroke-width="1.8"/>
+          <text x="224" y="1003" text-anchor="middle" font-family="{FONT_MONO}" font-size="12.5" font-weight="700" fill="{C_INK}">[J/K] QUEUE  ·  [T] THEME  ·  [?] KEYS</text>
 
-              <!-- Metadata Fields -->
-              <rect x="0" y="82" width="844" height="48" rx="8" fill="#16161A" stroke="#27272A" stroke-width="1"/>
-              <text x="20" y="111" font-family="{FONT_MONO}" font-size="14" fill="#71717A">TO: <tspan fill="#FAFAFA" font-weight="600">alex@mydatavalue.com</tspan>   ·   SUBJECT: <tspan fill="#FAFAFA" font-weight="600">bounded arrow ring-buffer for issue #142</tspan></text>
+          <!-- CENTER EDITOR PANE (x=420..1388) -->
+          <rect x="420" y="148" width="968" height="902" fill="{C_PAPER}"/>
+          <line x1="1388" y1="146" x2="1388" y2="1050" stroke="{C_INK}" stroke-width="2"/>
 
-              <rect x="0" y="142" width="844" height="48" rx="8" fill="#111C38" stroke="#1E3A8A" stroke-width="1"/>
-              <text x="20" y="171" font-family="{FONT_MONO}" font-size="13.5" fill="#93C5FD">✓ Human Observation (--note): Reproduced worker RSS spike above 10M Parquet rows</text>
+          <g transform="translate(454, 178)">
+            <!-- Sage no-ai-slop Clean Strip -->
+            <rect x="0" y="0" width="900" height="58" fill="{C_SAGE_BG}" stroke="{C_SAGE}" stroke-width="2.2"/>
+            <rect x="0" y="0" width="10" height="58" fill="{C_SAGE}"/>
+            <text x="28" y="36" font-family="{FONT_MONO}" font-size="16.5" font-weight="700" fill="{C_SAGE}">86 words  ·  0 no-ai-slop findings  ·  Draft-only guardrail active</text>
+            <text x="878" y="35" text-anchor="end" font-family="{FONT_MONO}" font-size="12.5" font-weight="700" fill="{C_INK}">70-95W TARGET</text>
 
-              <!-- Email Body Card -->
-              <rect x="0" y="206" width="844" height="398" rx="10" fill="#0D0D10" stroke="#27272A" stroke-width="1.2"/>
-              <text x="28" y="252" font-family="{FONT_SANS}" font-size="19" fill="#F4F4F5">Hi Alex,</text>
-              <text x="28" y="294" font-family="{FONT_SANS}" font-size="18.5" fill="#E4E4E7">Saw open issue #142 on worker RSS spikes when flushing 10M+ row Parquet</text>
-              <text x="28" y="324" font-family="{FONT_SANS}" font-size="18.5" fill="#E4E4E7">batches alongside your DuckDB incremental sync launch on HN.</text>
+            <!-- To / Subject Row -->
+            <rect x="0" y="76" width="900" height="48" fill="{C_INSET}" stroke="{C_INK}" stroke-width="1.8"/>
+            <text x="20" y="106" font-family="{FONT_MONO}" font-size="14" font-weight="600" fill="{C_MUTED}">to ·· <tspan fill="{C_INK}" font-weight="700">alex@mydatavalue.com</tspan>&#160;&#160;&#160;|&#160;&#160;&#160;subject ·· <tspan fill="{C_INK}" font-weight="700">bounded arrow ring-buffer for issue #142</tspan></text>
 
-              <text x="28" y="370" font-family="{FONT_SANS}" font-size="18.5" fill="#E4E4E7">I hit the same memory ceiling building Drake (14k ops/s, p99 &lt; 4.2ms) and</text>
-              <text x="28" y="400" font-family="{FONT_SANS}" font-size="18.5" fill="#E4E4E7">put together a 1-page architecture teardown mapping a bounded 64MB Arrow</text>
-              <text x="28" y="430" font-family="{FONT_SANS}" font-size="18.5" fill="#E4E4E7">ring-buffer + webhook retry idempotency test plan for MyDataValue.</text>
+            <!-- Human Note Strip -->
+            <rect x="0" y="136" width="900" height="46" fill="#faecc8" stroke="{C_INK}" stroke-width="1.6"/>
+            <text x="20" y="165" font-family="{FONT_MONO}" font-size="13.5" font-weight="700" fill="{C_INK}">note ·· Reproduced worker RSS spike above 10M Parquet rows locally</text>
 
-              <text x="28" y="476" font-family="{FONT_SANS}" font-size="18.5" fill="#E4E4E7">Would you be open to me shipping PR #142 this week as an internship trial?</text>
-              <text x="28" y="524" font-family="{FONT_SANS}" font-size="18.5" fill="#A1A1AA">— Sreejesh  ·  github.com/Sreejesh06</text>
+            <!-- Plain-Text Draft Canvas (inset, 0 em-dashes, 0 slop) -->
+            <rect x="0" y="198" width="900" height="432" fill="{C_INSET}" stroke="{C_INK}" stroke-width="2.2"/>
+            <text x="32" y="248" font-family="{FONT_SANS}" font-size="20" font-weight="600" fill="{C_INK}">Hi Alex,</text>
+            <text x="32" y="294" font-family="{FONT_SANS}" font-size="19.5" fill="{C_INK}">Saw open issue #142 on worker RSS spikes when flushing 10M+ row</text>
+            <text x="32" y="326" font-family="{FONT_SANS}" font-size="19.5" fill="{C_INK}">Parquet batches right after your DuckDB sync launch on HN.</text>
 
-              <!-- Timezone Advisor -->
-              <text x="4" y="638" font-family="{FONT_MONO}" font-size="13.5" fill="#A1A1AA">Best send window: <tspan fill="#34D399" font-weight="600">Tue 8:45 AM PST / 10:15 PM IST</tspan>  ·  Zero OAuth view=cm ready</text>
+            <text x="32" y="376" font-family="{FONT_SANS}" font-size="19.5" fill="{C_INK}">I hit the same memory ceiling building Drake (14k ops/s, p99 &lt; 4.2ms)</text>
+            <text x="32" y="408" font-family="{FONT_SANS}" font-size="19.5" fill="{C_INK}">and wrote a 1-page engineering note mapping a bounded 64MB Arrow</text>
+            <text x="32" y="440" font-family="{FONT_SANS}" font-size="19.5" fill="{C_INK}">ring-buffer and webhook retry idempotency test for MyDataValue.</text>
 
-              <!-- Primary Cobalt CTA Button -->
-              <g transform="translate(422, 688) scale({click_press:.4f}) translate(-422, -32)">
-                <rect x="0" y="0" width="844" height="64" rx="10" fill="#2563EB" stroke="#60A5FA" stroke-width="1.4"/>
-                <text x="422" y="40" text-anchor="middle" font-family="{FONT_SANS}" font-size="21" font-weight="700" fill="#FFFFFF">Open in Gmail Compose ↗</text>
-              </g>
-            </g>
+            <text x="32" y="490" font-family="{FONT_SANS}" font-size="19.5" fill="{C_INK}">Open to me sending a PR on #142 this week as an internship trial?</text>
+            <text x="32" y="544" font-family="{FONT_MONO}" font-size="16" font-weight="600" fill="{C_MUTED}">Sreejesh  ·  github.com/Sreejesh06</text>
 
-            <!-- RIGHT PANE: Embedded Typst PDF Preview -->
-            <g transform="translate(1284, 54)">
-              <text x="24" y="34" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="#71717A">ATTACHED TEARDOWN PDF  ·  STRIPE_RFC</text>
-              <rect x="22" y="74" width="440" height="568" rx="6" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.2"/>
-              {mini_pdf}
-              <rect x="22" y="662" width="440" height="176" rx="8" fill="#141418" stroke="#27272A" stroke-width="1"/>
-              <text x="40" y="694" font-family="{FONT_MONO}" font-size="12" font-weight="700" fill="#34D399">✓ SAFETY INVARIANTS LOCKED</text>
-              <text x="40" y="722" font-family="{FONT_MONO}" font-size="12.5" fill="#D4D4D8">• Gmail messages.send: ABSENT</text>
-              <text x="40" y="748" font-family="{FONT_MONO}" font-size="12.5" fill="#D4D4D8">• Zero-CASA 1-click view=cm URL</text>
-              <text x="40" y="774" font-family="{FONT_MONO}" font-size="12.5" fill="#D4D4D8">• GSheets + Streak CRM synced</text>
-              <text x="40" y="800" font-family="{FONT_MONO}" font-size="12.5" fill="#60A5FA">• Press Send manually in Gmail</text>
+            <text x="4" y="668" font-family="{FONT_MONO}" font-size="14" font-weight="700" fill="{C_MUTED}">send window ·· <tspan fill="{C_SAGE}">Tue 8:45 AM PST / 10:15 PM IST</tspan>&#160;&#160;&#160;|&#160;&#160;&#160;delivery ·· manual click in Gmail</text>
+
+            <!-- Primary [ OPEN GMAIL ↗ ] CTA with Tactile Brutalist Offset Press -->
+            <rect x="6" y="706" width="900" height="68" fill="{C_INK}"/>
+            <g transform="translate({btn_dx:.1f}, {700 + btn_dy:.1f})">
+              <rect x="0" y="0" width="900" height="68" fill="{btn_bg}" stroke="{C_INK}" stroke-width="2.5"/>
+              <text x="450" y="43" text-anchor="middle" font-family="{FONT_MONO}" font-size="22" font-weight="700" letter-spacing="1.0" fill="{C_ON_RED}">[ OPEN IN GMAIL COMPOSE ↗ ]</text>
             </g>
           </g>
 
-          <!-- Animated Vector Pointer + Click Pulse -->
-          <circle cx="{cur_x:.1f}" cy="{cur_y:.1f}" r="28" fill="none" stroke="#60A5FA" stroke-width="2.5" opacity="{click_ring_op:.3f}"/>
+          <!-- RIGHT PDF SHEET PANE (x=1390..1890) -->
+          <rect x="1390" y="148" width="500" height="902" fill="{C_SURF1}"/>
+          <g transform="translate(1396, 156)">
+            <text x="28" y="34" font-family="{FONT_MONO}" font-size="12.5" font-weight="700" fill="{C_MUTED}">ATTACHED PDF  ·  BAUHAUS_RISO.TYP</text>
+            <rect x="32" y="86" width="442" height="572" fill="{C_INK}"/>
+            <rect x="26" y="80" width="442" height="572" fill="#ffffff" stroke="{C_INK}" stroke-width="2.2"/>
+            {mini_pdf}
+
+            <rect x="26" y="678" width="442" height="190" fill="{C_INSET}" stroke="{C_INK}" stroke-width="2"/>
+            <text x="46" y="712" font-family="{FONT_MONO}" font-size="12.5" font-weight="700" fill="{C_RED}">SAFETY INVARIANTS</text>
+            <line x1="46" y1="724" x2="448" y2="724" stroke="{C_HAIRLINE}" stroke-width="1.5"/>
+            <text x="46" y="754" font-family="{FONT_MONO}" font-size="13" font-weight="700" fill="{C_INK}">messages.send ·· absent from code</text>
+            <text x="46" y="784" font-family="{FONT_MONO}" font-size="13" font-weight="700" fill="{C_INK}">compose ·· 1-click view=cm URL</text>
+            <text x="46" y="814" font-family="{FONT_MONO}" font-size="13" font-weight="700" fill="{C_INK}">crm ·· SQLite + GSheets + Streak</text>
+            <text x="46" y="844" font-family="{FONT_MONO}" font-size="13" font-weight="700" fill="{C_SAGE}">human gate ·· you press Send</text>
+          </g>
+
+          <!-- Cursor + Click Ring -->
+          <circle cx="{cur_x:.1f}" cy="{cur_y:.1f}" r="32" fill="none" stroke="{C_BLUE}" stroke-width="3" opacity="{click_ring_op:.3f}"/>
           <g transform="translate({cur_x:.1f}, {cur_y:.1f})">
-            <path d="M 0 0 L 0 26 L 7 20 L 13 31 L 18 28 L 12 17 L 21 17 Z" fill="#FAFAFA" stroke="#09090B" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M 0 0 L 0 28 L 7.5 21.5 L 14 33 L 19.5 30 L 13 18.5 L 22.5 18.5 Z" fill="{C_INSET}" stroke="{C_INK}" stroke-width="2.4" stroke-linejoin="round"/>
           </g>
         </g>
         """
 
-    # Closing Title Card (16.25s - 18.00s)
     outro_layer = ""
-    if t >= 16.22:
-        o_op = interp(t, 16.25, 16.60, 0.0, 1.0, ease_expo_out)
-        o_sc = perceptual_scale(t, 16.25, 16.70, 0.94, 1.0, spring_critically_damped)
+    if t >= 16.18:
+        o_op = interp(t, 16.22, 16.58, 0.0, 1.0, ease_tilo_fold)
+        o_sc = perceptual_scale(t, 16.22, 16.68, 0.95, 1.0, spring_critically_damped)
         outro_layer = f"""
         <g opacity="{o_op:.3f}" transform="translate(960, 540) scale({o_sc:.4f}) translate(-960, -540)">
-          <rect x="260" y="180" width="1400" height="720" rx="22" fill="#111113" stroke="#27272A" stroke-width="1.8"/>
-          <rect x="260" y="180" width="840" height="5" fill="#2563EB"/>
-          <rect x="1100" y="180" width="560" height="5" fill="#10B981"/>
+          <defs>
+            <clipPath id="outro-art-clip">
+              <rect x="1520" y="92" width="370" height="654"/>
+            </clipPath>
+          </defs>
+          <!-- Full-Frame Dark Charcoal tilo.so Poster Finale -->
+          <rect x="26" y="16" width="1868" height="1048" fill="{C_NIGHT_INK}"/>
+          <rect x="30" y="20" width="1860" height="70" fill="{C_NIGHT}"/>
+          <g transform="translate(48, 31)">
+            {stamp_mark_svg(dark=True)}
+          </g>
+          <text x="114" y="62" font-family="{FONT_MONO}" font-size="16" font-weight="700" letter-spacing="1.0" fill="{C_NIGHT_MUTED}">PROOFREACH  ·  V1.2  ·  OPEN-SOURCE PROOF-OF-WORK ENGINE</text>
+          <rect x="1638" y="34" width="224" height="42" fill="{C_YELLOW_DARK}"/>
+          <text x="1750" y="61" text-anchor="middle" font-family="{FONT_MONO}" font-size="16" font-weight="700" fill="{C_NIGHT}">[ DRAFT-ONLY ]</text>
 
-          <!-- Centered Brand Lockup -->
-          <g transform="translate(724, 268)">
-            <g transform="scale(2.1)">
-              {brand_mark_mini()}
-            </g>
-            <text x="104" y="62" font-family="{FONT_SANS}" font-size="74" font-weight="800" letter-spacing="-2.4" fill="#FAFAFA">proof<tspan fill="#A1A1AA" font-weight="500">reach</tspan></text>
+          <!-- Main Wordmark + Bayer Signal Ring Cell -->
+          <rect x="30" y="93" width="1487" height="653" fill="{C_NIGHT}"/>
+          <text x="92" y="316" font-family="{FONT_SANS}" font-size="154" font-weight="800" letter-spacing="-6.8" fill="{C_RED_DARK}" fill-opacity="0.32">proofreach</text>
+          <text x="86" y="312" font-family="{FONT_SANS}" font-size="154" font-weight="800" letter-spacing="-6.8" fill="{C_NIGHT_INK}">proofreach</text>
+
+          {STATIC_OUTRO_RING}
+          <text x="982" y="271" text-anchor="middle" font-family="{FONT_MONO}" font-size="16" font-weight="700" fill="{C_NIGHT_INK}">0-PR</text>
+          <text x="982" y="292" text-anchor="middle" font-family="{FONT_MONO}" font-size="13.5" font-weight="600" fill="{C_NIGHT_MUTED}">RADAR</text>
+
+          <text x="92" y="408" font-family="{FONT_SANS}" font-size="34" font-weight="700" fill="{C_NIGHT_INK}">Show up in a founder's inbox with a reproducible read on their codebase.</text>
+
+          <!-- Install Strip -->
+          <rect x="98" y="466" width="1140" height="84" fill="{C_NIGHT_INK}"/>
+          <rect x="90" y="458" width="1140" height="84" fill="{C_NIGHT_S1}" stroke="{C_NIGHT_INK}" stroke-width="3"/>
+          <text x="124" y="510" font-family="{FONT_MONO}" font-size="25" font-weight="700" fill="{C_NIGHT_INK}">
+            <tspan fill="{C_RED_DARK}">$</tspan> npx skills add Sreejesh06/proofreach    <tspan fill="{C_NIGHT_MUTED}">·</tspan>    <tspan fill="{C_YELLOW_DARK}">uvx proofreach-mcp</tspan>
+          </text>
+
+          <!-- Repo URL Stamp -->
+          <rect x="90" y="582" width="760" height="76" fill="{C_BLUE_DARK}"/>
+          <text x="470" y="630" text-anchor="middle" font-family="{FONT_MONO}" font-size="30" font-weight="700" fill="{C_NIGHT}">github.com/Sreejesh06/proofreach</text>
+
+          <!-- Right Bayer Bauhaus Art Strip -->
+          <g clip-path="url(#outro-art-clip)">
+            <rect x="1520" y="93" width="370" height="653" fill="{C_INK}"/>
+            {STATIC_OUTRO_ART}
           </g>
 
-          <text x="960" y="424" text-anchor="middle" font-family="{FONT_SANS}" font-size="30" font-weight="600" fill="#FAFAFA">
-            Proof-of-work engineering teardowns for seed startups. <tspan fill="#10B981" font-weight="800">Draft-only. Zero AI slop.</tspan>
-          </text>
+          <!-- Bottom Coral .sub-cell + Yellow .lead-cell -->
+          <rect x="30" y="749" width="660" height="311" fill="{C_RED_DARK}"/>
+          <circle cx="88" cy="904" r="28" fill="{C_NIGHT}"/>
+          <text x="88" y="911" text-anchor="middle" font-family="{FONT_MONO}" font-size="18" font-weight="700" fill="{C_NIGHT_INK}">01</text>
+          <text x="138" y="886" font-family="{FONT_SANS}" font-size="32" font-weight="800" fill="{C_NIGHT}">80ms local Typst PDFs.</text>
+          <text x="138" y="934" font-family="{FONT_SANS}" font-size="32" font-weight="800" fill="{C_NIGHT}">Zero auto-send. MIT Open-Core.</text>
 
-          <!-- Install Bar -->
-          <rect x="470" y="476" width="980" height="68" rx="12" fill="#09090B" stroke="#3F3F46" stroke-width="1.5"/>
-          <text x="960" y="518" text-anchor="middle" font-family="{FONT_MONO}" font-size="21" font-weight="600" fill="#FAFAFA">
-            <tspan fill="#60A5FA">$</tspan> npx skills add Sreejesh06/proofreach   <tspan fill="#52525B">·</tspan>   <tspan fill="#34D399">uvx proofreach-mcp</tspan>
-          </text>
-
-          <!-- Repo URL Hero -->
-          <rect x="590" y="582" width="740" height="64" rx="12" fill="#111C38" stroke="#2563EB" stroke-width="1.5"/>
-          <text x="960" y="623" text-anchor="middle" font-family="{FONT_MONO}" font-size="26" font-weight="700" fill="#93C5FD">
-            github.com/Sreejesh06/proofreach
-          </text>
-
-          <text x="960" y="704" text-anchor="middle" font-family="{FONT_MONO}" font-size="15" fill="#71717A">
-            MIT Open-Core  ·  80ms Sandboxed Typst RFCs  ·  Triage Studio  ·  GSheets &amp; Streak CRM
-          </text>
+          <rect x="693" y="749" width="1197" height="311" fill="{C_YELLOW_DARK}"/>
+          <text x="742" y="866" font-family="{FONT_SANS}" font-size="44" font-weight="800" letter-spacing="-1.4" fill="{C_INK}">Read open issues, compile a 1-page note,</text>
+          <text x="742" y="922" font-family="{FONT_SANS}" font-size="44" font-weight="800" letter-spacing="-1.4" fill="{C_RED}">and review every word before Gmail.</text>
+          <text x="742" y="994" font-family="{FONT_MONO}" font-size="19" font-weight="700" fill="{C_INK}">skill ·· claude / cursor / codex&#160;&#160;&#160;|&#160;&#160;&#160;mcp ·· 7 local tools&#160;&#160;&#160;|&#160;&#160;&#160;lint ·· no-ai-slop</text>
         </g>
         """
 
@@ -810,41 +1088,52 @@ def build_frame_svg(frame_idx: int, fps: int, sheets: dict[str, str]) -> str:
         active_scene = 4
         body = render_scene_4(t, sheets)
 
-    hud = top_hud_bar(t, active_scene) if t < 16.35 else ""
+    hud = top_poster_bar(t, active_scene) if t < 16.22 else ""
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" width="{WIDTH}" height="{HEIGHT}" fill="none">
-  <defs>
-    <pattern id="bg-grid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#131317" stroke-width="1"/>
-    </pattern>
-  </defs>
-  <rect width="{WIDTH}" height="{HEIGHT}" fill="#09090B"/>
-  <rect width="{WIDTH}" height="{HEIGHT}" fill="url(#bg-grid)"/>
+  <!-- Outer Warm Newsprint Margin + 3px Ink Poster Frame -->
+  <rect width="{WIDTH}" height="{HEIGHT}" fill="{C_PAPER}"/>
+  <rect x="27" y="13" width="1866" height="1040" fill="{C_PAPER}" stroke="{C_INK}" stroke-width="3"/>
   {hud}
   {body}
 </svg>
 """
 
 
-def _rasterize_one(args: tuple[int, int, dict[str, str], str, str]) -> int:
-    frame_idx, fps, sheets, frames_dir_str, rsvg_bin = args
+def _discover_fonts_conf(explicit_conf: Path | None) -> str:
+    if explicit_conf and explicit_conf.is_file():
+        return str(explicit_conf)
+    prep_conf = Path("/Users/sreejesh/.gemini/antigravity/scratch/proofreach-hq/specs/tilo_assets_prep/fonts/fonts.conf")
+    if prep_conf.is_file():
+        return str(prep_conf)
+    return ""
+
+
+def _rasterize_one(args: tuple[int, int, dict[str, str], str, str, str]) -> int:
+    frame_idx, fps, sheets, frames_dir_str, rsvg_bin, fonts_conf_str = args
     frames_dir = Path(frames_dir_str)
     svg_path = frames_dir / f"frame_{frame_idx:04d}.svg"
     png_path = frames_dir / f"frame_{frame_idx:04d}.png"
     svg_path.write_text(build_frame_svg(frame_idx, fps, sheets), encoding="utf-8")
+    env = os.environ.copy()
+    if fonts_conf_str:
+        env["PANGOCAIRO_BACKEND"] = "fc"
+        env["FONTCONFIG_FILE"] = fonts_conf_str
     subprocess.run(
         [rsvg_bin, "-w", str(WIDTH), "-h", str(HEIGHT), str(svg_path), "-o", str(png_path)],
         check=True,
+        env=env,
     )
     svg_path.unlink(missing_ok=True)
     return frame_idx
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Render proofreach 1080p 60fps product demo MP4 and README GIF.")
+    parser = argparse.ArgumentParser(description="Render proofreach 1080p 60fps tilo.so Risograph + Bauhaus demo MP4 and GIF.")
     parser.add_argument("--mp4-out", type=Path, help="Output path for 1920x1080 60fps H.264 MP4.")
-    parser.add_argument("--gif-out", type=Path, help="Output path for 960px optimized README GIF.")
+    parser.add_argument("--gif-out", type=Path, help="Output path for <4MB 960px optimized README GIF.")
     parser.add_argument("--themes-dir", type=Path, default=None, help="Directory containing .typ templates for Scene 3.")
+    parser.add_argument("--fonts-conf", type=Path, default=None, help="Optional Fontconfig XML file for Atkinson Hyperlegible TTFs.")
     parser.add_argument("--fps", type=int, default=60)
     parser.add_argument("--duration", type=float, default=18.0)
     parser.add_argument("--preview-frames", type=str, default="", help="Comma-separated frame indices for fast still inspection.")
@@ -853,6 +1142,7 @@ def main() -> None:
 
     rsvg_bin = shutil.which("rsvg-convert") or "/opt/homebrew/bin/rsvg-convert"
     ffmpeg_bin = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+    fonts_conf_str = _discover_fonts_conf(args.fonts_conf)
 
     with tempfile.TemporaryDirectory(prefix="proofreach_motion_") as tmp_str:
         work_dir = Path(tmp_str)
@@ -863,8 +1153,8 @@ def main() -> None:
             preview_dir.mkdir(parents=True, exist_ok=True)
             indices = [int(x.strip()) for x in args.preview_frames.split(",") if x.strip()]
             for idx in indices:
-                _rasterize_one((idx, args.fps, sheets, str(preview_dir), rsvg_bin))
-            print(f"Rendered {len(indices)} preview frames to {preview_dir}")
+                _rasterize_one((idx, args.fps, sheets, str(preview_dir), rsvg_bin, fonts_conf_str))
+            print(f"Rendered {len(indices)} preview frames to {preview_dir} (Typst sheets loaded: {sorted(sheets.keys())})")
             return
 
         total_frames = int(round(args.fps * args.duration))
@@ -872,7 +1162,7 @@ def main() -> None:
         frames_dir.mkdir(parents=True, exist_ok=True)
 
         workers = min(os.cpu_count() or 4, 8)
-        tasks = [(i, args.fps, sheets, str(frames_dir), rsvg_bin) for i in range(total_frames)]
+        tasks = [(i, args.fps, sheets, str(frames_dir), rsvg_bin, fonts_conf_str) for i in range(total_frames)]
         with ProcessPoolExecutor(max_workers=workers) as pool:
             done = 0
             for _ in pool.map(_rasterize_one, tasks, chunksize=12):

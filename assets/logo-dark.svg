@@ -1,22 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212 48" width="212" height="48" fill="none" role="img" aria-label="proofreach logo">
-  <g transform="translate(2, 2) scale(0.6875)">
-    <rect x="2" y="2" width="60" height="60" rx="14" fill="#09090B" stroke="#27272A" stroke-width="1.5"/>
-  <!-- Left Signal Radar Arcs + Origin Node -->
-  <path d="M 15.5 23.5 A 11.5 11.5 0 0 0 15.5 40.5" fill="none" stroke="#3B82F6" stroke-width="2.4" stroke-linecap="round"/>
-  <path d="M 11.5 19.0 A 17.5 17.5 0 0 0 11.5 45.0" fill="none" stroke="#3B82F6" stroke-width="1.8" stroke-linecap="round" opacity="0.55"/>
-  <circle cx="16.5" cy="32" r="3.1" fill="#3B82F6"/>
-  <line x1="19.5" y1="32" x2="24.0" y2="32" stroke="#3B82F6" stroke-width="2.2" stroke-linecap="round"/>
-
-  <!-- Center Architectural RFC Proof Sheet (with folded top-right corner) -->
-  <path d="M 24 14 H 41 L 47 20 V 50 H 24 Z" fill="#141418" stroke="#FAFAFA" stroke-width="2.4" stroke-linejoin="round"/>
-  <path d="M 41 14 V 20 H 47" fill="none" stroke="#FAFAFA" stroke-width="2.0" stroke-linejoin="round"/>
-  <!-- Internal RFC spec lines -->
-  <line x1="29" y1="24" x2="38" y2="24" stroke="#3B82F6" stroke-width="2.2" stroke-linecap="round"/>
-  <line x1="29" y1="30" x2="41" y2="30" stroke="#71717A" stroke-width="2.0" stroke-linecap="round"/>
-
-  <!-- Verified Proof Check -> Targeted Reach Vector Arrow -->
-  <path d="M 29.5 38.5 L 34.2 43.2 L 53.5 23.9" fill="none" stroke="#10B981" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 46.5 23.9 H 53.5 V 30.9" fill="none" stroke="#10B981" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 52" width="256" height="52" fill="none" role="img" aria-label="proofreach logo">
+  <g transform="translate(2, 2) scale(0.75)">
+    <rect x="3" y="3" width="58" height="58" rx="3" fill="#12110f" stroke="#efe8d6" stroke-width="3"/>
+    <!-- Risograph offset ghost behind proof sheet -->
+    <path d="M 27.5 15.5 H 44.5 L 50.5 21.5 V 51.5 H 27.5 Z" fill="#f0533f" fill-opacity="0.30"/>
+    <!-- Left Bauhaus Signal Semicircle + Bayer Accent Bars -->
+    <path d="M 21 18 A 14 14 0 0 0 21 46 Z" fill="#6684ff" stroke="#efe8d6" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="19" cy="32" r="4.2" fill="#f5c442" stroke="#efe8d6" stroke-width="2"/>
+    <!-- Center Architectural Proof Sheet -->
+    <path d="M 25 13 H 42 L 48 19 V 49 H 25 Z" fill="#0d0c0a" stroke="#efe8d6" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M 42 13 V 19 H 48" fill="none" stroke="#efe8d6" stroke-width="2.2" stroke-linejoin="round"/>
+    <line x1="30" y1="23.5" x2="39.5" y2="23.5" stroke="#6684ff" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="30" y1="29.5" x2="42.5" y2="29.5" stroke="#a59f91" stroke-width="2.2" stroke-linecap="round"/>
+    <!-- Bauhaus Red Verified Check -> Reach Vector -->
+    <path d="M 29.5 39 L 34.8 44.2 L 54.5 24.5" fill="none" stroke="#f0533f" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 46.8 24.5 H 54.5 V 32.2" fill="none" stroke="#f0533f" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text x="55" y="32.5" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="26" font-weight="800" letter-spacing="-0.8" fill="#FAFAFA">proof<tspan fill="#A1A1AA" font-weight="500">reach</tspan></text>
+  <!-- Risograph Offset Print Ghost -->
+  <text x="62" y="34.5" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="30" font-weight="800" letter-spacing="-1.2" fill="#f0533f" fill-opacity="0.30">proofreach</text>
+  <!-- Crisp Primary Ink Wordmark -->
+  <text x="60" y="33" font-family="'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" font-size="30" font-weight="800" letter-spacing="-1.2" fill="#efe8d6">proofreach</text>
+  <!-- Bauhaus Primary Tri-Rule Accent -->
+  <rect x="61" y="41" width="58" height="3.5" fill="#6684ff"/>
+  <rect x="119" y="41" width="44" height="3.5" fill="#f0533f"/>
+  <rect x="163" y="41" width="32" height="3.5" fill="#f5c442"/>
 </svg>
