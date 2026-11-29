@@ -1,0 +1,70 @@
+name: deploy-cloudflare
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "wrangler.jsonc"
+      - "web/**"
+      - "docs/site/**"
+      - ".github/workflows/deploy-cloudflare.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NO_COLOR: "1"
+  TERM: "dumb"
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  cloudflare-static-assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build frontend and export static showcase bundle
+        run: |
+          python -m pip install --upgrade pip "setuptools>=68" wheel
+          pip install -r requirements.txt
+          pip install --no-build-isolation -e .
+          npm --prefix web ci
+          npm --prefix web run build
+          npm --prefix web run sync-site
+          warmknock export-site
+
+      - name: Validate Cloudflare Workers Static Assets bundle (dry run)
+        run: npm --prefix web run cf:dry-run
+
+      - name: Deploy to Cloudflare Workers Static Assets
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "Skipping live Cloudflare deploy: configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in repository secrets to enable automatic edge deployment."
+            exit 0
+          fi
+          npm --prefix web run cf:deploy
