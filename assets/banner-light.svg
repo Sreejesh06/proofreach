@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" fill="none">
+  <rect x="0.5" y="0.5" width="1199" height="379" rx="14" fill="#FAF7F2" stroke="#E5DDD3"/>
+  <!-- Brand Row -->
+  <rect x="52" y="44" width="28" height="28" rx="7" fill="#231E1C"/>
+  <path d="M59 52.5H73M59 58H69.5M59 63.5H65" stroke="#FAF7F2" stroke-width="2.1" stroke-linecap="round"/>
+  <circle cx="71.5" cy="63.5" r="2.1" fill="#E08A67"/>
+  <text x="90" y="64" fill="#231E1C" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="-0.3">warmknock</text>
+  <rect x="200" y="47" width="84" height="22" rx="11" fill="#F2ECE3" stroke="#E2D9CE"/>
+  <text x="242" y="62" text-anchor="middle" fill="#6E655F" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="500">v0.4 · MIT</text>
+
+  <!-- Left Editorial Copy -->
+  <text x="52" y="136" fill="#231E1C" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="36" font-weight="700" letter-spacing="-0.9">Warm outreach grounded in</text>
+  <text x="52" y="180" fill="#231E1C" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="36" font-weight="700" letter-spacing="-0.9">open issues and docs.</text>
+
+  <text x="52" y="224" fill="#5C554F" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="400">Reads public GitHub issues, /docs, and HN threads, compiles a 1-page</text>
+  <text x="52" y="248" fill="#5C554F" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="400">Typst engineering brief in 80ms, and stages a draft in Gmail.</text>
+
+  <!-- Quiet Guardrail Pills -->
+  <rect x="52" y="292" width="142" height="30" rx="7" fill="#FDF2EC" stroke="#F0C9B6"/>
+  <text x="123" y="311" text-anchor="middle" fill="#C85A32" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600">Draft-only client</text>
+
+  <rect x="204" y="292" width="154" height="30" rx="7" fill="#FFFDF9" stroke="#E5DDD3"/>
+  <text x="281" y="311" text-anchor="middle" fill="#5C554F" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="500">80ms Typst PDF</text>
+
+  <rect x="368" y="292" width="156" height="30" rx="7" fill="#FFFDF9" stroke="#E5DDD3"/>
+  <text x="446" y="311" text-anchor="middle" fill="#5C554F" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="500">19-rule prose lint</text>
+
+  <!-- Right Grounded Warm Terminal Block -->
+  <rect x="640" y="52" width="508" height="276" rx="12" fill="#231E1C" stroke="#362F2C"/>
+  <line x1="640" y1="92" x2="1148" y2="92" stroke="#322B28"/>
+  <rect x="658" y="64" width="84" height="20" rx="5" fill="#322B28"/>
+  <text x="700" y="78" text-anchor="middle" fill="#FAF7F2" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600">Agent skill</text>
+  <text x="762" y="78" fill="#A69B92" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500">CLI</text>
+  <text x="800" y="78" fill="#A69B92" font-family="'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500">MCP</text>
+  <text x="1130" y="78" text-anchor="end" fill="#A69B92" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">127.0.0.1:7842</text>
+
+  <text x="662" y="128" fill="#A69B92" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">$</text>
+  <text x="680" y="128" fill="#FAF7F2" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">npx skills add Sreejesh06/warmknock</text>
+
+  <text x="662" y="156" fill="#A69B92" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">$</text>
+  <text x="680" y="156" fill="#FAF7F2" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">warmknock research https://kestrel.dev</text>
+
+  <line x1="658" y1="178" x2="1130" y2="178" stroke="#322B28"/>
+
+  <text x="662" y="206" fill="#E08A67" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">✓</text>
+  <text x="682" y="206" fill="#FAF7F2" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">profile verified</text>
+  <text x="812" y="206" fill="#A69B92" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">from cv.pdf + github</text>
+
+  <text x="662" y="232" fill="#E08A67" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">✓</text>
+  <text x="682" y="232" fill="#FAF7F2" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">0-PR issue #142</text>
+  <text x="812" y="232" fill="#A69B92" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">webhook retry race</text>
+
+  <text x="662" y="258" fill="#E08A67" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">✓</text>
+  <text x="682" y="258" fill="#FAF7F2" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">compiled 1-page brief</text>
+  <text x="850" y="258" fill="#A69B92" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">(stripe_rfc, 78ms)</text>
+
+  <text x="662" y="284" fill="#E08A67" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">✓</text>
+  <text x="682" y="284" fill="#FAF7F2" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">staged 82-word draft</text>
+  <text x="850" y="284" fill="#A69B92" font-family="'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">· 0 lint warnings</text>
+</svg>
