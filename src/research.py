@@ -28,6 +28,7 @@ from src.intelligence.extractor import CompanyProfile, Extractor
 from src.intelligence.scraper import ScrapedPage, strip_hidden_dom
 from src.net_safety import UnsafeURLError, safe_get
 from src.profile import Profile
+from src.providers import scrape_via_provider, search_via_provider
 from src.utils import display_name, registered_domain, strip_markdown
 
 log = logging.getLogger(__name__)
@@ -285,6 +286,7 @@ class LiveIntelCollector:
 
         candidates = discovered_tech + [base.rstrip("/") + p for p in _TECH_PATHS]
         checked: set[str] = set()
+        scraper_prov = getattr(self.settings, "scraper_provider", "http")
         for target in candidates:
             if len(intel.tech_pages) >= 3:
                 break
@@ -292,6 +294,22 @@ class LiveIntelCollector:
             if norm in checked or target in seen_pages:
                 continue
             checked.add(norm)
+            if scraper_prov in ("firecrawl", "jina"):
+                try:
+                    md_res = scrape_via_provider(
+                        target,
+                        scraper_prov,
+                        firecrawl_api_key=getattr(self.settings, "firecrawl_api_key", ""),
+                        jina_api_key=getattr(self.settings, "jina_api_key", ""),
+                        client=self.client,
+                        timeout=min(self.settings.http_timeout, 8.0),
+                    )
+                    if md_res is not None and len(md_res.markdown) >= 120:
+                        raw_html_blobs.append(md_res.markdown)
+                        intel.tech_pages.append((md_res.url, md_res.markdown[:2200]))
+                        continue
+                except (UnsafeURLError, ValueError):
+                    continue
             try:
                 resp = safe_get(self.client, target)
                 if resp.status_code != 200 or "html" not in resp.headers.get("content-type", "").lower():
@@ -321,7 +339,22 @@ class LiveIntelCollector:
             self._populate_github(gh_owners[0], intel)
 
         self._populate_hn(domain, company_name, intel)
-        self._populate_news(domain, company_name, intel)
+        search_prov = getattr(self.settings, "search_provider", "default")
+        if search_prov in ("tavily", "serpapi"):
+            hits = search_via_provider(
+                f'"{domain}" OR "{company_name}" engineering changelog funding',
+                search_prov,
+                tavily_api_key=getattr(self.settings, "tavily_api_key", ""),
+                serpapi_api_key=getattr(self.settings, "serpapi_api_key", ""),
+                client=self.client,
+                timeout=min(self.settings.http_timeout, 8.0),
+            )
+            if hits:
+                intel.news_items.extend(h.as_bullet() for h in hits)
+            else:
+                self._populate_news(domain, company_name, intel)
+        else:
+            self._populate_news(domain, company_name, intel)
         return intel
 
     def _search_github_org(self, domain: str, company_name: str) -> list[str]:

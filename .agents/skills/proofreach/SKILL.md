@@ -12,7 +12,7 @@ license: MIT
 compatibility: Claude Code, Cursor, Codex, Antigravity, Windsurf, OpenCode
 metadata:
   author: Sreejesh06
-  version: "0.3.0"
+  version: "1.0.0"
 ---
 
 # Proofreach Agent Skill (`npx skills add Sreejesh06/proofreach`)

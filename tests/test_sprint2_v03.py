@@ -535,7 +535,8 @@ def test_sprint2_ux_and_bug_hunter_regressions(tmp_path: Path, monkeypatch: pyte
     runner = CliRunner()
     for subcmd in ("run", "target", "research"):
         help_res = runner.invoke(cli_main.app, [subcmd, "--help"])
-        assert help_res.exit_code == 0 and "--lowercase" in help_res.output
+        plain_help = __import__("re").sub(r"\x1b\[[0-9;]*m", "", help_res.output)
+        assert help_res.exit_code == 0 and "--lowercase" in plain_help
 
     # 5. Studio whitespace founder, malformed `flaws_and_gaps: [""]`, `?download=1`, `note` sync & `oss-first-pr` lint (`#69.4`, `#73.2`, `#73.5`)
     db = Database(fake_settings.db_path)

@@ -41,6 +41,7 @@ from src.playbooks import (
     validate_playbook_draft,
 )
 from src.profile import PROFILE_PATH, Profile, ProfileError, load_profile
+from src.providers import build_scraper_adapter, validate_scraper_provider, validate_search_provider
 from src.research import CompanyResearch, LiveIntelCollector
 from src.sourcing.yc_directory import yc_founders
 from src.tiny_fix import scan_tiny_fixes
@@ -159,19 +160,29 @@ def discover_startups(
 
 
 @mcp.tool(description="Harvest SSRF-safe website text, /docs subpages, GitHub repos/issues, HN threads, open roles, and contact email for a startup URL.")
-def inspect_company_signals(url: str) -> dict[str, Any]:
+def inspect_company_signals(url: str, scraper: str = "", search: str = "") -> dict[str, Any]:
     """Deterministically collect public technical signals and candidate profile context (0 LLM spend)."""
     cfg = get_settings()
+    updates: dict[str, Any] = {}
     try:
+        if scraper.strip():
+            updates["scraper_provider"] = validate_scraper_provider(scraper)
+        if search.strip():
+            updates["search_provider"] = validate_search_provider(search)
+        if updates:
+            cfg = cfg.model_copy(update=updates)
         norm_url = normalize_url(url)
         dom = domain_of(norm_url)
     except ValueError as exc:
         return {"status": "error", "error": str(exc)}
 
-    scraper = Scraper(cfg)
+    base_scraper = Scraper(cfg)
     try:
-        page = scraper.fetch(norm_url)
-    except ScrapeError as exc:
+        if cfg.scraper_provider in ("firecrawl", "jina"):
+            page = build_scraper_adapter(cfg.scraper_provider, cfg, fallback=base_scraper).fetch_page(norm_url)
+        else:
+            page = base_scraper.fetch(norm_url)
+    except (ScrapeError, ValueError) as exc:
         return {"status": "error", "domain": dom, "error": str(exc)}
 
     collector = LiveIntelCollector(cfg)

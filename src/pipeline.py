@@ -24,6 +24,7 @@ from src.outreach.generator import EmailDraft, LinkedInText, company_text, gener
 from src.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
 from src.playbooks import apply_playbook_postprocess, enforce_playbook_gate
 from src.profile import load_profile
+from src.providers import build_scraper_adapter
 from src.research import CompanyResearch, CompanyResearcher
 from src.sourcing.base import BaseSourcingProvider, Lead, parse_preferences, region_rank
 from src.sourcing.hacker_news import HackerNewsProvider
@@ -252,7 +253,11 @@ class Pipeline:
 
         try:
             with trace.timed("scrape"):
-                page = self.scraper.fetch(url)
+                s_prov = getattr(self.settings, "scraper_provider", "http")
+                if s_prov in ("firecrawl", "jina"):
+                    page = build_scraper_adapter(s_prov, self.settings, fallback=self.scraper).fetch_page(url)
+                else:
+                    page = self.scraper.fetch(url)
         except ScrapeError as exc:
             # Fix seedreach #80: transient HTTP/timeout failures return retryable "error", NEVER permanent skip!
             if getattr(exc, "permanent", False):
@@ -543,7 +548,11 @@ class Pipeline:
 
         url = normalize_url(url)
         domain = domain_of(url)
-        page = self.scraper.fetch(url)
+        s_prov = getattr(self.settings, "scraper_provider", "http")
+        if s_prov in ("firecrawl", "jina"):
+            page = build_scraper_adapter(s_prov, self.settings, fallback=self.scraper).fetch_page(url)
+        else:
+            page = self.scraper.fetch(url)
         company = self.extractor.extract(page)
         if name_in_text(company.founder_first_name, company.founder_last_name, page.text) is False:
             company = company.model_copy(update={"founder_first_name": None, "founder_last_name": None})
