@@ -16,6 +16,7 @@ from src.net_safety import safe_get
 from src.pdf_renderer import ThemeName
 from src.profile import PROFILE_PATH, Profile, ProfileError, load_profile
 from src.research import LiveIntelCollector, audit_conversational_email, find_slop_violations
+from src.slop_guard import detect_slop
 from src.utils import domain_of, normalize_url
 
 PlaybookMode = Literal["internship", "freelance-audit", "oss-first-pr", "hackathon-sponsor"]
@@ -161,6 +162,7 @@ def validate_playbook_draft(
         required_keywords=spec.required_ask_keywords,
     )
     slop_hits = sorted(set(find_slop_violations(subject) + find_slop_violations(body)))
+    slop_findings = [f.to_dict() for f in detect_slop(f"{subject}\n\n{body}", context="short")]
     wc = len(body.split())
 
     hints: list[str] = []
@@ -169,13 +171,19 @@ def validate_playbook_draft(
     elif wc < spec.min_words:
         hints.append(f"Add concrete technical context ({wc}w < {spec.min_words}w minimum).")
     if slop_hits:
-        hints.append(f"Remove AI-slop phrase(s): {', '.join(slop_hits)} and replace with a concrete repo/issue fact.")
+        hints.append(f"Cut banned phrase(s): {', '.join(slop_hits)} and state a concrete repo, metric, or issue fact.")
+    seen_fixes: set[str] = set()
+    for finding in slop_findings:
+        pat = finding["pattern"]
+        if pat not in {"banned_words", "em_dash_overuse"} and pat not in seen_fixes:
+            seen_fixes.add(pat)
+            hints.append(f"[{pat}] {finding['fix']}")
     if "markdown_chars" in violations:
-        hints.append("Strip markdown symbols (*, #, `) — cold emails must be pure plain text.")
+        hints.append("Strip markdown symbols (*, #, `) - cold emails must be plain text.")
     if "em_or_en_dash" in violations:
-        hints.append("Replace em/en-dashes (—/–) with plain ASCII hyphens (-).")
+        hints.append("Replace em/en-dashes with commas, periods, or plain ASCII hyphens (-).")
     if "missing_call_cta" in violations:
-        hints.append("End with a low-friction 15-min call or permissionless PDF offer.")
+        hints.append("End with a plain 15-min call ask or offer to send the 1-page PDF.")
     if "missing_role_or_mode_ask" in violations:
         hints.append(f"Include a clear ask matching mode '{spec.mode}' ({', '.join(spec.required_ask_keywords[:3])}).")
 
@@ -186,6 +194,7 @@ def validate_playbook_draft(
         "target_max_words": effective_max,
         "violations": violations,
         "slop_hits": slop_hits,
+        "slop_findings": slop_findings,
         "fix_hint": " ".join(hints) if hints else "Draft passes all anti-slop and mobile-skim checks.",
     }
 
@@ -247,7 +256,7 @@ def build_call_prep_battlecard(
         except ValueError:
             research_dict = {}
     if not pitched_subject:
-        pitched_subject = str(research_dict.get("email_subject") or f"Engineering note — {company_name}")
+        pitched_subject = str(research_dict.get("email_subject") or f"{company_name} engineering note")
 
     # 1. Memory Recall ("What You Pitched Them")
     recall: list[str] = []
@@ -319,36 +328,36 @@ def build_call_prep_battlecard(
         or (intel.github_open_issues[0] if intel.github_open_issues else f"a scoped reliability or SDK improvement on {company_name}")
     )
     trial_close = (
-        f"\"Before we wrap — rather than a generic take-home, I'd love to ship a scoped 48-hour PR or prototype "
-        f"around ({wedge_focus[:110]}) so you can judge my code directly in review. Does that sound useful?\""
+        f"\"Before we wrap, instead of a generic take-home, I'd be glad to ship a scoped 48-hour PR or prototype "
+        f"around ({wedge_focus[:110]}) so you can review my code directly. Would that be useful?\""
     )
 
     reply_block = f"\n- **Founder Reply Context:** \"{reply_text.strip()}\"" if reply_text.strip() else ""
     questions_list = list(research_dict.get("call_questions") or [
-        f"What is the highest-leverage bottleneck on {company_name}'s roadmap over the next 30 days?",
+        f"Which bottleneck on {company_name}'s roadmap is slowing deploys or customers down most this month?",
         "How does your team test and roll out changes across your core pipeline today?",
-        "What would make an incoming engineer an obvious win in Week 2?",
+        "What would make an incoming engineer a clear help by Week 2?",
     ])
 
     md_lines = [
-        f"# 15-Minute Founder Call Battlecard — {company_name} (`{dom}`)",
+        f"# 15-Minute Founder Call Prep: {company_name} (`{dom}`)",
         "",
         f"- **Founder / Contact:** {founder_name}",
         f"- **Original Outreach:** `{pitched_subject}` (sent/staged: `{sent_at}`){reply_block}",
         "",
-        "## 1. Memory Recall (What You Pitched Them)",
+        "## 1. What You Pitched",
         *[f"- {item}" for item in recall],
         "",
-        "## 2. Delta Intelligence (Live Signals & Recent Activity)",
+        "## 2. What Changed Since You Wrote",
         *[f"- {item}" for item in deltas],
         "",
-        "## 3. 'Grill-Me' Defense Matrix (Know Your Own Code Cold)",
+        "## 3. Know Your Own Code Cold",
         *[f"- {item}" for item in defense],
         "",
-        "## 4. Sharp Architecture Questions to Ask",
+        "## 4. Questions Worth Asking",
         *[f"{i}. {q}" for i, q in enumerate(questions_list[:4], 1)],
         "",
-        "## 5. Close the 48-Hour Trial Task (Last 2 Minutes)",
+        "## 5. Closing on a 48-Hour Trial PR",
         trial_close,
         "",
     ]

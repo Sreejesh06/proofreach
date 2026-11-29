@@ -22,6 +22,7 @@ from src.pdf_renderer import THEMES, build_typst_payload, render_teardown_pdf, s
 from src.playbooks import validate_playbook_draft
 from src.profile import PROFILE_PATH, Profile, ProfileError, load_profile
 from src.research import CompanyResearch, SLOP_PATTERNS
+from src.slop_guard import CLIENT_SLOP_RULES
 from src.utils import strip_markdown
 
 log = logging.getLogger(__name__)
@@ -250,6 +251,7 @@ def _render_studio_html(
         {
             "companies": companies,
             "slopPatterns": list(SLOP_PATTERNS),
+            "slopRules": CLIENT_SLOP_RULES,
             "themes": list(THEMES),
         }
     )
@@ -505,15 +507,15 @@ def _render_studio_html(
         <div id="queueContainer" class="queue-list"></div>
       </section>
 
-      <section class="pane" aria-label="Draft Co-Creation">
+      <section class="pane" aria-label="Draft Editor">
         <div class="pane-header">
-          <span>DRAFT CO-CREATION</span>
+          <span>DRAFT EDITOR</span>
           <span><kbd>e</kbd> edit · <kbd>Esc</kbd> blur</span>
         </div>
         <div class="editor-scroll">
           <div>
-            <label class="field-lbl" for="noteInput">Your 1-Line Observation (IKEA Anchor — 2x Reply Rate)</label>
-            <input id="noteInput" class="pr-input" type="text" placeholder="What caught your eye trying their docs, CLI, or repo?" />
+            <label class="field-lbl" for="noteInput">Your 1-line note (what you noticed in their product, docs, or repo)</label>
+            <input id="noteInput" class="pr-input" type="text" placeholder="e.g. reproduced retry race in python sdk issue 142 on macOS" />
           </div>
           <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;">
             <div>
@@ -522,20 +524,21 @@ def _render_studio_html(
             </div>
             <div>
               <label class="field-lbl" for="subjectInput">Subject</label>
-              <input id="subjectInput" class="pr-input" type="text" placeholder="Concise technical subject" />
+              <input id="subjectInput" class="pr-input" type="text" placeholder="Short, concrete technical subject" />
             </div>
           </div>
           <div style="display:flex;flex-direction:column;flex:1;">
-            <label class="field-lbl" for="bodyInput">Touch #1 Plain-Text Body (Target: 70–95 words)</label>
+            <label class="field-lbl" for="bodyInput">Touch #1 Plain-Text Body (70-95 words)</label>
             <textarea id="bodyInput" class="pr-textarea"></textarea>
           </div>
           <div id="densityHint" style="font-size:11.5px;color:var(--pr-amber-fg);display:none;">
-            Tip: Split long paragraph with a blank line for iPhone readability.
+            Long paragraph (>280 chars): add a blank line so it skims cleanly on a phone.
           </div>
+          <div id="slopFixHint" style="font-size:11.5px;color:var(--pr-rose-fg);display:none;"></div>
           <div class="meter-bar">
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <span id="wordMeterBadge" class="pill pill-emerald tabular">0w</span>
-              <span id="slopMeterBadge" class="pill pill-emerald">✓ Zero-Slop Verified</span>
+              <span id="slopMeterBadge" class="pill pill-emerald">0 slop patterns flagged</span>
             </div>
             <div style="display:flex;gap:8px;align-items:center;">
               <span id="saveStatus" class="mono" style="font-size:11.5px;color:var(--pr-ink-muted);"></span>
@@ -582,7 +585,11 @@ def _render_studio_html(
   <script nonce="{csp_nonce}">
     const STATE = {state_json};
     const CSRF = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-    const SLOP_REGEXES = STATE.slopPatterns.map((p) => new RegExp(p, 'i'));
+    const SLOP_RULES = (STATE.slopRules || []).map((r) => ({{
+      pattern: r.pattern,
+      rx: new RegExp(r.regex, r.flags === undefined ? 'i' : r.flags),
+      fix: r.fix
+    }}));
     let activeIdx = 0;
 
     const queueContainer = document.getElementById('queueContainer');
@@ -592,6 +599,7 @@ def _render_studio_html(
     const bodyInput = document.getElementById('bodyInput');
     const wordMeterBadge = document.getElementById('wordMeterBadge');
     const slopMeterBadge = document.getElementById('slopMeterBadge');
+    const slopFixHint = document.getElementById('slopFixHint');
     const densityHint = document.getElementById('densityHint');
     const sendWindowText = document.getElementById('sendWindowText');
     const compileLatencyBadge = document.getElementById('compileLatencyBadge');
@@ -613,36 +621,59 @@ def _render_studio_html(
       wordMeterBadge.className = 'pill tabular ';
       if (words < 35) {{
         wordMeterBadge.className += 'pill-amber';
-        wordMeterBadge.textContent = words + 'w — Draft Brief (aim 70–95w)';
+        wordMeterBadge.textContent = words + 'w · too short (aim for 70-95w)';
       }} else if (words < 70) {{
         wordMeterBadge.className += 'pill-cobalt';
-        wordMeterBadge.textContent = words + 'w — Crisp Short Skim';
+        wordMeterBadge.textContent = words + 'w · short read';
       }} else if (words <= 95) {{
         wordMeterBadge.className += 'pill-emerald';
-        wordMeterBadge.textContent = words + 'w — Optimal Mobile Skim';
+        wordMeterBadge.textContent = words + 'w · fits one phone screen';
       }} else if (words <= 115) {{
         wordMeterBadge.className += 'pill-amber';
-        wordMeterBadge.textContent = words + 'w — Slightly Long (aim <=95w)';
+        wordMeterBadge.textContent = words + 'w · slightly long (aim <=95w)';
       }} else {{
         wordMeterBadge.className += 'pill-rose';
-        wordMeterBadge.textContent = words + 'w — Mobile Scroll Risk (trim ' + (words - 95) + 'w)';
+        wordMeterBadge.textContent = words + 'w · trim ' + (words - 95) + 'w for mobile';
       }}
 
-      const combined = (subj + ' ' + body).replace(/https?:\\/\\/\\S+/gi, ' ');
-      let hit = '';
-      for (const rx of SLOP_REGEXES) {{
-        const m = combined.match(rx);
-        if (m) {{ hit = m[0]; break; }}
+      const combined = (subj + '\\n' + body)
+        .slice(0, 4096)
+        .replace(/https?:\\/\\/\\S+/gi, ' url ')
+        .replace(/(?<![a-z0-9.-])(?:[a-z0-9-]{1,38}\\.){1,3}(?:com|io|dev|ai|xyz|so|app|co|org|net|sh|me|edu|in|uk|tech|cloud|gg)\\b(?:\\/[A-Za-z0-9_./~%+-]{1,120})?/gi, ' url ')
+        .replace(/[\\u2018\\u2019]/g, "'");
+      let hitPattern = '';
+      let hitText = '';
+      let hitFix = '';
+      for (const rule of SLOP_RULES) {{
+        const m = combined.match(rule.rx);
+        if (m) {{
+          hitPattern = rule.pattern;
+          hitText = m[0].trim().slice(0, 32);
+          hitFix = rule.fix;
+          break;
+        }}
       }}
-      if (!hit && /[*#`]/.test(combined)) hit = 'markdown (*#`)';
-      if (!hit && /[\\u2014\\u2013]/.test(combined)) hit = 'em-dash';
+      if (!hitPattern && /[*#`]/.test(combined)) {{
+        hitPattern = 'markdown_chars';
+        hitText = '* # `';
+        hitFix = 'Strip markdown symbols so the email sends as plain text.';
+      }}
+      if (!hitPattern && /[\\u2014\\u2013]/.test(combined)) {{
+        hitPattern = 'em_dash_overuse';
+        hitText = '—';
+        hitFix = 'Use zero em/en dashes in short emails; use commas, periods, or hyphens.';
+      }}
 
-      if (hit) {{
+      if (hitPattern) {{
         slopMeterBadge.className = 'pill pill-rose';
-        slopMeterBadge.textContent = '⚠ Slop Detected: ' + hit;
+        slopMeterBadge.textContent = hitPattern + ': "' + hitText + '"';
+        slopFixHint.textContent = hitPattern + ': "' + hitText + '" -> ' + hitFix;
+        slopFixHint.style.display = 'block';
       }} else {{
         slopMeterBadge.className = 'pill pill-emerald';
-        slopMeterBadge.textContent = '✓ Zero-Slop Verified';
+        slopMeterBadge.textContent = '0 slop patterns flagged';
+        slopFixHint.textContent = '';
+        slopFixHint.style.display = 'none';
       }}
 
       const paras = body.split(/\\n\\s*\\n/);

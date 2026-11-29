@@ -43,6 +43,7 @@ from src.playbooks import (
 from src.profile import PROFILE_PATH, Profile, ProfileError, load_profile
 from src.providers import build_scraper_adapter, validate_scraper_provider, validate_search_provider
 from src.research import CompanyResearch, LiveIntelCollector
+from src.slop_guard import SlopContext, detect_slop, format_slop_report
 from src.sourcing.yc_directory import yc_founders
 from src.tiny_fix import scan_tiny_fixes
 from src.utils import domain_of, normalize_url, strip_markdown
@@ -626,10 +627,33 @@ def sync_crm(
     return {"status": "error", "error": f"Unknown CRM action {action!r}"}
 
 
+@mcp.tool(description="Scan a draft string for `no-ai-slop` patterns (banned words, binary contrasts, throat-clearing, colon reveals, superficial -ing, em-dash overuse) without rewriting or scoring.")
+def detect_ai_slop(
+    text: str,
+    context: SlopContext = "auto",
+) -> dict[str, Any]:
+    """Run linear-time `no-ai-slop` Detect Mode on `text` (never reads filesystem paths)."""
+    clean_ctx = (context or "auto").strip().lower()
+    if clean_ctx not in ("auto", "short", "document"):
+        return {
+            "status": "error",
+            "error": f"Invalid context {context!r}. Choose 'auto', 'short', or 'document'.",
+        }
+    findings = detect_slop(text or "", context=clean_ctx)  # type: ignore[arg-type]
+    return {
+        "status": "ok",
+        "clean": len(findings) == 0,
+        "finding_count": len(findings),
+        "patterns": sorted({f.pattern for f in findings}),
+        "findings": [f.to_dict() for f in findings],
+        "report": format_slop_report(findings),
+    }
+
+
 def main(argv: Optional[Sequence[str]] = None) -> None:
     parser = argparse.ArgumentParser(
         prog="proofreach-mcp",
-        description="Proofreach 6-tool Model Context Protocol (MCP) server over stdio.",
+        description="Proofreach 7-tool Model Context Protocol (MCP) server over stdio.",
     )
     parser.add_argument(
         "--transport",

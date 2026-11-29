@@ -2,21 +2,28 @@
 
 All notable changes to `proofreach` are documented in this file.
 
+## [1.1.0] - 2026-11-29
+
+### Added
+- **`no-ai-slop` Pattern Engine (`src/slop_guard.py`, `.agents/skills/no-ai-slop/`):** Bundled Peter Yang's MIT-licensed `no-ai-slop` skill (`SKILL.md`, `eval.md`, `LICENSE`) and added linear-time (`O(N)`, ReDoS-safe) detectors for 19 prose and formatting patterns (`banned_words`, `empty_phrases`, `empty_adverbs`, `throat_clearing`, `faux_insight`, `binary_contrast`, `negative_listing`, `colon_reveal`, `superficial_ing`, `importance_puffery`, `interpretive_metadiscourse`, `weasel_attribution`, `fake_strong_verbs`, `rhetorical_setup`, `dramatic_fragment`, `summary_ending`, `emoji_heading`, `decorative_bold`, and `em_dash_overuse`), ignoring fenced code blocks and URLs while preserving natural human phrasing (`"I think"`, `"maybe"`).
+- **CLI & MCP Slop Auditing (`main.py check-slop`, `src/mcp_server.py`):** Added `proofreach check-slop <path_or_text>` (`--context auto|short|document`, `--json`) and the 7th MCP tool `detect_ai_slop`, plus structured `slop_findings` in `draft_outreach_email` and live named-pattern feedback in `proofreach studio`.
+- **Humanized Research & Playbook Prompts (`src/research.py`, `src/playbooks.py`, `src/outreach/generator.py`):** Rewrote drafting prompts and call-prep sheets around concrete mechanisms, active verbs, and the portability test.
+
 ## [1.0.0] - 2026-11-29
 
 ### Added
-- **Ecosystem Provider Adapters (`src/providers.py`, `src/config.py`, `.env.example`):** Optional pluggable `--scraper http|firecrawl|jina` and `--search default|hn|tavily|serpapi` adapters with pre-call SSRF validation, hidden DOM/comment prompt-injection stripping, `api_key=` / `Bearer` log redaction, and seamless zero-key fallback to built-in HTTP, HN Algolia, and RSS harvesters.
+- **Ecosystem Provider Adapters (`src/providers.py`, `src/config.py`, `.env.example`):** Optional pluggable `--scraper http|firecrawl|jina` and `--search default|hn|tavily|serpapi` adapters with pre-call SSRF validation, hidden DOM/comment prompt-injection stripping, `api_key=` / `Bearer` log redaction, and automatic zero-key fallback to built-in HTTP, HN Algolia, and RSS harvesters.
 - **Installable Console Entrypoints (`pyproject.toml`):** Full PEP 621 / `setuptools` packaging exposing `proofreach` (`uv tool install proofreach`) and `proofreach-mcp` (`uvx --from proofreach proofreach-mcp`) with bundled `src/themes/*.typ` package data.
 - **GitHub Actions CI Matrix (`.github/workflows/ci.yml`):** Automated verification across Python 3.11 and 3.13 covering editable installation, `proofreach --help`, `proofreach-mcp --help`, zero-identity-leak source checks, and the full offline `pytest` suite.
-- **Open-Source Sustainability & Launch Kit (`.github/FUNDING.yml`, `docs/SPONSORING.md`, `docs/LAUNCH_KIT.md`, `README.md`):** Conversion-engineered `v1.0.0` documentation with responsive dark/light `<picture>` SVG brand assets, architecture diagram, demo preview GIF, ecosystem sponsor tiers, and multi-channel launch kit.
+- **Open-Source Sustainability & Launch Kit (`.github/FUNDING.yml`, `docs/SPONSORING.md`, `docs/LAUNCH_KIT.md`, `README.md`):** Updated `v1.0.0` documentation with responsive dark/light `<picture>` SVG brand assets, architecture diagram, demo preview GIF, ecosystem sponsor tiers, and multi-channel launch kit.
 
 ## [0.3.0] - 2026-11-29
 
 ### Added
-- **Coding-Agent Skill & 6-Tool MCP Server (`.agents/skills/proofreach/SKILL.md`, `src/mcp_server.py`):** `npx skills add Sreejesh06/proofreach` Agent Skill + `proofreach-mcp` stdio server (`mcp 1.x` & `2.x` compatible) exposing `discover_startups`, `inspect_company_signals`, `find_tiny_fixes`, `generate_teardown_pdf`, self-correcting `draft_outreach_email`, and `sync_crm` for zero-API-key workflows inside Claude Code, Cursor, Codex, and Antigravity.
+- **Coding-Agent Skill & MCP Server (`.agents/skills/proofreach/SKILL.md`, `src/mcp_server.py`):** `npx skills add Sreejesh06/proofreach` Agent Skill + `proofreach-mcp` stdio server (`mcp 1.x` & `2.x` compatible) exposing `discover_startups`, `inspect_company_signals`, `find_tiny_fixes`, `generate_teardown_pdf`, self-correcting `draft_outreach_email`, and `sync_crm` for zero-API-key workflows inside Claude Code, Cursor, Codex, and Antigravity.
 - **"Ship a Tiny Fix First" Scanner (`src/tiny_fix.py`, `main.py tiny-fix`):** Deterministic SSRF-safe scanner finding unclaimed open GitHub issues (`0` open cross-referenced PRs), broken `/docs` & `README` `404`/`410` links, and stale PyPI/npm package pins -> local `fixes/<slug>/PATCH_BRIEF.md`.
-- **4 Persona Playbooks & 15-Min Call Battlecard (`src/playbooks.py`, `main.py prep`):** `--mode internship | freelance-audit | oss-first-pr | hackathon-sponsor` (hard-gating `oss-first-pr` behind `--pr-url https://github.com/<org>/<repo>/pull/<N>` + automatic AI-usage disclosure footer) and `python main.py prep <domain>` founder call battlecards.
-- **Internshala Job-Alert Parser (`src/sourcing/job_alerts.py` — `#82`):** Parses Internshala internship/job alert emails with tracking query stripping and `Work From Home -> Remote` normalization.
+- **4 Persona Playbooks & 15-Min Call Battlecard (`src/playbooks.py`, `main.py prep`):** `--mode internship | freelance-audit | oss-first-pr | hackathon-sponsor` (hard-gating `oss-first-pr` behind `--pr-url https://github.com/<org>/<repo>/pull/<N>` + automatic AI-usage disclosure footer) and `python main.py prep <domain>` founder call prep sheets.
+- **Internshala Job-Alert Parser (`src/sourcing/job_alerts.py`, `#82`):** Parses Internshala internship/job alert emails with tracking query stripping and `Work From Home -> Remote` normalization.
 - **Localhost 3-Zone Triage Studio (`src/studio.py`, `main.py studio`):** Zero-build web UI bound strictly to `127.0.0.1:7842` with DNS-rebinding `Host` guard, `Origin` + `hmac.compare_digest` CSRF protection, strict CSP nonces, dark/light `@design-systems` styling, live word-count & anti-slop meters, 4-theme embedded PDF switcher, focus-safe keyboard shortcuts (`j`/`k`/`t`/`o`/`e`/`Esc`), and 1-click `[Open in Gmail Compose ↗]`.
 
 ## [0.2.0] - 2026-11-29

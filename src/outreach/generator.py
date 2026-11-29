@@ -1,11 +1,11 @@
-"""Draft a plain-text cold email whose project matches the company's domain, and its one follow-up.
+"""Draft a plain-text cold email matching shipped projects to a startup's engineering work, plus one follow-up.
 
 Three styles, chosen by `email_style` in profile.json:
-  short             greeting, the opener, who you are, one project, one ask, two links: ~80-120 words
-  long              every section: role pitch, all matching projects, experience, stack, closing, all links
-  bespoke (default) company-specific structure & flaw-aligned pitch generated from live research, pushing for a call
+  short             greeting, opener, who you are, one project, one ask, two links: ~80-120 words
+  long              every section: role pitch, matching projects, experience, stack, closing, all links
+  bespoke (default) grounded in live repo/docs signals and `no-ai-slop` direct prose, ending with a clear call ask
 When `voice == "lowercase"` or `lowercase: true` is set in profile.json, all prose, subjects, follow-ups and LinkedIn
-notes are lowercased (while keeping case-sensitive URL paths intact) with typographic slop stripped.
+notes are lowercased (while keeping case-sensitive URL paths intact) with markdown and dash clutter stripped.
 """
 
 from __future__ import annotations
