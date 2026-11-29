@@ -20,8 +20,8 @@ import httpx
 
 from src.config import Settings
 from src.enrichment.job_boards import board_urls_in, find_boards
-from src.intelligence.scraper import ScrapedPage, Scraper
-from src.net_safety import assert_safe_http_url
+from src.intelligence.scraper import ScrapeError, ScrapedPage, Scraper
+from src.net_safety import UnsafeURLError, assert_safe_http_url
 from src.utils import domain_of
 
 log = logging.getLogger(__name__)
@@ -37,6 +37,7 @@ JINA_READER_PREFIX = "https://r.jina.ai/"
 TAVILY_SEARCH_URL = "https://api.tavily.com/search"
 SERPAPI_SEARCH_URL = "https://serpapi.com/search.json"
 
+MIN_SCRAPE_CHARS = 80
 MAX_SCRAPE_CHARS = 12_000
 MAX_SNIPPET_CHARS = 280
 
@@ -165,7 +166,7 @@ def scrape_via_provider(
             md = _clean_text(str(data.get("markdown") or ""), MAX_SCRAPE_CHARS)
             meta = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
             title = _clean_text(str(meta.get("title") or ""), 200)
-            return ScrapedMarkdown(safe_url, title, md, "firecrawl") if md else None
+            return ScrapedMarkdown(safe_url, title, md, "firecrawl") if len(md) >= MIN_SCRAPE_CHARS else None
 
         if prov == "jina":
             headers = {"Accept": "application/json", "X-Return-Format": "markdown"}
@@ -185,7 +186,7 @@ def scrape_via_provider(
                 data = {}
             md = _clean_text(str(data.get("content") or resp.text), MAX_SCRAPE_CHARS)
             title = _clean_text(str(data.get("title") or ""), 200)
-            return ScrapedMarkdown(safe_url, title, md, "jina") if md else None
+            return ScrapedMarkdown(safe_url, title, md, "jina") if len(md) >= MIN_SCRAPE_CHARS else None
     except (httpx.HTTPError, ValueError) as exc:
         log.warning(
             "Provider %s scrape failed for %s (%s); falling back to HTTP.",
@@ -304,14 +305,17 @@ class _EcosystemScraperAdapter:
         self.client = client
 
     def fetch_page(self, url: str) -> ScrapedPage:
-        res = scrape_via_provider(
-            url,
-            self.name,
-            firecrawl_api_key=self.settings.firecrawl_api_key,
-            jina_api_key=self.settings.jina_api_key,
-            client=self.client,
-            timeout=self.settings.http_timeout,
-        )
+        try:
+            res = scrape_via_provider(
+                url,
+                self.name,
+                firecrawl_api_key=self.settings.firecrawl_api_key,
+                jina_api_key=self.settings.jina_api_key,
+                client=self.client,
+                timeout=self.settings.http_timeout,
+            )
+        except (UnsafeURLError, ValueError) as exc:
+            raise ScrapeError(f"{url}: {exc}", permanent=True) from exc
         if res is None:
             return self.fallback.fetch(url)
         mailtos = sorted({m.lower() for m in _MAILTO_RE.findall(res.markdown)})
