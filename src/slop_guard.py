@@ -100,7 +100,7 @@ def _compile_rules() -> tuple[_PatternRule, ...]:
     )
     binary_contrast_pat = (
         r"(?:"
-        r"\b(?:this|it|that)\s+(?:is\s+not|isn't)\s+(?:just\s+)?[^.!?\n]{1,60}[.,;]\s*(?:it(?:'s|\s+is)|this\s+is|that(?:'s|\s+is))\b|"
+        r"\b(?:(?:this|it|that)\s+(?:is\s+not|isn't)|(?:it's|that's)\s+not)\s+(?:just\s+)?[^.!?\n]{1,60}[.,;]\s*(?:it(?:'s|\s+is)|this\s+is|that(?:'s|\s+is))\b|"
         r"\bthe\s+(?:question|problem|issue|goal|point)\s+(?:is\s+not|isn't)\s+[^.!?\n]{1,60}[.,;]\s*it(?:'s|\s+is)\b|"
         r"\bit(?:'s|\s+is)\s+not\s+just\s+[^.!?\n]{1,50}(?:[,;]\s*it(?:'s|\s+is)|\s+[-—]\s*it(?:'s|\s+is)|\s+but)\b|"
         r"\bnot\s+about\s+[^.!?\n]{1,45}[,;.]\s*(?:it(?:'s|\s+is)\s+about)\b"
@@ -199,7 +199,7 @@ def _compile_rules() -> tuple[_PatternRule, ...]:
             "binary_contrast",
             binary_contrast_pat,
             "State what it IS directly instead of framing a 'not X, it's Y' contrast.",
-            ("is not ", "isn't ", "not just ", "not about "),
+            ("is not ", "isn't ", "it's not ", "that's not ", "not just ", "not about "),
         ),
         (
             "negative_listing",
@@ -303,6 +303,8 @@ def _mask_code_and_urls(line: str) -> str:
     masked = _INLINE_CODE_RE.sub(" code ", line) if "`" in line else line
     if "://" in masked or ".com/" in masked.lower():
         masked = _URL_RE.sub(" url ", masked)
+    if "\u2018" in masked or "\u2019" in masked:
+        masked = masked.replace("\u2018", "'").replace("\u2019", "'")
     return masked
 
 

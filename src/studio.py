@@ -636,7 +636,7 @@ def _render_studio_html(
         wordMeterBadge.textContent = words + 'w · trim ' + (words - 95) + 'w for mobile';
       }}
 
-      const combined = (subj + '\\n' + body).slice(0, 4096).replace(/https?:\\/\\/\\S+/gi, ' url ');
+      const combined = (subj + '\\n' + body).slice(0, 4096).replace(/https?:\\/\\/\\S+/gi, ' url ').replace(/[\\u2018\\u2019]/g, "'");
       let hitPattern = '';
       let hitText = '';
       let hitFix = '';
