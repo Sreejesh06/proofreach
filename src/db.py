@@ -107,6 +107,16 @@ MIGRATIONS: tuple[tuple[str, ...], ...] = (
         "ALTER TABLE companies ADD COLUMN research_doc_url TEXT",
         "ALTER TABLE companies ADD COLUMN research_json TEXT",
     ),
+    # 7. v0.2/v0.3 proof artifacts, playbook mode, theme, edited draft text & permanent do_not_contact guard
+    (
+        "ALTER TABLE companies ADD COLUMN pdf_path TEXT",
+        "ALTER TABLE companies ADD COLUMN pdf_theme TEXT",
+        "ALTER TABLE companies ADD COLUMN playbook_mode TEXT DEFAULT 'internship'",
+        "ALTER TABLE companies ADD COLUMN draft_subject TEXT",
+        "ALTER TABLE companies ADD COLUMN draft_body TEXT",
+        "ALTER TABLE companies ADD COLUMN human_note TEXT",
+        "CREATE TABLE IF NOT EXISTS do_not_contact (domain TEXT PRIMARY KEY, reason TEXT, created_at TEXT NOT NULL)",
+    ),
 )
 
 # After the draft, in order. "draft gone" = the draft left Drafts but no sent copy was found (no read access,
@@ -374,6 +384,53 @@ class Database:
         with self._conn() as conn:
             conn.execute("UPDATE companies SET research_doc_url = ?, research_json = ? WHERE domain = ?",
                          (gdoc_url or None, research_json, domain))
+
+    def save_artifact_metadata(
+        self,
+        domain: str,
+        *,
+        pdf_path: str = "",
+        pdf_theme: str = "",
+        playbook_mode: str = "internship",
+        draft_subject: str = "",
+        draft_body: str = "",
+        human_note: str = "",
+    ) -> None:
+        with self._conn() as conn:
+            conn.execute(
+                """
+                UPDATE companies
+                SET pdf_path = COALESCE(NULLIF(?, ''), pdf_path),
+                    pdf_theme = COALESCE(NULLIF(?, ''), pdf_theme),
+                    playbook_mode = COALESCE(NULLIF(?, ''), playbook_mode),
+                    draft_subject = COALESCE(NULLIF(?, ''), draft_subject),
+                    draft_body = COALESCE(NULLIF(?, ''), draft_body),
+                    human_note = COALESCE(NULLIF(?, ''), human_note)
+                WHERE domain = ?
+                """,
+                (pdf_path, pdf_theme, playbook_mode, draft_subject, draft_body, human_note, domain),
+            )
+
+    def drafts_created_since(self, since_iso: str) -> int:
+        """Count drafts created at or after `since_iso` (ISO-8601 UTC timestamp)."""
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) AS n FROM companies WHERE status = 'drafted' AND updated_at >= ?",
+                (since_iso,),
+            ).fetchone()
+        return int(row["n"]) if row else 0
+
+    def is_do_not_contact(self, domain: str) -> bool:
+        with self._conn() as conn:
+            row = conn.execute("SELECT 1 FROM do_not_contact WHERE domain = ?", (domain.lower(),)).fetchone()
+        return row is not None
+
+    def add_do_not_contact(self, domain: str, reason: str = "manual opt-out") -> None:
+        with self._conn() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO do_not_contact (domain, reason, created_at) VALUES (?, ?, ?)",
+                (domain.lower(), reason, _now()),
+            )
 
     def linkedin_texts(self, domain: str = "", limit: int = 10) -> list[sqlite3.Row]:
         """Companies with a LinkedIn note, newest first; one company when `domain` is given."""

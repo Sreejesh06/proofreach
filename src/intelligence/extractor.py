@@ -148,13 +148,19 @@ class Extractor:
                      tool_name: str = TOOL_NAME) -> dict[str, Any]:
         from google.genai import errors, types
 
-        config = types.GenerateContentConfig(
-            system_instruction=system,
-            response_mime_type="application/json",
-            response_schema=schema,
-            temperature=0.3,
-            max_output_tokens=8192,  # headroom for thinking tokens + full CompanyResearch JSON
-        )
+        config_kwargs: dict[str, Any] = {
+            "system_instruction": system,
+            "response_mime_type": "application/json",
+            "response_schema": schema,
+            "temperature": 0.3,
+            "max_output_tokens": 8192,  # headroom for full CompanyResearch JSON separate from thinking budget
+        }
+        if hasattr(types, "ThinkingConfig"):
+            try:
+                config_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=1024)
+            except Exception:  # pragma: no cover - SDK version variance
+                pass
+        config = types.GenerateContentConfig(**config_kwargs)
         resp = None
         for attempt, delay in enumerate(_RETRY_DELAYS + (None,)):
             try:
@@ -191,7 +197,7 @@ class Extractor:
         }
         try:
             resp = self.client.messages.create(
-                model=self.model, max_tokens=1500, system=system, tools=[tool],
+                model=self.model, max_tokens=4096, system=system, tools=[tool],
                 tool_choice={"type": "tool", "name": tool_name},
                 messages=[{"role": "user", "content": user}],
             )
