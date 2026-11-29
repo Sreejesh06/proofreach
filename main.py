@@ -22,6 +22,7 @@ Drafts are only ever saved to Gmail Drafts or opened via 1-Click Gmail Web Compo
 from __future__ import annotations
 
 import csv as csv_mod
+import json
 import logging
 import sys
 import webbrowser
@@ -53,6 +54,7 @@ from src.profile import PROFILE_PATH, ProfileError, load_profile
 from src.providers import validate_scraper_provider, validate_search_provider
 from src.sheets_tracker import SheetsSyncError, reconcile_live_gmail, sync_google_sheet
 from src.streak_sync import DEFAULT_PIPELINE_NAME, STREAK_MCP_URL, StreakSyncError, sync_to_streak
+from src.slop_guard import detect_slop, format_slop_report
 from src.studio import create_studio_server
 from src.tiny_fix import scan_tiny_fixes
 from src.trace import Trace
@@ -93,7 +95,7 @@ def _render_friendly_setup_error(exc: Exception) -> None:
         console.print(
             Panel(
                 "Standalone CLI drafting needs [bold]GEMINI_API_KEY[/bold] or [bold]ANTHROPIC_API_KEY[/bold] in `.env`.\n\n"
-                "-> [bold cyan]Option 1 (Zero API Key — Instant):[/bold cyan] Run Proofreach inside Claude Code, Cursor, "
+                "-> [bold cyan]Option 1 (No API key needed):[/bold cyan] Run Proofreach inside Claude Code, Cursor, "
                 "or Antigravity via MCP (`proofreach-mcp`) or Agent Skill (`.agents/skills/proofreach/SKILL.md`).\n"
                 "-> [bold green]Option 2 (Free Gemini Key):[/bold green] Get a free key at https://aistudio.google.com/apikey "
                 "and run: `echo \"GEMINI_API_KEY=your_key\" >> .env`",
@@ -246,7 +248,7 @@ def init(
     ]
     for idx, sys_item in enumerate(p.shipped_systems[:4], 1):
         doms = ", ".join(sys_item.domains)
-        lines.append(f"  {idx}. [bold]{escape(sys_item.name)}[/bold] [{escape(doms)}] — {escape(sys_item.summary[:80])}")
+        lines.append(f"  {idx}. [bold]{escape(sys_item.name)}[/bold] [{escape(doms)}]: {escape(sys_item.summary[:80])}")
 
     lines.extend(
         [
@@ -1038,6 +1040,50 @@ def studio(
         console.print("\n[dim]Studio stopped.[/dim]")
     finally:
         server.server_close()
+
+
+@app.command("check-slop")
+def check_slop(
+    path_or_text: str = typer.Argument(..., help="File path or inline draft text to audit with `no-ai-slop`."),
+    context: str = typer.Option("auto", "--context", "-c", help="Scan context: auto | short | document"),
+    as_json: bool = typer.Option(False, "--json", help="Print structured JSON findings."),
+) -> None:
+    """Detect `no-ai-slop` patterns in a file or inline draft (names pattern, quoted line & short fix; exits 1 on hits)."""
+    clean_ctx = (context or "auto").strip().lower()
+    if clean_ctx not in ("auto", "short", "document"):
+        console.print(f"[red]Invalid --context {context!r}. Choose 'auto', 'short', or 'document'.[/red]")
+        raise typer.Exit(2)
+
+    text = path_or_text
+    source_label = "<inline>"
+    if len(path_or_text) <= 1024 and "\n" not in path_or_text and "\x00" not in path_or_text:
+        try:
+            cand = Path(path_or_text)
+            if cand.is_file():
+                if cand.stat().st_size > 2_097_152:
+                    console.print("[red]File exceeds 2 MB scan limit.[/red]")
+                    raise typer.Exit(2)
+                text = cand.read_text(encoding="utf-8", errors="replace")
+                source_label = str(cand)
+        except OSError:
+            pass
+
+    findings = detect_slop(text, context=clean_ctx)  # type: ignore[arg-type]
+    if as_json:
+        payload = {
+            "source": source_label,
+            "clean": len(findings) == 0,
+            "finding_count": len(findings),
+            "findings": [f.to_dict() for f in findings],
+        }
+        sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+    elif not findings:
+        console.print(f"[green]CLEAN[/green] ({escape(source_label)}): No AI-slop patterns detected.")
+    else:
+        console.print(escape(format_slop_report(findings)))
+
+    if findings:
+        raise typer.Exit(1)
 
 
 def main() -> None:
