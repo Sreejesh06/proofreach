@@ -589,10 +589,10 @@ def _candidate_dossier(profile: Profile) -> str:
     links = [
         f"{label}: {val}"
         for label, val in (
-            ("portfolio", profile.portfolio),
-            ("github", profile.github),
-            ("linkedin", profile.linkedin),
-            ("resume", profile.resume if profile.resume.startswith(("http://", "https://")) else ""),
+            ("portfolio", profile.portfolio or ""),
+            ("github", profile.github or ""),
+            ("linkedin", profile.linkedin or ""),
+            ("resume", (profile.resume or "") if (profile.resume or "").startswith(("http://", "https://")) else ""),
         )
         if val
     ]

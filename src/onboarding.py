@@ -19,8 +19,9 @@ from pypdf.errors import PdfReadError, PyPdfError
 
 from src.compose import academic_email_advisory
 from src.config import Settings, get_settings
-from src.net_safety import assert_safe_http_url, safe_get
+from src.net_safety import UnsafeURLError, assert_safe_http_url, safe_get
 from src.profile import PROFILE_PATH, Profile, ShippedSystem, VoiceMode, load_profile
+from src.utils import strip_markdown
 
 log = logging.getLogger(__name__)
 
@@ -150,6 +151,21 @@ def extract_resume_text_and_uris(pdf_path: str | Path) -> tuple[str, list[str]]:
     return full_text, urls
 
 
+def _clean_plain_prose(text: str) -> str:
+    """Strip markdown syntax (`*`, `#`, `` ` ``) and normalize C#/F# so `generate_email` never fails."""
+    if not text:
+        return ""
+    s = re.sub(r"\b([CFcf])#", lambda m: f"{m.group(1)}-Sharp", str(text))
+    s = re.sub(r"#(\d+)\b", r"issue \1", s)
+    s = strip_markdown(s)
+    s = re.sub(r"[*#`]+", "", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _strip_url_fragment(url: str) -> str:
+    return (url or "").split("#", 1)[0].strip()
+
+
 # Alias matching playbook snippet name
 extract_resume_text_and_urls = extract_resume_text_and_uris
 
@@ -206,7 +222,11 @@ def fetch_github_footprint(
     }
 
     try:
-        user_resp = safe_get(http, f"https://api.github.com/users/{handle}", headers=headers)
+        try:
+            user_resp = safe_get(http, f"https://api.github.com/users/{handle}", headers=headers)
+        except (httpx.HTTPError, UnsafeURLError, ValueError) as exc:
+            result["network_error"] = str(exc)
+            return result
         if user_resp.status_code in (403, 429):
             result["rate_limited"] = True
             return result
@@ -222,11 +242,11 @@ def fetch_github_footprint(
         result["bio"] = str(u.get("bio") or "").strip()
         result["email"] = str(u.get("email") or "").strip()
         result["location"] = str(u.get("location") or "").strip()
-        html_url = str(u.get("html_url") or f"https://github.com/{handle}").strip()
+        html_url = _strip_url_fragment(str(u.get("html_url") or f"https://github.com/{handle}"))
         if html_url and html_url not in result["verified_urls"]:
             result["verified_urls"].append(html_url)
 
-        blog = str(u.get("blog") or "").strip()
+        blog = _strip_url_fragment(str(u.get("blog") or ""))
         if blog:
             if not blog.startswith(("http://", "https://")):
                 blog = f"https://{blog}"
@@ -239,14 +259,18 @@ def fetch_github_footprint(
                 pass
 
         # Fetch public repositories
-        repos_resp = safe_get(
-            http,
-            f"https://api.github.com/users/{handle}/repos?sort=pushed&per_page=30",
-            headers=headers,
-        )
-        if repos_resp.status_code in (403, 429):
+        repos_resp = None
+        try:
+            repos_resp = safe_get(
+                http,
+                f"https://api.github.com/users/{handle}/repos?sort=pushed&per_page=30",
+                headers=headers,
+            )
+        except (httpx.HTTPError, UnsafeURLError, ValueError) as exc:
+            result["network_error"] = str(exc)
+        if repos_resp is not None and repos_resp.status_code in (403, 429):
             result["rate_limited"] = True
-        elif repos_resp.status_code == 200 and isinstance(repos_resp.json(), list):
+        elif repos_resp is not None and repos_resp.status_code == 200 and isinstance(repos_resp.json(), list):
             non_forks = [r for r in repos_resp.json() if isinstance(r, dict) and not r.get("fork")]
             non_forks.sort(
                 key=lambda r: (int(r.get("stargazers_count") or 0) * 3 + (1 if r.get("description") else 0)),
@@ -464,16 +488,25 @@ def init_profile_from_resume_and_github(
     }
     if inferred_gh:
         gh_data = fetch_github_footprint(inferred_gh, client=http_client)
+        if gh_data.get("network_error"):
+            if resume_pdf is None:
+                raise OnboardingError(
+                    f"Could not reach GitHub API for '{inferred_gh}': {gh_data['network_error']}. "
+                    "Check your network connection or pass `--resume <cv.pdf>` for offline initialization."
+                )
+            log.warning("GitHub API unreachable (%s); continuing with resume signals.", gh_data["network_error"])
+            gh_data["rate_limited"] = True
 
-    allowed_urls: set[str] = set(pdf_urls) | set(gh_data.get("verified_urls") or [])
+    pdf_urls = [_strip_url_fragment(u) for u in pdf_urls if _strip_url_fragment(u)]
+    allowed_urls: set[str] = set(pdf_urls) | {_strip_url_fragment(u) for u in (gh_data.get("verified_urls") or []) if u}
 
     # Candidate Name
-    name = (
+    name = _clean_plain_prose(
         gh_data.get("name")
         or _extract_name_from_resume(resume_text)
         or gh_data.get("login")
         or "Engineering Candidate"
-    )
+    ) or "Engineering Candidate"
 
     # Candidate Email
     resume_emails = _EMAIL_RE.findall(resume_text)
@@ -483,41 +516,44 @@ def init_profile_from_resume_and_github(
         or str(gh_data.get("email") or "").strip()
     )
 
-    # Links (strictly drawn from extracted resume URIs + GitHub verified URLs)
-    gh_url = gh_data.get("profile_url") or next(
-        (u for u in pdf_urls if "github.com/" in u.lower()), ""
+    # Links (strictly drawn from extracted resume URIs + GitHub verified URLs, without #fragments)
+    gh_url = _strip_url_fragment(
+        gh_data.get("profile_url") or next((u for u in pdf_urls if "github.com/" in u.lower()), "")
     )
-    li_url = next((u for u in pdf_urls if "linkedin.com/in/" in u.lower()), "")
-    portfolio_url = str(gh_data.get("blog") or "") or next(
-        (
-            u
-            for u in pdf_urls
-            if not any(h in u.lower() for h in ("github.com", "linkedin.com", "mailto:", "leetcode.com"))
-        ),
-        "",
+    li_url = _strip_url_fragment(next((u for u in pdf_urls if "linkedin.com/in/" in u.lower()), ""))
+    portfolio_url = _strip_url_fragment(
+        str(gh_data.get("blog") or "")
+        or next(
+            (
+                u
+                for u in pdf_urls
+                if not any(h in u.lower() for h in ("github.com", "linkedin.com", "mailto:", "leetcode.com"))
+            ),
+            "",
+        )
     )
 
     # Stack
     langs: list[str] = []
     for r in gh_data.get("repos") or []:
-        lg = r.get("language") or ""
+        lg = _clean_plain_prose(r.get("language") or "")
         if lg and lg not in langs:
             langs.append(lg)
     for kw in ("Python", "TypeScript", "Go", "Rust", "Java", "C++", "React", "FastAPI", "PostgreSQL", "Redis", "Docker", "Kubernetes"):
         if re.search(rf"\b{re.escape(kw)}\b", resume_text, re.I) and kw not in langs:
             langs.append(kw)
-    stack_str = ", ".join(langs[:7]) if langs else "Python, TypeScript, PostgreSQL"
+    stack_str = _clean_plain_prose(", ".join(langs[:7])) if langs else "Python, TypeScript, PostgreSQL"
 
     # Shipped Systems
     raw_systems: list[dict[str, Any]] = []
     for r in (gh_data.get("repos") or [])[:5]:
-        desc = r.get("description") or r.get("readme_excerpt", "")[:140] or f"Open-source {r.get('language') or 'software'} repository."
-        desc = re.sub(r"\s+", " ", desc).strip().rstrip(".") + "."
+        raw_desc = r.get("description") or r.get("readme_excerpt", "")[:140] or f"Open-source {r.get('language') or 'software'} repository."
+        desc = _clean_plain_prose(raw_desc).rstrip(".") + "."
         doms = list(_classify_domains(f"{r['name']} {desc} {' '.join(r.get('topics') or [])} {r.get('readme_excerpt') or ''}"))
         raw_systems.append(
             {
-                "name": r["name"],
-                "url": r["url"],
+                "name": _clean_plain_prose(r["name"]) or "Project",
+                "url": _strip_url_fragment(r["url"]),
                 "domains": doms,
                 "summary": desc,
             }
@@ -569,8 +605,8 @@ def init_profile_from_resume_and_github(
         ]
     )
 
-    loc_suffix = f" based in {gh_data['location']}" if gh_data.get("location") else ""
-    intro = gh_data.get("bio") or f"a software builder and engineering student{loc_suffix}"
+    loc_suffix = f" based in {_clean_plain_prose(gh_data['location'])}" if gh_data.get("location") else ""
+    intro = _clean_plain_prose(gh_data.get("bio") or "") or f"a software builder and engineering student{loc_suffix}"
     intro = re.sub(r"\s+", " ", intro).strip().rstrip(".")
 
     exp_bits: list[str] = []
@@ -579,7 +615,7 @@ def init_profile_from_resume_and_github(
     if raw_systems:
         top_names = ", ".join(s["name"] for s in raw_systems[:3])
         exp_bits.append(f"built {top_names} using {stack_str}")
-    experience_str = ("; ".join(exp_bits) + ".") if exp_bits else f"Hands-on systems and product engineering across {stack_str}."
+    experience_str = _clean_plain_prose(("; ".join(exp_bits) + ".") if exp_bits else f"Hands-on systems and product engineering across {stack_str}.")
     experience_str = experience_str[0].upper() + experience_str[1:]
 
     # Build projects dict from raw_systems so v1 consumers have every domain + "Other"

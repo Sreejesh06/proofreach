@@ -14,6 +14,18 @@ PROFILE_PATH = ROOT / "profile.json"
 VoiceMode = Literal["natural", "lowercase"]
 
 _REQUIRED_BASE = ("name", "intro", "role_pitch", "experience", "stack")
+_OPTIONAL_STR_FIELDS = (
+    "portfolio",
+    "github",
+    "linkedin",
+    "resume",
+    "phone",
+    "email",
+    "subject",
+    "closing",
+    "ask",
+    "call_cta",
+)
 _URL_IN_TEXT_RE = re.compile(r"https?://[^\s,;)>\]]+")
 _BUILT_NAME_RE = re.compile(
     r"(?:\bI\s+(?:built|created|shipped|authored|co-created)\s+([A-Za-z0-9][A-Za-z0-9_.-]{1,38})"
@@ -154,6 +166,16 @@ class Profile:
     proof_metrics: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        for fname in _OPTIONAL_STR_FIELDS:
+            if getattr(self, fname) is None:
+                default_val = (
+                    "Internship inquiry - {company}"
+                    if fname == "subject"
+                    else "If it would be useful, I'm happy to share more detail or jump on a short call."
+                    if fname == "closing"
+                    else ""
+                )
+                object.__setattr__(self, fname, default_val)
         normalized_systems = _normalize_shipped_systems(self.shipped_systems)
         if not normalized_systems and self.projects:
             normalized_systems = _derive_shipped_systems(self.projects)
@@ -163,7 +185,8 @@ class Profile:
 
     @property
     def first_name(self) -> str:
-        return self.name.split()[0]
+        parts = (self.name or "").strip().split()
+        return parts[0] if parts else "Candidate"
 
     @property
     def effective_lowercase(self) -> bool:
@@ -218,9 +241,26 @@ def load_profile(path: Path = PROFILE_PATH) -> Profile:
     if not has_projects_key and systems:
         data["projects"] = _derive_projects_dict(systems)
 
-    missing = [k for k in (*_REQUIRED_BASE, "projects") if not data.get(k)]
+    missing: list[str] = []
+    for k in _REQUIRED_BASE:
+        val = data.get(k)
+        if val is None or (isinstance(val, str) and not val.strip()):
+            missing.append(k)
+        elif not isinstance(val, str):
+            raise ProfileError(f'"{k}" in {path.name} must be a non-empty string.')
+        else:
+            data[k] = val.strip()
+    if not data.get("projects"):
+        missing.append("projects")
     if missing:
         raise ProfileError(f"Missing required field(s) in {path.name}: {', '.join(missing)}")
+
+    for k in _OPTIONAL_STR_FIELDS:
+        if k in data:
+            if data[k] is None:
+                data.pop(k)
+            elif not isinstance(data[k], str):
+                raise ProfileError(f'"{k}" in {path.name} must be a string.')
 
     if data.get("email_style", "short") not in ("short", "long", "bespoke"):
         raise ProfileError(f'"email_style" in {path.name} must be "short", "long", or "bespoke".')
@@ -241,15 +281,31 @@ def load_profile(path: Path = PROFILE_PATH) -> Profile:
     projects = data["projects"]
     if not isinstance(projects, dict) or "Other" not in projects:
         raise ProfileError('"projects" must be an object that includes an "Other" fallback entry.')
-    data["projects"] = {k: [v] if isinstance(v, str) else list(v) for k, v in projects.items()}
-    empty = [k for k, v in data["projects"].items() if not any(str(p).strip() for p in v)]
+    norm_projects: dict[str, list[str]] = {}
+    for k, v in projects.items():
+        if isinstance(v, str):
+            norm_projects[str(k)] = [v]
+        elif isinstance(v, (list, tuple)) and all(isinstance(p, str) for p in v):
+            norm_projects[str(k)] = [p for p in v if p.strip()]
+        else:
+            raise ProfileError(f'"projects.{k}" in {path.name} must be a string or list of strings.')
+    data["projects"] = norm_projects
+    empty = [k for k, v in data["projects"].items() if not any(p.strip() for p in v)]
     if empty:
         raise ProfileError(f'"projects" entries need at least one paragraph; empty: {", ".join(empty)}.')
 
-    keywords = data.get("keywords", {})
+    keywords = data.get("keywords") or {}
     if not isinstance(keywords, dict) or set(keywords) - set(data["projects"]):
         raise ProfileError('Every topic under "keywords" needs an entry of the same name under "projects".')
-    data["keywords"] = {k: [v] if isinstance(v, str) else list(v) for k, v in keywords.items()}
+    norm_kw: dict[str, list[str]] = {}
+    for k, v in keywords.items():
+        if isinstance(v, str):
+            norm_kw[str(k)] = [v]
+        elif isinstance(v, (list, tuple)) and all(isinstance(w, str) for w in v):
+            norm_kw[str(k)] = list(v)
+        else:
+            raise ProfileError(f'"keywords.{k}" in {path.name} must be a string or list of strings.')
+    data["keywords"] = norm_kw
 
     raw_metrics = data.get("proof_metrics", ())
     if not isinstance(raw_metrics, (list, tuple)):

@@ -11,4 +11,6 @@ anthropic>=0.40
 google-auth>=2.30
 google-auth-oauthlib>=1.2
 google-api-python-client>=2.130
+typst>=0.12
+pypdf>=5.0
 pytest>=8.0

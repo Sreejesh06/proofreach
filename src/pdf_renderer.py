@@ -215,10 +215,10 @@ def build_typst_payload(
     author_links: list[dict[str, str]] = []
     if profile is not None:
         for label, val in (
-            ("Portfolio", profile.portfolio),
-            ("GitHub", profile.github),
-            ("LinkedIn", profile.linkedin),
-            ("Resume", profile.resume if profile.resume.startswith(("http://", "https://")) else ""),
+            ("Portfolio", profile.portfolio or ""),
+            ("GitHub", profile.github or ""),
+            ("LinkedIn", profile.linkedin or ""),
+            ("Resume", (profile.resume or "") if (profile.resume or "").startswith(("http://", "https://")) else ""),
         ):
             if val:
                 author_links.append({"label": label, "url": val, "display": _pretty_url(val) or val})

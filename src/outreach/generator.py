@@ -36,6 +36,21 @@ class EmailDraft:
     body: str
 
 
+def _sanitize_plain_text(text: str) -> str:
+    """Strip markdown characters (*, #, `) and URL #fragments while preserving paragraph breaks."""
+    if not text:
+        return text
+    has_trailing_nl = text.endswith("\n")
+    s = re.sub(r"\[([^\]]+)\]\((https?://[^\s)]+)\)", r"\1 (\2)", text)
+    s = re.sub(r"\b([CFcf])#", lambda m: f"{m.group(1)}-Sharp", s)
+    s = re.sub(r"(https?://[^\s#]+)#[^\s,;)>\]]*", r"\1", s)
+    s = re.sub(r"#(\d+)\b", r"issue \1", s)
+    s = re.sub(r"[*#`]+", "", s)
+    if has_trailing_nl and not s.endswith("\n"):
+        s += "\n"
+    return s
+
+
 def _assert_plain_text(text: str) -> None:
     bad = [c for c in "*#`" if c in text]
     if bad:
@@ -120,8 +135,8 @@ def _bespoke_fallback(company: CompanyProfile, profile: Profile, name: str, firs
         "\n".join(_links(profile, 2)),
         profile.first_name,
     ]
-    subj = profile.subject.replace("{company}", name)
-    body = "\n\n".join(s for s in sections if s) + "\n"
+    subj = _sanitize_plain_text(profile.subject.replace("{company}", name))
+    body = _sanitize_plain_text("\n\n".join(s for s in sections if s) + "\n")
     return EmailDraft(
         subject=_apply_case(subj, use_lower),
         body=_apply_case(body, use_lower),
@@ -188,8 +203,8 @@ def generate_linkedin(
         sections[-1] = profile.first_name
         message = "\n\n".join(s for s in sections if s) + "\n"
 
-    note = _apply_case(note, use_lower)[:limit]
-    message = _apply_case(message, use_lower)
+    note = _apply_case(_sanitize_plain_text(note), use_lower)[:limit]
+    message = _apply_case(_sanitize_plain_text(message), use_lower)
     _assert_plain_text(note)
     _assert_plain_text(message)
     return LinkedInText(note=note, message=message)
@@ -212,8 +227,8 @@ def generate_followup(
             "\n".join(_links(profile, 1 if not profile.resume else 0)),
             profile.first_name,
         ]
-        body = _apply_case("\n\n".join(s for s in sections if s) + "\n", True)
-        original = subject or profile.subject.replace("{company}", name)
+        body = _apply_case(_sanitize_plain_text("\n\n".join(s for s in sections if s) + "\n"), True)
+        original = _sanitize_plain_text(subject or profile.subject.replace("{company}", name))
         reply_subject = original if re.match(r"\s*re\s*:", original, re.I) else f"re: {original}"
         reply_subject = _apply_case(reply_subject, True)
         _assert_plain_text(body)
@@ -227,8 +242,8 @@ def generate_followup(
         "\n".join(_links(profile, 0)),
         f"Thanks,\n{profile.name}",
     ]
-    body = "\n\n".join(s for s in sections if s) + "\n"
-    original = subject or profile.subject.replace("{company}", name)
+    body = _sanitize_plain_text("\n\n".join(s for s in sections if s) + "\n")
+    original = _sanitize_plain_text(subject or profile.subject.replace("{company}", name))
     reply_subject = original if re.match(r"\s*re\s*:", original, re.I) else f"Re: {original}"
     _assert_plain_text(body)
     _assert_plain_text(reply_subject)
@@ -244,8 +259,8 @@ def generate_email(
     """`role`: an open internship read from the company's job board, named in the draft when given."""
     use_lower = profile.effective_lowercase
     if research is not None:
-        subject = _apply_case(normalize_typography(research.email_subject), use_lower)
-        body = _apply_case(normalize_typography(research.email_body), use_lower)
+        subject = _apply_case(_sanitize_plain_text(normalize_typography(research.email_subject)), use_lower)
+        body = _apply_case(_sanitize_plain_text(normalize_typography(research.email_body)), use_lower)
         if not body.endswith("\n"):
             body += "\n"
         _assert_plain_text(body)
@@ -263,8 +278,8 @@ def generate_email(
     greeting = f"Hi {first}," if first else f"Hi {name} team,"
     style = _long if profile.email_style == "long" else _short
     sections = style(company, profile, name, greeting, _role_line(role))
-    body = _apply_case("\n\n".join(s for s in sections if s) + "\n", use_lower)
-    subject = _apply_case(profile.subject.replace("{company}", name), use_lower)
+    body = _apply_case(_sanitize_plain_text("\n\n".join(s for s in sections if s) + "\n"), use_lower)
+    subject = _apply_case(_sanitize_plain_text(profile.subject.replace("{company}", name)), use_lower)
     _assert_plain_text(body)
     _assert_plain_text(subject)
     return EmailDraft(subject=subject, body=body)

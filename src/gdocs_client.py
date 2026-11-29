@@ -20,7 +20,7 @@ from typing import Optional
 
 from src.config import ROOT, Settings
 from src.intelligence.extractor import CompanyProfile
-from src.pdf_renderer import build_typst_payload, render_teardown_pdf
+from src.pdf_renderer import build_typst_payload, render_teardown_pdf, select_theme
 from src.profile import PROFILE_PATH, Profile, ProfileError, load_profile
 from src.research import CompanyResearch, LiveIntel
 from src.utils import display_name
@@ -913,6 +913,9 @@ def publish_research_doc(
     author_slug = re.sub(r"[^a-z0-9]+", "-", (prof.first_name if prof else "notes").lower()).strip("-") or "notes"
     pdf_target = research_dir / "pdfs" / f"{clean_slug}-architecture-{author_slug}.pdf"
 
+    # Validate requested theme up front so invalid `--theme bogus` raises ValueError immediately
+    select_theme("check", domain, theme)
+
     local_pdf: Optional[Path] = None
     theme_used = ""
     compile_ms = 0
@@ -934,6 +937,8 @@ def publish_research_doc(
             human_note=human_note,
         )
         local_pdf, theme_used, compile_ms, _ = render_teardown_pdf(payload, pdf_target, theme=theme)
+    except ValueError:
+        raise
     except Exception as exc:
         log.warning("Local Typst PDF render warning for %s: %s", domain, exc)
 

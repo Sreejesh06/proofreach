@@ -45,6 +45,7 @@ from src.intelligence.scraper import ScrapeError, Scraper
 from src.notify import build_summary, configured, send_summary
 from src.onboarding import OnboardingError, init_profile_from_resume_and_github
 from src.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
+from src.pdf_renderer import select_theme
 from src.pipeline import Pipeline, Result
 from src.profile import PROFILE_PATH, ProfileError, load_profile
 from src.sheets_tracker import SheetsSyncError, reconcile_live_gmail, sync_google_sheet
@@ -272,6 +273,11 @@ def run(
     briefs: Optional[Path] = BRIEFS_OPTION,
 ) -> None:
     """Fetch new leads, enrich them, compile Typst teardown PDFs, and save drafts."""
+    try:
+        select_theme("check", "check", theme)
+    except ValueError as exc:
+        console.print(f"[red]{escape(str(exc))}[/red]")
+        raise typer.Exit(2)
     extra_kw: dict[str, Any] = {"include_large": include_large}
     if theme != "auto":
         extra_kw["theme"] = theme
@@ -318,6 +324,11 @@ def target(
     note: str = typer.Option("", "--note", "-m", help="1-line observation from trying their product/repo."),
 ) -> None:
     """Run the full pipeline for one specific startup."""
+    try:
+        select_theme("check", "check", theme)
+    except ValueError as exc:
+        console.print(f"[red]{escape(str(exc))}[/red]")
+        raise typer.Exit(2)
     extra_kw: dict[str, Any] = {"include_large": include_large}
     if theme != "auto":
         extra_kw["theme"] = theme
@@ -344,6 +355,11 @@ def research(
     open_compose: bool = typer.Option(False, "--open-compose", help="Open the 1-Click Gmail Web Compose URL in your browser."),
 ) -> None:
     """Deep-research any startup, compile an ~80ms local Typst PDF, and print a zero-slop draft + Gmail Compose link."""
+    try:
+        select_theme("check", "check", theme)
+    except ValueError as exc:
+        console.print(f"[red]{escape(str(exc))}[/red]")
+        raise typer.Exit(2)
     pipe = _pipeline(_db(), dry_run=True, include_large=True, gdoc=gdoc)
     try:
         domain, company, dossier, doc_res, draft = pipe.research_company(

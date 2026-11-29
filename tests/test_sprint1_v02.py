@@ -608,3 +608,139 @@ def test_pipeline_enforces_daily_draft_cap(tmp_path: Path):
     blocked = pipe.process("https://eleventh.dev", "yc")
     assert blocked.outcome == "error"
     assert "daily draft safety cap reached" in blocked.detail
+
+
+# ── 6. Bug-Hunter (#58) Regression Suite ──────────────────────────────────────
+
+
+def test_bug58_1_onboarding_readme_markdown_csharp_and_url_fragments_never_crash_generator(tmp_path: Path):
+    from src.outreach.generator import generate_followup, generate_linkedin
+
+    def gh_handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/users/csharpdev":
+            return httpx.Response(
+                200,
+                json={
+                    "login": "csharpdev",
+                    "name": "Alex **Dev**",
+                    "bio": "Building `fast` C# & F# tools #1",
+                    "blog": "https://alex.dev/#projects",
+                    "html_url": "https://github.com/csharpdev#readme",
+                },
+            )
+        if req.url.path == "/users/csharpdev/repos":
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "name": "sharp-kv",
+                        "fork": False,
+                        "html_url": "https://github.com/csharpdev/sharp-kv#top",
+                        "description": "",  # triggers readme_excerpt fallback!
+                        "language": "C#",
+                        "stargazers_count": 10,
+                    }
+                ],
+            )
+        if req.url.path == "/repos/csharpdev/sharp-kv/readme":
+            return httpx.Response(200, text="# SharpKV\nA **blazing** `C#` storage engine fixing #42.")
+        return httpx.Response(200, json={"total_count": 3})
+
+    report = init_profile_from_resume_and_github(
+        github_user="csharpdev",
+        output_path=tmp_path / "p.json",
+        http_client=httpx.Client(transport=httpx.MockTransport(gh_handler)),
+    )
+    co = _sample_company()
+    draft = generate_email(co, report.profile)
+    li = generate_linkedin(co, report.profile)
+    fu = generate_followup("ChronoScale", "Zoë", report.profile, datetime(2026, 11, 20, tzinfo=timezone.utc), draft.subject)
+    for txt in (draft.subject, draft.body, li.note, li.message, fu.subject, fu.body):
+        assert not any(c in txt for c in "*#`")
+
+
+def test_bug58_2_load_profile_rejects_whitespace_nonstr_and_coerces_json_nulls(tmp_path: Path):
+    from src.profile import ProfileError
+    from src.research import _candidate_dossier
+
+    base = json.loads((ROOT / "profile.example.json").read_text(encoding="utf-8"))
+
+    # Whitespace-only name rejected cleanly as ProfileError
+    p1 = tmp_path / "ws.json"
+    p1.write_text(json.dumps({**base, "name": "   "}), encoding="utf-8")
+    with pytest.raises(ProfileError, match="Missing required"):
+        load_profile(p1)
+
+    # Non-string required field rejected cleanly as ProfileError
+    p2 = tmp_path / "int_name.json"
+    p2.write_text(json.dumps({**base, "name": 12345}), encoding="utf-8")
+    with pytest.raises(ProfileError, match="string"):
+        load_profile(p2)
+
+    p3 = tmp_path / "list_stack.json"
+    p3.write_text(json.dumps({**base, "stack": ["Python", "Go"]}), encoding="utf-8")
+    with pytest.raises(ProfileError, match="string"):
+        load_profile(p3)
+
+    # JSON nulls in optional fields coerce cleanly to "" without crashing downstream
+    p4 = tmp_path / "null_opts.json"
+    p4.write_text(
+        json.dumps({**base, "resume": None, "portfolio": None, "email": None, "linkedin": None}),
+        encoding="utf-8",
+    )
+    prof = load_profile(p4)
+    assert prof.resume == "" and prof.portfolio == "" and prof.email == ""
+    assert "Alex Example" in _candidate_dossier(prof)
+    payload = build_typst_payload(
+        domain="acme.dev",
+        company_url="https://acme.dev",
+        company=_sample_company(),
+        research=_sample_research_natural(),
+        profile=prof,
+    )
+    assert payload["author_name"] == "Alex Example"
+
+
+def test_bug58_3_onboarding_handles_github_network_timeout_gracefully(tmp_path: Path):
+    resume_pdf = _make_resume_pdf_with_hidden_links(tmp_path / "cv.pdf")
+
+    def timeout_handler(req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("api.github.com timed out")
+
+    timeout_client = httpx.Client(transport=httpx.MockTransport(timeout_handler))
+
+    # With resume_pdf present: degrades gracefully without crashing!
+    rep = init_profile_from_resume_and_github(
+        resume_pdf=resume_pdf,
+        github_user="priyash",
+        output_path=tmp_path / "degraded.json",
+        http_client=timeout_client,
+    )
+    assert rep.profile.name == "Priya Sharma"
+    assert rep.github_rate_limited is True
+
+    # Without resume_pdf: raises actionable OnboardingError (never raw ConnectTimeout!)
+    with pytest.raises(OnboardingError, match="Could not reach GitHub API"):
+        init_profile_from_resume_and_github(
+            github_user="priyash",
+            output_path=tmp_path / "only_gh.json",
+            http_client=timeout_client,
+        )
+
+
+def test_bug58_4_invalid_theme_flag_rejected_by_publish_and_cli(tmp_path: Path):
+    settings = Settings(_env_file=None, research_dir=tmp_path / "research")
+    with pytest.raises(ValueError, match="Unknown theme"):
+        publish_research_doc(
+            "chronoscale.dev",
+            "https://chronoscale.dev",
+            _sample_company(),
+            _sample_research_natural(),
+            settings,
+            theme="bogus_theme",
+        )
+
+    runner = CliRunner()
+    res = runner.invoke(cli_main.app, ["research", "https://chronoscale.dev", "--theme", "bogus_theme"])
+    assert res.exit_code == 2
+    assert "Unknown theme" in res.output
