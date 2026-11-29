@@ -22,6 +22,7 @@ from src.intelligence.extractor import CompanyProfile, ExtractionError, Extracto
 from src.intelligence.scraper import ScrapeError, Scraper
 from src.outreach.generator import EmailDraft, LinkedInText, company_text, generate_email, generate_linkedin
 from src.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
+from src.playbooks import apply_playbook_postprocess, enforce_playbook_gate
 from src.profile import load_profile
 from src.research import CompanyResearch, CompanyResearcher
 from src.sourcing.base import BaseSourcingProvider, Lead, parse_preferences, region_rank
@@ -380,6 +381,11 @@ class Pipeline:
         pr_url = getattr(self, "pr_url", "")
         human_note = getattr(self, "human_note", "")
 
+        spec = enforce_playbook_gate(mode, pr_url)
+        use_lower = bool(getattr(self.profile, "effective_lowercase", False))
+        _, ai_disclosure = apply_playbook_postprocess("", mode=spec.mode, pr_url=pr_url, lowercase=use_lower)
+        resolved_theme = spec.default_theme if theme == "auto" and spec.mode != "internship" else theme
+
         research: Optional[CompanyResearch] = None
         doc_res: Optional[ResearchDocResult] = None
         if self.profile.email_style == "bespoke" and hasattr(self.extractor, "ask"):
@@ -394,7 +400,7 @@ class Pipeline:
                         role=role,
                         apply_url=apply_url,
                         size=facts.summary() if facts else "",
-                        mode=mode,
+                        mode=spec.mode,
                         attach_pdf=attach_pdf,
                         human_note=human_note,
                     )
@@ -423,9 +429,10 @@ class Pipeline:
                     role=role,
                     apply_url=apply_url,
                     size=facts.summary() if facts else "",
-                    theme=theme,
-                    mode=mode,
+                    theme=resolved_theme,
+                    mode=spec.mode,
                     pr_url=pr_url,
+                    ai_disclosure=ai_disclosure,
                     human_note=human_note,
                 )
                 if doc_res.error and self.settings.create_research_gdoc:
@@ -445,6 +452,11 @@ class Pipeline:
         about["pdf_theme"] = doc_res.theme_used if doc_res else ""
 
         draft = generate_email(company, self.profile, role=role, research=research)
+        if spec.appends_ai_disclosure:
+            updated_body, _ = apply_playbook_postprocess(
+                draft.body, mode=spec.mode, pr_url=pr_url, lowercase=use_lower
+            )
+            draft = EmailDraft(subject=draft.subject, body=updated_body)
         about["compose_url"] = build_gmail_compose_url(email.email, draft.subject, draft.body)
         about["send_window"] = recommend_send_window(self.settings.prefer_regions, domain).summary
 
@@ -521,6 +533,11 @@ class Pipeline:
         attach_pdf: bool = False,
     ) -> tuple[str, CompanyProfile, CompanyResearch, ResearchDocResult, EmailDraft]:
         """Run deep live research, compile local Typst PDF (+ optional Google Doc), and return bespoke email."""
+        spec = enforce_playbook_gate(mode, pr_url)
+        use_lower = bool(getattr(self.profile, "effective_lowercase", False))
+        _, ai_disclosure = apply_playbook_postprocess("", mode=spec.mode, pr_url=pr_url, lowercase=use_lower)
+        resolved_theme = spec.default_theme if theme == "auto" and spec.mode != "internship" else theme
+
         url = normalize_url(url)
         domain = domain_of(url)
         page = self.scraper.fetch(url)
@@ -539,7 +556,7 @@ class Pipeline:
             self.profile,
             role=role,
             apply_url=apply_url,
-            mode=mode,
+            mode=spec.mode,
             attach_pdf=attach_pdf,
             human_note=human_note,
         )
@@ -553,12 +570,18 @@ class Pipeline:
             profile=self.profile,
             role=role,
             apply_url=apply_url,
-            theme=theme,
-            mode=mode,
+            theme=resolved_theme,
+            mode=spec.mode,
             pr_url=pr_url,
+            ai_disclosure=ai_disclosure,
             human_note=human_note,
         )
         draft = generate_email(company, self.profile, role=role, research=research)
+        if spec.appends_ai_disclosure:
+            updated_body, _ = apply_playbook_postprocess(
+                draft.body, mode=spec.mode, pr_url=pr_url, lowercase=use_lower
+            )
+            draft = EmailDraft(subject=draft.subject, body=updated_body)
         return domain, company, research, doc_res, draft
 
     def track(self) -> list[Change]:

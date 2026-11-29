@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import csv as csv_mod
 import logging
+import sys
 import webbrowser
 from pathlib import Path
 from typing import Any, Optional
@@ -47,9 +48,12 @@ from src.onboarding import OnboardingError, init_profile_from_resume_and_github
 from src.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
 from src.pdf_renderer import select_theme
 from src.pipeline import Pipeline, Result
+from src.playbooks import PlaybookGateError, build_call_prep_battlecard, enforce_playbook_gate
 from src.profile import PROFILE_PATH, ProfileError, load_profile
 from src.sheets_tracker import SheetsSyncError, reconcile_live_gmail, sync_google_sheet
 from src.streak_sync import DEFAULT_PIPELINE_NAME, STREAK_MCP_URL, StreakSyncError, sync_to_streak
+from src.studio import create_studio_server
+from src.tiny_fix import scan_tiny_fixes
 from src.trace import Trace
 from src.tracker import Change, update_stages
 from src.utils import domain_of, linkedin_people_search, normalize_url
@@ -265,6 +269,8 @@ def run(
     source: str = typer.Option("all", "--source", "-s", help="all | yc | launchhn | hn | producthunt"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Print drafts; skip Gmail and don't touch the database."),
     include_large: bool = typer.Option(False, "--include-large", help="Process growth/large companies instead of skipping them."),
+    mode: str = typer.Option("internship", "--mode", help="Playbook: internship | freelance-audit | oss-first-pr | hackathon-sponsor"),
+    pr_url: str = typer.Option("", "--pr-url", help="Required GitHub PR URL when --mode oss-first-pr is used."),
     theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix"),
     attach_pdf: bool = typer.Option(False, "--attach-pdf", help="Attach compiled Typst PDF directly via MIME multipart/mixed."),
     compose_only: bool = typer.Option(False, "--compose-only", help="Zero-OAuth mode: stage locally & emit 1-Click Gmail Web Compose links."),
@@ -275,10 +281,15 @@ def run(
     """Fetch new leads, enrich them, compile Typst teardown PDFs, and save drafts."""
     try:
         select_theme("check", "check", theme)
-    except ValueError as exc:
+        enforce_playbook_gate(mode, pr_url)
+    except (PlaybookGateError, ValueError) as exc:
         console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(2)
     extra_kw: dict[str, Any] = {"include_large": include_large}
+    if mode != "internship":
+        extra_kw["mode"] = mode
+    if pr_url:
+        extra_kw["pr_url"] = pr_url
     if theme != "auto":
         extra_kw["theme"] = theme
     if attach_pdf:
@@ -318,6 +329,8 @@ def target(
     dry_run: bool = typer.Option(False, "--dry-run", help="Print the draft; skip Gmail and the database."),
     force: bool = typer.Option(False, "--force", help="Retry a company previously skipped."),
     include_large: bool = typer.Option(False, "--include-large", help="Process growth/large companies instead of skipping them."),
+    mode: str = typer.Option("internship", "--mode", help="Playbook: internship | freelance-audit | oss-first-pr | hackathon-sponsor"),
+    pr_url: str = typer.Option("", "--pr-url", help="Required GitHub PR URL when --mode oss-first-pr is used."),
     theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix"),
     attach_pdf: bool = typer.Option(False, "--attach-pdf", help="Attach compiled Typst PDF via MIME multipart/mixed."),
     compose_only: bool = typer.Option(False, "--compose-only", help="Zero-OAuth mode: emit 1-Click Gmail Web Compose URL without credentials.json."),
@@ -326,10 +339,20 @@ def target(
     """Run the full pipeline for one specific startup."""
     try:
         select_theme("check", "check", theme)
-    except ValueError as exc:
+        enforce_playbook_gate(mode, pr_url)
+    except (PlaybookGateError, ValueError) as exc:
         console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(2)
+    if not note and sys.stdin.isatty():
+        try:
+            note = input("What caught your eye on their site/repo? (1 line boosts replies 2x, Enter to auto-harvest): ").strip()
+        except EOFError:
+            note = ""
     extra_kw: dict[str, Any] = {"include_large": include_large}
+    if mode != "internship":
+        extra_kw["mode"] = mode
+    if pr_url:
+        extra_kw["pr_url"] = pr_url
     if theme != "auto":
         extra_kw["theme"] = theme
     if attach_pdf:
@@ -348,6 +371,8 @@ def target(
 @app.command()
 def research(
     url: str = typer.Argument(..., help="Startup website to research, render local Typst PDF, and draft for."),
+    mode: str = typer.Option("internship", "--mode", help="Playbook: internship | freelance-audit | oss-first-pr | hackathon-sponsor"),
+    pr_url: str = typer.Option("", "--pr-url", help="Required GitHub PR URL when --mode oss-first-pr is used."),
     theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix"),
     gdoc: bool = typer.Option(False, "--gdoc", help="Also create a styled Google Doc via gdocs CLI / Docs API."),
     note: str = typer.Option("", "--note", "-m", help="1-line observation from trying their product/repo."),
@@ -357,14 +382,22 @@ def research(
     """Deep-research any startup, compile an ~80ms local Typst PDF, and print a zero-slop draft + Gmail Compose link."""
     try:
         select_theme("check", "check", theme)
-    except ValueError as exc:
+        enforce_playbook_gate(mode, pr_url)
+    except (PlaybookGateError, ValueError) as exc:
         console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(2)
+    if not note and sys.stdin.isatty():
+        try:
+            note = input("What caught your eye on their site/repo? (1 line boosts replies 2x, Enter to auto-harvest): ").strip()
+        except EOFError:
+            note = ""
     pipe = _pipeline(_db(), dry_run=True, include_large=True, gdoc=gdoc)
     try:
         domain, company, dossier, doc_res, draft = pipe.research_company(
             url,
             theme=theme,
+            mode=mode,
+            pr_url=pr_url,
             human_note=note,
             attach_pdf=attach_pdf,
         )
@@ -866,6 +899,98 @@ def status(events: int = typer.Option(10, "--events", "-e", help="How many recen
         console.print("\n[bold]Recent events[/bold]")
         for e in reversed(log_rows):
             console.print(f"[dim]{e['ts']}[/dim] {e['level']:5} {e['domain'] or ''} {e['message']}")
+
+
+@app.command("tiny-fix")
+def tiny_fix(
+    target: str = typer.Argument(..., help="Startup URL (https://acme.dev) or GitHub owner/repo."),
+    output_dir: Path = typer.Option(Path("fixes"), "--output-dir", help="Directory where PATCH_BRIEF.md is written."),
+    max_links: int = typer.Option(20, "--max-links", min=1, max=50, help="Maximum /docs & README links to probe."),
+) -> None:
+    """Scan unclaimed 0-PR GitHub issues, broken /docs 404 links, and stale README pins -> PATCH_BRIEF.md."""
+    prof = None
+    if PROFILE_PATH.is_file():
+        try:
+            prof = load_profile(PROFILE_PATH)
+        except ProfileError:
+            prof = None
+    try:
+        report = scan_tiny_fixes(
+            target,
+            settings=get_settings(),
+            profile=prof,
+            write_brief=True,
+            output_root=output_dir,
+            max_links=max_links,
+        )
+    except ValueError as exc:
+        console.print(f"[red]Tiny-fix scan failed:[/red] {escape(str(exc))}")
+        raise typer.Exit(2)
+
+    console.print(
+        f"[green]TINY-FIX [/green] {escape(report.domain or report.target)}  "
+        f"[dim](github={escape(report.github_owner or 'n/a')}, found={len(report.candidates)})[/dim]"
+    )
+    for idx, c in enumerate(report.candidates, 1):
+        console.print(f"  {idx}. [bold cyan][{c.kind}][/bold cyan] {escape(c.title)}  [dim]{c.url}[/dim]")
+    if report.patch_brief_path:
+        console.print(f"[dim]Brief    [/dim] {report.patch_brief_path} (local only; never auto-opens PRs)")
+
+
+@app.command()
+def prep(
+    domain: str = typer.Argument(..., help="Startup domain or URL to generate a 15-minute call battlecard for."),
+    reply: str = typer.Option("", "--reply", help="Optional snippet of the founder's reply email."),
+    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Optional Markdown file path to save the battlecard."),
+) -> None:
+    """Generate a 15-minute Founder Call Battlecard recalling your exact pitch + live GitHub/news deltas."""
+    try:
+        card = build_call_prep_battlecard(
+            domain,
+            db=_db(),
+            settings=get_settings(),
+            reply_text=reply,
+            output_path=output,
+        )
+    except ValueError as exc:
+        console.print(f"[red]Prep failed:[/red] {escape(str(exc))}")
+        raise typer.Exit(2)
+
+    console.print(
+        Panel(
+            escape(card.markdown),
+            title=escape(f"15-Min Call Battlecard · {card.company_name} ({card.domain})"),
+            border_style="blue",
+            expand=False,
+        )
+    )
+    if output:
+        console.print(f"[dim]Saved battlecard -> {output}[/dim]")
+
+
+@app.command()
+def studio(
+    port: int = typer.Option(7842, "--port", min=1024, max=65535, help="Localhost port (binds strictly to 127.0.0.1)."),
+    no_browser: bool = typer.Option(False, "--no-browser", help="Do not auto-open browser tab on startup."),
+) -> None:
+    """Launch the localhost 3-pane triage Studio at http://127.0.0.1:7842 (CSRF-guarded, Draft-Only)."""
+    server = create_studio_server("127.0.0.1", port, settings=get_settings(), db=_db())
+    url = f"http://127.0.0.1:{server.bound_port}"
+    console.print(
+        f"[bold green]●[/bold green] Proofreach Studio running at [bold cyan]{url}[/bold cyan] "
+        "[dim](Draft-Only · press Ctrl+C to stop)[/dim]"
+    )
+    if not no_browser:
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        console.print("\n[dim]Studio stopped.[/dim]")
+    finally:
+        server.server_close()
 
 
 def main() -> None:
