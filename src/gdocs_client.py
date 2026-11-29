@@ -1,8 +1,7 @@
-"""Publish founder-facing company research & internship proposal docs to Google Docs + exported PDFs.
+"""Publish founder-facing company research & proposal docs to local Typst PDFs (default) + optional Google Docs.
 
-Creates formatted Google Docs via `gdocs mutate create` + `gdocs mutate batch --replace-all` with uniform
-Roboto typography, flush 468pt overview tables, shaded callout boxes, and inline color highlighters; exports
-clean PDF attachments via `gdocs readonly export <doc_id> --format pdf`; and archives local Markdown in `research/`.
+Zero personal strings live in this module: author metadata, links, inline sky-blue shipped-system pills,
+mint-green proof-metric pills, and Section 7 are rendered 100% dynamically from `Profile`.
 """
 
 from __future__ import annotations
@@ -21,6 +20,8 @@ from typing import Optional
 
 from src.config import ROOT, Settings
 from src.intelligence.extractor import CompanyProfile
+from src.pdf_renderer import build_typst_payload, render_teardown_pdf, select_theme
+from src.profile import PROFILE_PATH, Profile, ProfileError, load_profile
 from src.research import CompanyResearch, LiveIntel
 from src.utils import display_name
 
@@ -62,51 +63,16 @@ HL_MINT_FG = "#14532d"
 HL_SKY_BG = "#dbeafe"
 HL_SKY_FG = "#1e3a8a"
 
-PROJECT_LINKS: dict[str, str] = {
-    "Drake": "https://github.com/Bit-Aura/drake",
-    "ContextOps": "https://github.com/Sreejesh06/contextOps",
-    "Finance-RAG": "https://github.com/Sreejesh06/Finance-Rag",
-    "Kaaval": "https://github.com/Sreejesh06/Kaaval",
-    "Aegis": "https://aegis-alpha-ebon.vercel.app",
-}
-
-EXTRA_REPO_LINKS: dict[str, str] = {
-    "Orythm": "https://github.com/Sreejesh06/Orythm",
-    "headlamp-nrc-plugin": "https://github.com/Sreejesh06/headlamp-nrc-plugin",
-}
-
-MINT_METRICS: tuple[str, ...] = (
-    "643+ CNCF & Linux Foundation Commits",
-    "643+ upstream CNCF",
-    "IIT Bombay Research Intern",
-    "IIT Bombay FOSSEE",
-    "Top 10 of 18,000+",
-    "Top 10/18k Guidewire DevTrails",
-    "Top 10/18K Guidewire DevTrails",
-    "Rs. 1 Lakh + PPO",
-)
+# Preserved empty constants for backward-compatible symbol imports; dynamic maps come from `Profile`.
+PROJECT_LINKS: dict[str, str] = {}
+EXTRA_REPO_LINKS: dict[str, str] = {}
+MINT_METRICS: tuple[str, ...] = ()
 
 _WEEK_PREFIX_RE = re.compile(
     r"^(Weeks?\s*\d+(?:\s*[-–]\s*\d+)?)(\s*\([^)]+\))?\s*:\s*(.+)$",
     re.DOTALL | re.IGNORECASE,
 )
 _INLINE_MD_LINK_RE = re.compile(r"\[([^\]]+)\]\((https?://[^\s)]+)\)")
-_PAREN_REDUNDANT_URL_RE = re.compile(
-    r"\b(Drake|ContextOps|Finance-RAG|Finance-Rag|Kaaval|Aegis|Orythm)\s*\((?:https?://[^\s)]+)\)"
-)
-_INLINE_TOKEN_RE = re.compile(
-    r"(\[[^\]]+\]\(https?://[^\s)]+\)"
-    r"|https?://[^\s,;)>\]]+"
-    r"|\*\*[^*]+\*\*"
-    r"|\b(?:Drake|ContextOps|Finance-RAG|Kaaval|Aegis|Orythm|headlamp-nrc-plugin)\b"
-    r"|643\+\s*CNCF\s*&\s*Linux\s*Foundation\s*Commits"
-    r"|643\+\s*upstream\s*CNCF"
-    r"|IIT\s*Bombay\s*Research\s*Intern"
-    r"|IIT\s*Bombay\s*FOSSEE"
-    r"|Top\s*10\s*of\s*18,000\+"
-    r"|Top\s*10/18[kK]\s*Guidewire\s*DevTrails"
-    r"|Rs\.\s*1\s*Lakh\s*\+\s*PPO)"
-)
 
 
 @dataclass(frozen=True)
@@ -114,19 +80,56 @@ class ResearchDocResult:
     local_path: Path
     gdoc_url: str = ""
     pdf_path: Optional[Path] = None
+    theme_used: str = ""
+    compile_ms: int = 0
     error: str = ""
+
+
+def _resolve_profile(profile: Optional[Profile]) -> Optional[Profile]:
+    if profile is not None:
+        return profile
+    if PROFILE_PATH.is_file():
+        try:
+            return load_profile(PROFILE_PATH)
+        except ProfileError:
+            return None
+    return None
 
 
 def _cell(value: str) -> str:
     return re.sub(r"\s+", " ", (value or "-").replace("|", "/")).strip() or "-"
 
 
-def _strip_backticks_and_normalize(text: str) -> str:
-    """Remove inline backticks and normalize project spelling so zero Courier New or raw markdown leaks."""
+def _pretty_url_label(url: str) -> str:
+    label = re.sub(r"^https?://(?:www\.)?", "", url).rstrip("/")
+    return label or url
+
+
+def _build_dynamic_token_regex(project_links: dict[str, str], mint_metrics: tuple[str, ...]) -> re.Pattern[str]:
+    parts: list[str] = [
+        r"\[[^\]]+\]\(https?://[^\s)]+\)",
+        r"https?://[^\s,;)>\]]+",
+        r"\*\*[^*]+\*\*",
+    ]
+    if project_links:
+        escaped_names = sorted((re.escape(k) for k in project_links if k), key=len, reverse=True)
+        if escaped_names:
+            parts.append(r"\b(?:" + "|".join(escaped_names) + r")\b")
+    for metric in sorted((m for m in mint_metrics if m), key=len, reverse=True):
+        flex = r"\s+".join(re.escape(tok) for tok in metric.split())
+        if flex:
+            parts.append(flex)
+    return re.compile("(" + "|".join(parts) + ")")
+
+
+def _strip_backticks_and_normalize(text: str, project_links: Optional[dict[str, str]] = None) -> str:
+    """Remove inline backticks and collapse redundant URL parentheticals after a linked project name."""
     cleaned = re.sub(r"`+([^`]*)`+", r"\1", text or "")
-    cleaned = cleaned.replace("Finance-Rag", "Finance-RAG")
-    # Collapse redundant raw URL parentheticals immediately after a linked project badge
-    cleaned = _PAREN_REDUNDANT_URL_RE.sub(lambda m: "Finance-RAG" if m.group(1) == "Finance-Rag" else m.group(1), cleaned)
+    links = project_links or PROJECT_LINKS
+    if links:
+        escaped = "|".join(re.escape(k) for k in sorted(links, key=len, reverse=True) if k)
+        if escaped:
+            cleaned = re.sub(rf"\b({escaped})\s*\((?:https?://[^\s)]+)\)", r"\1", cleaned)
     cleaned = re.sub(r"[ \t]+", " ", cleaned).strip()
     return cleaned
 
@@ -158,20 +161,25 @@ def _run(
     return item
 
 
-def _pretty_url_label(url: str) -> str:
-    label = re.sub(r"^https?://(?:www\.)?", "", url).rstrip("/")
-    return label or url
-
-
-def _inline_runs(text: str, *, font_size: float = BODY_SIZE, base_color: str = COLOR_BODY) -> list[dict]:
-    """Parse prose into explicit Roboto rich-text runs with project links, metric highlights, and zero markdown."""
-    cleaned = _strip_backticks_and_normalize(text)
+def _inline_runs(
+    text: str,
+    *,
+    font_size: float = BODY_SIZE,
+    base_color: str = COLOR_BODY,
+    project_links: Optional[dict[str, str]] = None,
+    mint_metrics: Optional[tuple[str, ...]] = None,
+) -> list[dict]:
+    """Parse prose into explicit Roboto rich-text runs with dynamic project links & metric highlights."""
+    links = project_links if project_links is not None else PROJECT_LINKS
+    metrics = mint_metrics if mint_metrics is not None else MINT_METRICS
+    cleaned = _strip_backticks_and_normalize(text, links)
     if not cleaned:
         return [_run("", font_size=font_size, text_color=base_color)]
 
+    token_re = _build_dynamic_token_regex(links, metrics)
     runs: list[dict] = []
     pos = 0
-    for match in _INLINE_TOKEN_RE.finditer(cleaned):
+    for match in token_re.finditer(cleaned):
         start, end = match.span()
         if start > pos:
             plain = cleaned[pos:start].replace("**", "")
@@ -182,64 +190,43 @@ def _inline_runs(text: str, *, font_size: float = BODY_SIZE, base_color: str = C
         md_link = _INLINE_MD_LINK_RE.fullmatch(tok)
         if md_link:
             lbl, href = md_link.group(1).replace("**", "").strip(), md_link.group(2).strip()
-            if lbl in PROJECT_LINKS:
-                runs.append(_run(
-                    lbl,
-                    font_size=font_size,
-                    bold=True,
-                    text_color=HL_SKY_FG,
-                    background_color=HL_SKY_BG,
-                    url=href,
-                ))
+            if lbl in links:
+                runs.append(
+                    _run(lbl, font_size=font_size, bold=True, text_color=HL_SKY_FG, background_color=HL_SKY_BG, url=href)
+                )
             else:
                 runs.append(_run(lbl, font_size=font_size, bold=False, text_color=COLOR_LINK, url=href))
         elif tok.startswith(("http://", "https://")):
-            runs.append(_run(
-                _pretty_url_label(tok),
-                font_size=font_size,
-                bold=False,
-                text_color=COLOR_LINK,
-                url=tok,
-            ))
+            runs.append(_run(_pretty_url_label(tok), font_size=font_size, bold=False, text_color=COLOR_LINK, url=tok))
         elif tok.startswith("**") and tok.endswith("**") and len(tok) > 4:
             inner = tok[2:-2].strip()
-            if inner in PROJECT_LINKS:
-                runs.append(_run(
-                    inner,
-                    font_size=font_size,
-                    bold=True,
-                    text_color=HL_SKY_FG,
-                    background_color=HL_SKY_BG,
-                    url=PROJECT_LINKS[inner],
-                ))
+            if inner in links:
+                runs.append(
+                    _run(
+                        inner,
+                        font_size=font_size,
+                        bold=True,
+                        text_color=HL_SKY_FG,
+                        background_color=HL_SKY_BG,
+                        url=links[inner],
+                    )
+                )
             else:
                 runs.append(_run(inner, font_size=font_size, bold=True, text_color=COLOR_TITLE))
-        elif tok in PROJECT_LINKS:
-            runs.append(_run(
-                tok,
-                font_size=font_size,
-                bold=True,
-                text_color=HL_SKY_FG,
-                background_color=HL_SKY_BG,
-                url=PROJECT_LINKS[tok],
-            ))
-        elif tok in EXTRA_REPO_LINKS:
-            runs.append(_run(
-                tok,
-                font_size=font_size,
-                bold=True,
-                text_color=COLOR_LINK,
-                url=EXTRA_REPO_LINKS[tok],
-            ))
+        elif tok in links:
+            runs.append(
+                _run(tok, font_size=font_size, bold=True, text_color=HL_SKY_FG, background_color=HL_SKY_BG, url=links[tok])
+            )
         else:
-            # Mint-highlighted proof metric
-            runs.append(_run(
-                re.sub(r"\s+", " ", tok),
-                font_size=font_size,
-                bold=True,
-                text_color=HL_MINT_FG,
-                background_color=HL_MINT_BG,
-            ))
+            runs.append(
+                _run(
+                    re.sub(r"\s+", " ", tok),
+                    font_size=font_size,
+                    bold=True,
+                    text_color=HL_MINT_FG,
+                    background_color=HL_MINT_BG,
+                )
+            )
         pos = end
 
     if pos < len(cleaned):
@@ -247,7 +234,6 @@ def _inline_runs(text: str, *, font_size: float = BODY_SIZE, base_color: str = C
         if tail:
             runs.append(_run(tail, font_size=font_size, text_color=base_color))
 
-    # Ensure a paragraph never ends on a background_color or url run so trailing newline never inherits highlight
     if runs and ("background_color" in runs[-1] or "url" in runs[-1]):
         runs.append(_run(" ", font_size=font_size, text_color=base_color))
 
@@ -264,34 +250,31 @@ def _normalize_week_label(raw_week: str) -> str:
     return compact
 
 
-def _lower_clause_start(text: str) -> str:
+def _lower_clause_start(text: str, project_links: dict[str, str]) -> str:
     stripped = text.strip()
     if not stripped:
         return stripped
     first_word = stripped.split()[0].rstrip(":,.;")
-    if (
-        len(first_word) > 1
-        and first_word[0].isupper()
-        and first_word[1:].islower()
-        and first_word not in PROJECT_LINKS
-        and first_word not in EXTRA_REPO_LINKS
-    ):
+    if len(first_word) > 1 and first_word[0].isupper() and first_word[1:].islower() and first_word not in project_links:
         return stripped[0].lower() + stripped[1:]
     return stripped
 
 
-def _extract_fast_start_summary(contribution_plan: list[str], company_name: str) -> tuple[str, str]:
-    """Return (week_badge, concise_deliverable_clause) for the Executive Triage Callout Box."""
+def _extract_fast_start_summary(
+    contribution_plan: list[str],
+    company_name: str,
+    project_links: dict[str, str],
+) -> tuple[str, str]:
     if not contribution_plan:
         return "Week 1–2", f"ship high-leverage engineering fixes across {company_name}'s core stack."
-    first = _strip_backticks_and_normalize(contribution_plan[0]).replace("**", "")
+    first = _strip_backticks_and_normalize(contribution_plan[0], project_links).replace("**", "")
     m = _WEEK_PREFIX_RE.match(first)
     if m:
         week_badge = _normalize_week_label(m.group(1))
-        rest = _lower_clause_start(m.group(3))
+        rest = _lower_clause_start(m.group(3), project_links)
     else:
         week_badge = "Week 1–2"
-        rest = _lower_clause_start(first)
+        rest = _lower_clause_start(first, project_links)
     if not rest.endswith("."):
         rest += "."
     return week_badge, rest
@@ -304,19 +287,55 @@ def build_research_doc_batch_ops(
     research: CompanyResearch,
     intel: Optional[LiveIntel] = None,
     *,
+    profile: Optional[Profile] = None,
     to_email: str = "",
     role: Optional[str] = None,
     apply_url: Optional[str] = None,
     size: str = "",
     date_str: Optional[str] = None,
 ) -> list[dict]:
-    """Build a `gdocs mutate batch` operation list with uniform Roboto typography and inline color highlighters."""
+    """Build a `gdocs mutate batch` operation list dynamically from `profile` (zero hardcoded identity)."""
+    prof = _resolve_profile(profile)
+    proj_links = dict(PROJECT_LINKS)
+    if prof is not None:
+        proj_links.update(prof.project_links_map)
+    mint_metrics = tuple(dict.fromkeys((*MINT_METRICS, *(prof.proof_metrics if prof else ()))))
+
+    author_name = prof.name if prof else "Candidate"
+    candidate_line_parts = [author_name]
+    if prof:
+        if prof.intro:
+            candidate_line_parts.append(prof.intro.rstrip("."))
+        if prof.proof_metrics:
+            candidate_line_parts.extend(prof.proof_metrics[:2])
+    candidate_summary = "  ·  ".join(candidate_line_parts)
+
+    contact_runs: list[dict] = []
+    if prof is not None:
+        for url_val in (prof.portfolio, prof.github, prof.linkedin):
+            if url_val:
+                if contact_runs:
+                    contact_runs.append(_run("  ·  ", font_size=TABLE_SIZE, text_color=COLOR_BODY))
+                contact_runs.append(
+                    _run(_pretty_url_label(url_val), font_size=TABLE_SIZE, text_color=COLOR_LINK, url=url_val)
+                )
+        if prof.email:
+            if contact_runs:
+                contact_runs.append(_run(f"  ·  {prof.email}", font_size=TABLE_SIZE, text_color=COLOR_BODY))
+            else:
+                contact_runs.append(_run(prof.email, font_size=TABLE_SIZE, text_color=COLOR_BODY))
+    if not contact_runs:
+        contact_runs.append(_run("-", font_size=TABLE_SIZE, text_color=COLOR_BODY))
+
     name = display_name(company.company_name)
     founder = " ".join(p for p in (company.founder_first_name, company.founder_last_name) if p) or f"{name} Engineering Team"
     resolved_date = date_str or datetime.now(timezone.utc).strftime("%B %d, %Y")
     track = research.target_role_track.title()
-    role_display = _strip_backticks_and_normalize(role) if role else track
-    week1_badge, week1_clause = _extract_fast_start_summary(research.contribution_plan, name)
+    role_display = _strip_backticks_and_normalize(role, proj_links) if role else track
+    week1_badge, week1_clause = _extract_fast_start_summary(research.contribution_plan, name, proj_links)
+
+    def _ir(txt: str, *, fsize: float = BODY_SIZE, bcolor: str = COLOR_BODY) -> list[dict]:
+        return _inline_runs(txt, font_size=fsize, base_color=bcolor, project_links=proj_links, mint_metrics=mint_metrics)
 
     ops: list[dict] = [
         {
@@ -327,11 +346,7 @@ def build_research_doc_batch_ops(
             "line_spacing": 115,
             "space_below": 4,
         },
-        {
-            "op": "delete-bullets",
-            "start": 1,
-            "end": 2,
-        },
+        {"op": "delete-bullets", "start": 1, "end": 2},
         {
             "op": "heading",
             "level": "1",
@@ -346,7 +361,7 @@ def build_research_doc_batch_ops(
         },
         {
             "op": "append",
-            "text": f"Prepared for: {_cell(founder)} ({name})  ·  Author: Sreejesh S  ·  Date: {resolved_date}",
+            "text": f"Prepared for: {_cell(founder)} ({name})  ·  Author: {author_name}  ·  Date: {resolved_date}",
             "font_family": FONT_FAMILY,
             "font_size": META_SIZE,
             "bold": False,
@@ -363,12 +378,7 @@ def build_research_doc_batch_ops(
             "paragraph_bg_color": BG_CALLOUT_BLUE,
             "space_below": 10,
             "runs": [
-                _run(
-                    "Internship Fit & Fast-Start Summary: ",
-                    font_size=CALLOUT_SIZE,
-                    bold=True,
-                    text_color=COLOR_H2,
-                ),
+                _run("Internship Fit & Fast-Start Summary: ", font_size=CALLOUT_SIZE, bold=True, text_color=COLOR_H2),
                 _run(
                     role_display,
                     font_size=CALLOUT_SIZE,
@@ -378,15 +388,9 @@ def build_research_doc_batch_ops(
                     url=apply_url or "",
                 ),
                 _run(" — ready to own ", font_size=CALLOUT_SIZE, text_color=COLOR_BODY),
-                _run(
-                    week1_badge,
-                    font_size=CALLOUT_SIZE,
-                    bold=True,
-                    text_color=HL_MINT_FG,
-                    background_color=HL_MINT_BG,
-                ),
+                _run(week1_badge, font_size=CALLOUT_SIZE, bold=True, text_color=HL_MINT_FG, background_color=HL_MINT_BG),
                 _run(": ", font_size=CALLOUT_SIZE, bold=True, text_color=COLOR_BODY),
-                *_inline_runs(week1_clause, font_size=CALLOUT_SIZE, base_color=COLOR_BODY),
+                *_ir(week1_clause, fsize=CALLOUT_SIZE, bcolor=COLOR_BODY),
             ],
         },
         {
@@ -407,34 +411,17 @@ def build_research_doc_batch_ops(
                 [
                     [_run("Target Internship Track", font_size=TABLE_SIZE, bold=True, text_color=COLOR_TITLE)],
                     [
-                        _run(
-                            role_display,
-                            font_size=TABLE_SIZE,
-                            bold=True,
-                            text_color=COLOR_TITLE,
-                            url=apply_url or "",
-                        ),
+                        _run(role_display, font_size=TABLE_SIZE, bold=True, text_color=COLOR_TITLE, url=apply_url or ""),
                         _run(" (Backend / Full-Stack / AI Agents / Data Science)", font_size=TABLE_SIZE, text_color=COLOR_BODY),
                     ],
                 ],
                 [
                     [_run("Candidate", font_size=TABLE_SIZE, bold=True, text_color=COLOR_TITLE)],
-                    [_run(
-                        "Sreejesh S  ·  B.E. CSE '28  ·  FOSSEE Research Intern @ IIT Bombay  ·  643+ CNCF OSS Commits",
-                        font_size=TABLE_SIZE,
-                        text_color=COLOR_BODY,
-                    )],
+                    [_run(candidate_summary, font_size=TABLE_SIZE, text_color=COLOR_BODY)],
                 ],
                 [
                     [_run("Links & Contact", font_size=TABLE_SIZE, bold=True, text_color=COLOR_TITLE)],
-                    [
-                        _run("sreejesh06.me", font_size=TABLE_SIZE, text_color=COLOR_LINK, url="https://www.sreejesh06.me"),
-                        _run("  ·  ", font_size=TABLE_SIZE, text_color=COLOR_BODY),
-                        _run("github.com/Sreejesh06", font_size=TABLE_SIZE, text_color=COLOR_LINK, url="https://github.com/Sreejesh06"),
-                        _run("  ·  ", font_size=TABLE_SIZE, text_color=COLOR_BODY),
-                        _run("linkedin.com/in/sreejesh-", font_size=TABLE_SIZE, text_color=COLOR_LINK, url="https://www.linkedin.com/in/sreejesh-"),
-                        _run("  ·  sreejesh25122006@gmail.com", font_size=TABLE_SIZE, text_color=COLOR_BODY),
-                    ],
+                    contact_runs,
                 ],
             ],
             "table_col_widths": [130, 338],
@@ -470,6 +457,8 @@ def build_research_doc_batch_ops(
         }
 
     def _bullet(runs: list[dict], *, space_below: float = 3) -> dict:
+        if runs and ("background_color" in runs[-1] or "url" in runs[-1]):
+            runs = [*runs, _run(" ", font_size=BODY_SIZE, text_color=COLOR_BODY)]
         return {
             "op": "rich-text",
             "bullet_preset": "BULLET_DISC_CIRCLE_SQUARE",
@@ -480,175 +469,142 @@ def build_research_doc_batch_ops(
             "runs": runs,
         }
 
-    # Section 1: Why <Company>'s Wedge Stands Out
     ops.append(_h2(f"1. Why {name}'s Wedge Stands Out"))
-    ops.append({
-        "op": "rich-text",
-        "font_family": FONT_FAMILY,
-        "font_size": BODY_SIZE,
-        "text_color": COLOR_BODY,
-        "space_below": 4,
-        "runs": _inline_runs(research.company_stand),
-    })
+    ops.append(
+        {
+            "op": "rich-text",
+            "font_family": FONT_FAMILY,
+            "font_size": BODY_SIZE,
+            "text_color": COLOR_BODY,
+            "space_below": 4,
+            "runs": _ir(research.company_stand),
+        }
+    )
 
-    # Section 2: Live Product & Momentum Signals Studied
     ops.append(_h2("2. Live Product & Momentum Signals Studied"))
     signals = list(research.realtime_signals) if research.realtime_signals else [
         f"Reviewed {name}'s live product workflows and technical surface on {domain}."
     ]
     for sig in signals:
-        ops.append(_bullet(_inline_runs(sig)))
+        ops.append(_bullet(_ir(sig)))
     if intel and intel.github_owner:
         gh_url = f"https://github.com/{intel.github_owner}"
-        ops.append(_bullet([
-            _run("Open-Source / GitHub Footprint: ", bold=True, text_color=COLOR_TITLE),
-            _run(f"github.com/{intel.github_owner}", text_color=COLOR_LINK, url=gh_url),
-            _run(" "),
-        ]))
+        ops.append(
+            _bullet(
+                [
+                    _run("Open-Source / GitHub Footprint: ", bold=True, text_color=COLOR_TITLE),
+                    _run(f"github.com/{intel.github_owner}", text_color=COLOR_LINK, url=gh_url),
+                    _run(" "),
+                ]
+            )
+        )
 
-    # Section 3: Observed Stack & System Architecture
     ops.append(_h2("3. Observed Stack & System Architecture"))
     stack_items = list(research.stack_and_architecture) if research.stack_and_architecture else [
         "Modern web, API, and AI/data application stack inferred from live product workflows."
     ]
     for st in stack_items:
-        ops.append(_bullet(_inline_runs(st)))
+        ops.append(_bullet(_ir(st)))
 
-    # Section 4: High-Leverage Engineering Bottlenecks & Edge Cases
     ops.append(_h2("4. High-Leverage Engineering Bottlenecks & Edge Cases"))
-    ops.append({
-        "op": "rich-text",
-        "font_family": FONT_FAMILY,
-        "font_size": CALLOUT_SIZE,
-        "text_color": COLOR_BODY,
-        "paragraph_bg_color": BG_CALLOUT_AMBER,
-        "space_below": 6,
-        "runs": [
-            _run("Ownership Focus: ", font_size=CALLOUT_SIZE, bold=True, text_color="#854d0e"),
-            _run(
-                f"While studying {name}'s product and workflows, here are the sharpest engineering edges where an intern can take ownership immediately and free up founder bandwidth:",
-                font_size=CALLOUT_SIZE,
-                text_color=COLOR_BODY,
-            ),
-        ],
-    })
+    ops.append(
+        {
+            "op": "rich-text",
+            "font_family": FONT_FAMILY,
+            "font_size": CALLOUT_SIZE,
+            "text_color": COLOR_BODY,
+            "paragraph_bg_color": BG_CALLOUT_AMBER,
+            "space_below": 6,
+            "runs": [
+                _run("Ownership Focus: ", font_size=CALLOUT_SIZE, bold=True, text_color="#854d0e"),
+                _run(
+                    f"While studying {name}'s product and workflows, here are the sharpest engineering edges where I can take ownership immediately and free up founder bandwidth:",
+                    font_size=CALLOUT_SIZE,
+                    text_color=COLOR_BODY,
+                ),
+            ],
+        }
+    )
     for idx, flaw in enumerate(research.flaws_and_gaps, 1):
-        cleaned_flaw = _strip_backticks_and_normalize(flaw)
-        flaw_runs: list[dict] = [
-            _run(
-                f"Edge Case {idx}",
-                bold=True,
-                text_color=COLOR_TITLE,
-                background_color=HL_YELLOW_BG,
-            ),
-            _run(": ", bold=True, text_color=COLOR_TITLE),
-            *_inline_runs(cleaned_flaw),
-        ]
-        ops.append(_bullet(flaw_runs, space_below=4))
+        cleaned_flaw = _strip_backticks_and_normalize(flaw, proj_links)
+        ops.append(
+            _bullet(
+                [
+                    _run(f"Edge Case {idx}", bold=True, text_color=COLOR_TITLE, background_color=HL_YELLOW_BG),
+                    _run(": ", bold=True, text_color=COLOR_TITLE),
+                    *_ir(cleaned_flaw),
+                ],
+                space_below=4,
+            )
+        )
 
-    # Section 5: Proposed 30-Day Contribution Plan
     ops.append(_h2(f"5. Proposed 30-Day Contribution Plan ({track})"))
     default_weeks = ("Week 1–2", "Week 2–3", "Week 3–4", "Week 4")
     for idx, item in enumerate(research.contribution_plan):
-        cleaned_item = _strip_backticks_and_normalize(item)
+        cleaned_item = _strip_backticks_and_normalize(item, proj_links)
         m = _WEEK_PREFIX_RE.match(cleaned_item.replace("**", ""))
         if m:
             week_badge = _normalize_week_label(m.group(1))
             subtitle = (m.group(2) or "").strip()
             body_part = m.group(3).strip()
-            plan_runs: list[dict] = [
-                _run(
-                    week_badge,
-                    bold=True,
-                    text_color=HL_MINT_FG,
-                    background_color=HL_MINT_BG,
-                ),
-            ]
-            if subtitle:
-                plan_runs.append(_run(f" {subtitle}: ", bold=True, text_color=COLOR_TITLE))
-            else:
-                plan_runs.append(_run(": ", bold=True, text_color=COLOR_TITLE))
-            plan_runs.extend(_inline_runs(body_part))
+            plan_runs: list[dict] = [_run(week_badge, bold=True, text_color=HL_MINT_FG, background_color=HL_MINT_BG)]
+            plan_runs.append(_run(f" {subtitle}: " if subtitle else ": ", bold=True, text_color=COLOR_TITLE))
+            plan_runs.extend(_ir(body_part))
         else:
             fallback_badge = default_weeks[min(idx, len(default_weeks) - 1)]
             plan_runs = [
-                _run(
-                    fallback_badge,
-                    bold=True,
-                    text_color=HL_MINT_FG,
-                    background_color=HL_MINT_BG,
-                ),
+                _run(fallback_badge, bold=True, text_color=HL_MINT_FG, background_color=HL_MINT_BG),
                 _run(": ", bold=True, text_color=COLOR_TITLE),
-                *_inline_runs(cleaned_item),
+                *_ir(cleaned_item),
             ]
         ops.append(_bullet(plan_runs, space_below=4))
 
-    # Section 6: Technical Questions I'd Love to Jam On
-    ops.append(_h2("6. Technical Questions I'd Love to Jam On"))
+    ops.append(_h2("6. Technical Questions I'd Love to Discuss"))
     for idx, q in enumerate(research.call_questions, 1):
-        ops.append(_bullet([
-            _run(f"Q{idx}: ", bold=True, text_color=COLOR_H2),
-            *_inline_runs(q),
-        ]))
+        ops.append(_bullet([_run(f"Q{idx}: ", bold=True, text_color=COLOR_H2), *_ir(q)]))
 
-    # Section 7: Relevant Systems I've Built & Shipped
     ops.append(_h2("7. Relevant Systems I've Built & Shipped"))
-    ops.append(_bullet([
-        _run("Drake", bold=True, text_color=HL_SKY_FG, background_color=HL_SKY_BG, url=PROJECT_LINKS["Drake"]),
-        _run(" ("),
-        _run("github.com/Bit-Aura/drake", text_color=COLOR_LINK, url=PROJECT_LINKS["Drake"]),
-        _run("): Multi-stage AI workflow engine clustering OpenAPI specs into execution DAGs via Sentence Transformers + Leiden community detection, paired with a policy-enforced MCP proxy and deterministic rollback."),
-    ]))
-    ops.append(_bullet([
-        _run("ContextOps", bold=True, text_color=HL_SKY_FG, background_color=HL_SKY_BG, url=PROJECT_LINKS["ContextOps"]),
-        _run(" ("),
-        _run("github.com/Sreejesh06/contextOps", text_color=COLOR_LINK, url=PROJECT_LINKS["ContextOps"]),
-        _run("): Stateful LangGraph + MCP + PostgreSQL (pgvector) + Redis incident triage platform."),
-    ]))
-    ops.append(_bullet([
-        _run("Finance-RAG", bold=True, text_color=HL_SKY_FG, background_color=HL_SKY_BG, url=PROJECT_LINKS["Finance-RAG"]),
-        _run(" ("),
-        _run("github.com/Sreejesh06/Finance-Rag", text_color=COLOR_LINK, url=PROJECT_LINKS["Finance-RAG"]),
-        _run(") & "),
-        _run("Kaaval", bold=True, text_color=HL_SKY_FG, background_color=HL_SKY_BG, url=PROJECT_LINKS["Kaaval"]),
-        _run(" ("),
-        _run("github.com/Sreejesh06/Kaaval", text_color=COLOR_LINK, url=PROJECT_LINKS["Kaaval"]),
-        _run("): Go/ChromaDB v2 autonomous financial table RAG (1200-word chunks) and a zero-hardware 48 kHz browser AudioWorklet ultrasonic DSP & voice triage system."),
-    ]))
-    ops.append(_bullet([
-        _run(
-            "643+ CNCF & Linux Foundation Commits",
-            bold=True,
-            text_color=HL_MINT_FG,
-            background_color=HL_MINT_BG,
-        ),
-        _run(" + "),
-        _run(
-            "IIT Bombay Research Intern",
-            bold=True,
-            text_color=HL_MINT_FG,
-            background_color=HL_MINT_BG,
-        ),
-        _run(": Shipped Go, TypeScript, Python, and Java fixes across Kubernetes node-readiness-controller, Headlamp ("),
-        _run("headlamp-nrc-plugin", text_color=COLOR_LINK, url=EXTRA_REPO_LINKS["headlamp-nrc-plugin"]),
-        _run("), Kubescape, and Hyperledger; Adya AI Hackathon Winner ("),
-        _run(
-            "Rs. 1 Lakh + PPO",
-            bold=True,
-            text_color=HL_MINT_FG,
-            background_color=HL_MINT_BG,
-        ),
-        _run("); Guidewire DevTrails "),
-        _run(
-            "Top 10 of 18,000+",
-            bold=True,
-            text_color=HL_MINT_FG,
-            background_color=HL_MINT_BG,
-        ),
-        _run(" ("),
-        _run("Aegis", bold=True, text_color=HL_SKY_FG, background_color=HL_SKY_BG, url=PROJECT_LINKS["Aegis"]),
-        _run("); LeetCode 1844 (Top 15%)."),
-    ]))
+    if prof and prof.shipped_systems:
+        for sys_item in prof.shipped_systems:
+            sys_runs: list[dict] = [
+                _run(
+                    sys_item.name,
+                    bold=True,
+                    text_color=HL_SKY_FG,
+                    background_color=HL_SKY_BG,
+                    url=sys_item.url,
+                )
+            ]
+            if sys_item.url:
+                sys_runs.extend(
+                    [
+                        _run(" ("),
+                        _run(_pretty_url_label(sys_item.url), text_color=COLOR_LINK, url=sys_item.url),
+                        _run(")"),
+                    ]
+                )
+            if sys_item.summary:
+                sys_runs.append(_run(f": {_strip_backticks_and_normalize(sys_item.summary, proj_links)}"))
+            else:
+                sys_runs.append(_run(" "))
+            ops.append(_bullet(sys_runs))
+    elif prof and prof.projects:
+        for para in prof.projects.get("Other", []):
+            ops.append(_bullet(_ir(para)))
+    else:
+        ops.append(_bullet([_run("Production engineering and open-source systems.")]))
+
+    if mint_metrics:
+        metric_runs: list[dict] = []
+        for idx, metric in enumerate(mint_metrics):
+            if idx > 0:
+                metric_runs.append(_run("  ·  "))
+            metric_runs.append(_run(metric, bold=True, text_color=HL_MINT_FG, background_color=HL_MINT_BG))
+        if prof and prof.experience:
+            metric_runs.append(_run(f" — {_strip_backticks_and_normalize(prof.experience, proj_links)}"))
+        else:
+            metric_runs.append(_run(" "))
+        ops.append(_bullet(metric_runs))
 
     return ops
 
@@ -660,12 +616,32 @@ def render_research_markdown(
     research: CompanyResearch,
     intel: Optional[LiveIntel] = None,
     *,
+    profile: Optional[Profile] = None,
     to_email: str = "",
     role: Optional[str] = None,
     apply_url: Optional[str] = None,
     size: str = "",
 ) -> str:
-    """Format a polished, founder-facing Engineering Observations & Internship Proposal Markdown document."""
+    """Format a polished, founder-facing Engineering Observations & Proposal Markdown document."""
+    prof = _resolve_profile(profile)
+    author_name = prof.name if prof else "Candidate"
+    candidate_parts = [author_name]
+    if prof:
+        if prof.intro:
+            candidate_parts.append(prof.intro.rstrip("."))
+        if prof.proof_metrics:
+            candidate_parts.extend(prof.proof_metrics[:2])
+    candidate_cell = _cell(" · ".join(candidate_parts))
+
+    link_items: list[str] = []
+    if prof:
+        for u in (prof.portfolio, prof.github, prof.linkedin):
+            if u:
+                link_items.append(f"[{_pretty_url_label(u)}]({u})")
+        if prof.email:
+            link_items.append(prof.email)
+    links_cell = " · ".join(link_items) if link_items else "-"
+
     name = display_name(company.company_name)
     founder = " ".join(p for p in (company.founder_first_name, company.founder_last_name) if p) or f"{name} Engineering Team"
     date_str = datetime.now(timezone.utc).strftime("%B %d, %Y")
@@ -675,14 +651,14 @@ def render_research_markdown(
     lines: list[str] = [
         f"# {name} - Architecture Notes & {track} Proposal",
         "",
-        f"**Prepared for:** {_cell(founder)} ({name}) | **Author:** Sreejesh S | **Date:** {date_str}",
+        f"**Prepared for:** {_cell(founder)} ({name}) | **Author:** {author_name} | **Date:** {date_str}",
         "",
         "| Overview | Details |",
         "| --- | --- |",
         f"| **Company** | {_cell(name)} ([{domain}]({url})) |",
         f"| **Target Internship Track** | **{role_line}** (Backend / Full-Stack / AI Agents / Data Science) |",
-        f"| **Candidate** | Sreejesh S - B.E. CSE '28 · FOSSEE Research Intern @ IIT Bombay · 643+ CNCF OSS Commits |",
-        "| **Links & Contact** | [sreejesh06.me](https://www.sreejesh06.me) · [github.com/Sreejesh06](https://github.com/Sreejesh06) · [linkedin.com/in/sreejesh-](https://www.linkedin.com/in/sreejesh-) · sreejesh25122006@gmail.com |",
+        f"| **Candidate** | {candidate_cell} |",
+        f"| **Links & Contact** | {links_cell} |",
         "",
         f"## 1. Why {name}'s Wedge Stands Out",
         "",
@@ -697,13 +673,12 @@ def render_research_markdown(
     else:
         lines.append(f"- Reviewed {name}'s live product workflows and technical surface on {domain}.")
     if intel and intel.github_owner:
-        lines.append(f"- **Open-Source / GitHub Footprint:** [github.com/{intel.github_owner}](https://github.com/{intel.github_owner})")
+        lines.append(
+            f"- **Open-Source / GitHub Footprint:** [github.com/{intel.github_owner}](https://github.com/{intel.github_owner})"
+        )
     lines.append("")
 
-    lines += [
-        "## 3. Observed Stack & System Architecture",
-        "",
-    ]
+    lines += ["## 3. Observed Stack & System Architecture", ""]
     if research.stack_and_architecture:
         lines += [f"- {s}" for s in research.stack_and_architecture]
     else:
@@ -713,38 +688,31 @@ def render_research_markdown(
     lines += [
         "## 4. High-Leverage Engineering Bottlenecks & Edge Cases",
         "",
-        f"While studying {name}'s product and workflows, here are the sharpest engineering edges where an intern can take ownership and free up founder bandwidth immediately:",
+        f"While studying {name}'s product and workflows, here are the sharpest engineering edges where an incoming engineer can take ownership immediately:",
         "",
     ]
     for idx, flaw in enumerate(research.flaws_and_gaps, 1):
         lines.append(f"{idx}. {flaw}")
     lines.append("")
 
-    lines += [
-        f"## 5. Proposed 30-Day Contribution Plan ({track})",
-        "",
-    ]
+    lines += [f"## 5. Proposed 30-Day Contribution Plan ({track})", ""]
     for item in research.contribution_plan:
         lines.append(f"- {item}")
     lines.append("")
 
-    lines += [
-        "## 6. Technical Questions I'd Love to Jam On",
-        "",
-    ]
+    lines += ["## 6. Technical Questions to Discuss", ""]
     for idx, q in enumerate(research.call_questions, 1):
         lines.append(f"{idx}. {q}")
     lines.append("")
 
-    lines += [
-        "## 7. Relevant Systems I've Built & Shipped",
-        "",
-        "- **Drake ([github.com/Bit-Aura/drake](https://github.com/Bit-Aura/drake)):** Multi-stage AI workflow engine clustering OpenAPI specs into execution DAGs via Sentence Transformers + Leiden community detection, paired with a policy-enforced MCP proxy and deterministic rollback.",
-        "- **ContextOps ([github.com/Sreejesh06/contextOps](https://github.com/Sreejesh06/contextOps)):** Stateful LangGraph + MCP + PostgreSQL (pgvector) + Redis incident triage platform.",
-        "- **Finance-RAG ([github.com/Sreejesh06/Finance-Rag](https://github.com/Sreejesh06/Finance-Rag)) & Kaaval ([github.com/Sreejesh06/Kaaval](https://github.com/Sreejesh06/Kaaval)):** Go/ChromaDB v2 autonomous financial table RAG (1200-word chunks) and a zero-hardware 48 kHz browser AudioWorklet ultrasonic DSP & voice triage system.",
-        "- **643+ CNCF & Linux Foundation Commits + IIT Bombay Research Intern:** Shipped Go, TypeScript, Python, and Java fixes across Kubernetes node-readiness-controller, Headlamp ([headlamp-nrc-plugin](https://github.com/Sreejesh06/headlamp-nrc-plugin)), Kubescape, and Hyperledger; Adya AI Hackathon Winner (Rs. 1 Lakh + PPO); Guidewire DevTrails Top 10 of 18,000+ ([Aegis](https://aegis-alpha-ebon.vercel.app)); LeetCode 1844 (Top 15%).",
-        "",
-    ]
+    lines += ["## 7. Relevant Systems Built & Shipped", ""]
+    if prof and prof.shipped_systems:
+        for sys_item in prof.shipped_systems:
+            url_md = f" ([{_pretty_url_label(sys_item.url)}]({sys_item.url}))" if sys_item.url else ""
+            lines.append(f"- **{sys_item.name}**{url_md}: {sys_item.summary}")
+    if prof and prof.proof_metrics:
+        lines.append(f"- **Proof Highlights:** {' · '.join(prof.proof_metrics)}")
+    lines.append("")
     return "\n".join(lines)
 
 
@@ -775,7 +743,6 @@ def _gdocs_env_and_cmd(gdocs_bin: str) -> tuple[dict[str, str], str]:
 
 
 def export_gdoc_pdf(gdocs_bin: str, doc_id: str, output_pdf: Path) -> Optional[Path]:
-    """Export a Google Doc ID directly to a clean local PDF for attaching to a Gmail draft."""
     env, cmd_name = _gdocs_env_and_cmd(gdocs_bin)
     output_pdf.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -800,7 +767,6 @@ def restyle_existing_gdoc(
     pdf_out: Optional[Path] = None,
     ops_path: Optional[Path] = None,
 ) -> tuple[bool, Optional[Path], str]:
-    """Replace all content in an existing Google Doc with styled batch operations and optionally export PDF."""
     env, cmd_name = _gdocs_env_and_cmd(gdocs_bin)
     cleanup_tmp = False
     if ops_path is None:
@@ -841,7 +807,6 @@ def _create_via_gdocs_cli(
     pdf_out: Optional[Path] = None,
     ops: Optional[list[dict]] = None,
 ) -> tuple[str, Optional[Path], str]:
-    """Create a paged Google Doc via `gdocs mutate create` and populate it via `gdocs mutate batch --replace-all`."""
     env, cmd_name = _gdocs_env_and_cmd(gdocs_bin)
     try:
         proc = subprocess.run(
@@ -865,7 +830,7 @@ def _create_via_gdocs_cli(
     if ops:
         ok, exported, batch_err = restyle_existing_gdoc(gdocs_bin, doc_id, ops, pdf_out=pdf_out)
         if not ok:
-            return "", None, batch_err
+            return url, None, batch_err
         return url, exported, ""
 
     exported = export_gdoc_pdf(gdocs_bin, doc_id, pdf_out) if pdf_out else None
@@ -873,7 +838,6 @@ def _create_via_gdocs_cli(
 
 
 def _create_via_docs_api(token_file: Path, title: str, markdown: str) -> tuple[str, str]:
-    """Fallback when running outside Antigravity with a local OAuth token.json carrying Google Docs scope."""
     if not token_file.exists():
         return "", "no token.json with Google Docs scope"
     try:
@@ -891,6 +855,10 @@ def _create_via_docs_api(token_file: Path, title: str, markdown: str) -> tuple[s
         if creds.expired and creds.refresh_token:
             creds.refresh(Request())
             token_file.write_text(creds.to_json(), encoding="utf-8")
+            try:
+                os.chmod(token_file, 0o600)
+            except OSError:
+                pass
         service = build("docs", "v1", credentials=creds, cache_discovery=False)
         doc = service.documents().create(body={"title": title}).execute()
         doc_id = doc["documentId"]
@@ -911,41 +879,121 @@ def publish_research_doc(
     settings: Settings,
     intel: Optional[LiveIntel] = None,
     *,
+    profile: Optional[Profile] = None,
     to_email: str = "",
     role: Optional[str] = None,
     apply_url: Optional[str] = None,
     size: str = "",
+    theme: str = "auto",
+    mode: str = "internship",
+    pr_url: str = "",
+    ai_disclosure: str = "",
+    human_note: str = "",
 ) -> ResearchDocResult:
-    """Save `research/<domain>.md` locally, create a styled Google Doc, and export a PDF copy for attachment."""
+    """Save `research/<domain>.md`, compile sandboxed local Typst PDF (~80ms), and optionally sync Google Docs."""
+    prof = _resolve_profile(profile)
     markdown = render_research_markdown(
-        domain, url, company, research, intel,
-        to_email=to_email, role=role, apply_url=apply_url, size=size,
+        domain,
+        url,
+        company,
+        research,
+        intel,
+        profile=prof,
+        to_email=to_email,
+        role=role,
+        apply_url=apply_url,
+        size=size,
     )
     research_dir = settings.research_dir if settings.research_dir.is_absolute() else ROOT / settings.research_dir
     research_dir.mkdir(parents=True, exist_ok=True)
     md_path = research_dir / f"{domain}.md"
     md_path.write_text(markdown, encoding="utf-8")
 
+    clean_slug = re.sub(r"[^a-z0-9]+", "-", display_name(company.company_name).lower()).strip("-") or domain.split(".")[0]
+    author_slug = re.sub(r"[^a-z0-9]+", "-", (prof.first_name if prof else "notes").lower()).strip("-") or "notes"
+    pdf_target = research_dir / "pdfs" / f"{clean_slug}-architecture-{author_slug}.pdf"
+
+    # Validate requested theme up front so invalid `--theme bogus` raises ValueError immediately
+    select_theme("check", domain, theme)
+
+    local_pdf: Optional[Path] = None
+    theme_used = ""
+    compile_ms = 0
+    try:
+        payload = build_typst_payload(
+            domain=domain,
+            company_url=url,
+            company=company,
+            research=research,
+            profile=prof,
+            intel=intel,
+            mode=mode,
+            theme=theme if theme != "auto" else "stripe_rfc",
+            role=role,
+            apply_url=apply_url,
+            size=size,
+            pr_url=pr_url,
+            ai_disclosure=ai_disclosure,
+            human_note=human_note,
+        )
+        local_pdf, theme_used, compile_ms, _ = render_teardown_pdf(payload, pdf_target, theme=theme)
+    except ValueError:
+        raise
+    except Exception as exc:
+        log.warning("Local Typst PDF render warning for %s: %s", domain, exc)
+
     if not settings.create_research_gdoc:
-        return ResearchDocResult(local_path=md_path)
+        return ResearchDocResult(
+            local_path=md_path,
+            pdf_path=local_pdf,
+            theme_used=theme_used,
+            compile_ms=compile_ms,
+        )
 
     ops = build_research_doc_batch_ops(
-        domain, url, company, research, intel,
-        to_email=to_email, role=role, apply_url=apply_url, size=size,
+        domain,
+        url,
+        company,
+        research,
+        intel,
+        profile=prof,
+        to_email=to_email,
+        role=role,
+        apply_url=apply_url,
+        size=size,
     )
-    clean_slug = re.sub(r"[^a-z0-9]+", "-", display_name(company.company_name).lower()).strip("-") or domain.split(".")[0]
-    pdf_target = research_dir / "pdfs" / f"{clean_slug}-engineering-notes-sreejesh.pdf"
-    title = f"{display_name(company.company_name)} - Engineering & Internship Proposal (Sreejesh S)"
+    author_label = prof.name if prof else "Candidate"
+    title = f"{display_name(company.company_name)} - Engineering & Proposal ({author_label})"
     gdocs_bin = find_gdocs_binary(settings.gdocs_bin)
     if gdocs_bin:
-        gdoc_url, pdf_path, err = _create_via_gdocs_cli(gdocs_bin, md_path, title, pdf_out=pdf_target, ops=ops)
+        gdoc_pdf_out = research_dir / "pdfs" / f"{clean_slug}-gdoc-export.pdf" if local_pdf is None else None
+        gdoc_url, exported_pdf, err = _create_via_gdocs_cli(gdocs_bin, md_path, title, pdf_out=gdoc_pdf_out or pdf_target, ops=ops)
         if gdoc_url:
-            return ResearchDocResult(local_path=md_path, gdoc_url=gdoc_url, pdf_path=pdf_path)
+            return ResearchDocResult(
+                local_path=md_path,
+                gdoc_url=gdoc_url,
+                pdf_path=exported_pdf or local_pdf,
+                theme_used=theme_used,
+                compile_ms=compile_ms,
+                error=err,
+            )
         log.warning("Google Doc CLI creation failed for %s (%s); trying Docs API fallback", domain, err)
     else:
         err = "gdocs CLI not found on PATH"
 
     api_url, api_err = _create_via_docs_api(settings.google_token_file, title, markdown)
     if api_url:
-        return ResearchDocResult(local_path=md_path, gdoc_url=api_url)
-    return ResearchDocResult(local_path=md_path, error=f"{err}; {api_err}")
+        return ResearchDocResult(
+            local_path=md_path,
+            gdoc_url=api_url,
+            pdf_path=local_pdf,
+            theme_used=theme_used,
+            compile_ms=compile_ms,
+        )
+    return ResearchDocResult(
+        local_path=md_path,
+        pdf_path=local_pdf,
+        theme_used=theme_used,
+        compile_ms=compile_ms,
+        error=f"{err}; {api_err}",
+    )

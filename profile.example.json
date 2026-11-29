@@ -1,5 +1,7 @@
 {
+  "schema_version": 2,
   "name": "Alex Example",
+  "email": "alex@example.dev",
   "intro": "a Computer Science student (graduating 2028) based in Lisbon",
   "role_pitch": "a remote Backend or Platform Engineering intern.",
   "experience": "Most recently I interned at ExampleCo, where I built REST endpoints and trimmed slow database queries.",
@@ -11,7 +13,39 @@
   "phone": "",
   "subject": "Backend engineering internship - {company}",
   "closing": "If it would be useful, I'm happy to share more detail or jump on a short call.",
-  "email_style": "short",
+  "email_style": "bespoke",
+  "voice": "natural",
+  "touch1_max_words": 95,
+  "shipped_systems": [
+    {
+      "name": "ExampleScan",
+      "url": "https://github.com/example/examplescan",
+      "domains": ["DevTools"],
+      "summary": "CLI that checks project dependencies against public security advisory feeds."
+    },
+    {
+      "name": "ExamplePay",
+      "url": "https://github.com/example/examplepay",
+      "domains": ["Fintech"],
+      "summary": "Idempotent double-entry payments ledger API backed by PostgreSQL."
+    },
+    {
+      "name": "ExampleAgent",
+      "url": "https://github.com/example/exampleagent",
+      "domains": ["AI Agents"],
+      "summary": "Tool-calling agent runtime with deterministic schema and policy guardrails."
+    },
+    {
+      "name": "ExampleCRM",
+      "url": "https://github.com/example/examplecrm",
+      "domains": ["B2B SaaS", "Other"],
+      "summary": "Multi-tenant API service with row-level RBAC and audit logging."
+    }
+  ],
+  "proof_metrics": [
+    "Backend Intern @ ExampleCo",
+    "18 Merged Upstream OSS PRs"
+  ],
   "projects": {
     "DevTools": ["I built ExampleScan, a CLI that checks dependencies against public advisory feeds."],
     "Fintech": ["I built ExamplePay, a payments ledger service with idempotent transaction APIs on PostgreSQL."],

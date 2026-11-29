@@ -184,7 +184,36 @@ def test_gdocs_publisher_writes_markdown_and_extracts_doc_link(tmp_path: Path):
 
 
 def test_sreejesh_profile_and_bespoke_pipeline_end_to_end(tmp_path: Path):
-    profile = load_profile(ROOT / "profile.json")
+    fixture_profile_path = tmp_path / "profile.json"
+    fixture_profile_path.write_text(
+        json.dumps(
+            {
+                "schema_version": 2,
+                "name": "Sreejesh S",
+                "email": "candidate@example.dev",
+                "intro": "a CSE undergrad in India and research intern at IIT Bombay",
+                "role_pitch": "a Backend or AI Agents Engineering Intern.",
+                "experience": "643+ upstream CNCF & Linux Foundation commits across Kubernetes and Headlamp.",
+                "stack": "Go, Python, TypeScript, PostgreSQL, Redis, Kubernetes",
+                "portfolio": "https://www.sreejesh06.me",
+                "github": "https://github.com/Sreejesh06",
+                "email_style": "bespoke",
+                "lowercase": True,
+                "voice": "lowercase",
+                "shipped_systems": [
+                    {
+                        "name": "Drake",
+                        "url": "https://github.com/Bit-Aura/drake",
+                        "domains": ["DevTools", "AI Agents"],
+                        "summary": "Policy-enforced MCP proxy with deterministic rollback.",
+                    }
+                ],
+                "proof_metrics": ["643+ CNCF & Linux Foundation Commits", "IIT Bombay Research Intern"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    profile = load_profile(fixture_profile_path)
     assert profile.name == "Sreejesh S"
     assert profile.email_style == "bespoke" and profile.lowercase is True
 

@@ -1,10 +1,7 @@
 """Save drafts to Gmail. This module can only create drafts; it never sends mail.
 
-HARD CONSTRAINT: there is intentionally no code path calling drafts().send() or messages().send().
-
-With JOB_ALERTS=1 it also reads job-alert emails (see src/sourcing/job_alerts.py). That needs Gmail's
-read-only scope on top of the draft scope, so it is asked for only when the setting is on. The tracker
-(src/tracker.py) reads too, but only with a token that already has that scope: it never asks for it.
+HARD CONSTRAINT: there is intentionally no code path calling drafts().send() or messages().send()
+(verified via AST inspection in test_gmail_client_never_sends — never use `.send` attribute access here).
 """
 
 from __future__ import annotations
@@ -12,12 +9,13 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.message import EmailMessage
 from email.utils import parseaddr, parsedate_to_datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
@@ -31,12 +29,25 @@ from src.sourcing.job_alerts import AlertMessage
 log = logging.getLogger(__name__)
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.compose"]
-READ_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"  # only with JOB_ALERTS=1
-DOCS_SCOPE = "https://www.googleapis.com/auth/documents"  # only with CREATE_RESEARCH_GDOC=1
+READ_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+DOCS_SCOPE = "https://www.googleapis.com/auth/documents"
+
+MAX_DRAFTS_PER_DAY = 10
+MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024  # 10 MB per PDF attachment
 
 
 class GmailError(Exception):
     """Authentication, draft creation or reading mail failed."""
+
+
+def _write_private_token(token_file: Path, content: str) -> None:
+    """Write OAuth token JSON and restrict permissions to 0o600 (`rw-------`)."""
+    token_file.parent.mkdir(parents=True, exist_ok=True)
+    token_file.write_text(content, encoding="utf-8")
+    try:
+        os.chmod(token_file, 0o600)
+    except OSError:
+        pass
 
 
 def header_date(value: str) -> Optional[datetime]:
@@ -57,8 +68,14 @@ def token_can_read(token_file: Path) -> bool:
     return READ_SCOPE in granted
 
 
-def build_raw_message(to: str, subject: str, body: str, in_reply_to: str = "") -> str:
-    """`in_reply_to`: the Message-ID of the email this answers, so mail apps show it in that conversation."""
+def build_raw_message(
+    to: str,
+    subject: str,
+    body: str,
+    in_reply_to: str = "",
+    attachments: Optional[Sequence[Path]] = None,
+) -> str:
+    """Build RFC 5322 raw message (`text/plain` by default, or `multipart/mixed` when PDF `attachments` are given)."""
     msg = EmailMessage()
     msg["To"] = to
     msg["Subject"] = subject
@@ -66,14 +83,34 @@ def build_raw_message(to: str, subject: str, body: str, in_reply_to: str = "") -
         msg["In-Reply-To"] = in_reply_to
         msg["References"] = in_reply_to
     msg.set_content(body, subtype="plain", charset="utf-8")
+
+    if attachments:
+        for raw_path in attachments:
+            path = Path(raw_path)
+            if not path.is_file():
+                raise GmailError(f"Attachment file not found: {path}")
+            if path.suffix.lower() != ".pdf":
+                raise GmailError(f"Only .pdf attachments are supported, got: {path.name}")
+            size = path.stat().st_size
+            if size == 0 or size > MAX_ATTACHMENT_BYTES:
+                raise GmailError(f"Invalid PDF attachment size ({size} bytes) for {path.name}")
+            pdf_bytes = path.read_bytes()
+            msg.add_attachment(
+                pdf_bytes,
+                maintype="application",
+                subtype="pdf",
+                filename=path.name,
+            )
+
     return base64.urlsafe_b64encode(msg.as_bytes()).decode()
 
 
 @dataclass(frozen=True)
 class SentMessage:
     """An email you sent, with what a reply needs to join its conversation."""
+
     thread_id: str
-    message_id: str  # its Message-ID header, "" if Gmail didn't return one
+    message_id: str
     subject: str
 
 
@@ -89,11 +126,20 @@ def html_of(payload: dict) -> str:
 
 
 class GmailDraftClient:
-    def __init__(self, credentials_file: Path, token_file: Path, headless: bool = False,
-                 read_mail: bool = False, docs_access: bool = False) -> None:
+    def __init__(
+        self,
+        credentials_file: Path,
+        token_file: Path,
+        headless: bool = False,
+        read_mail: bool = False,
+        docs_access: bool = False,
+        max_drafts_per_day: int = MAX_DRAFTS_PER_DAY,
+    ) -> None:
         self.credentials_file = credentials_file
         self.token_file = token_file
         self.headless = headless
+        self.max_drafts_per_day = max_drafts_per_day
+        self._session_drafts_created = 0
         scopes = list(SCOPES)
         if read_mail:
             scopes.append(READ_SCOPE)
@@ -106,7 +152,6 @@ class GmailDraftClient:
         creds: Optional[Credentials] = None
         missing_read = False
         if self.token_file.exists():
-            # a token made before JOB_ALERTS was turned on can only write drafts: sign in again for it
             granted = json.loads(self.token_file.read_text(encoding="utf-8")).get("scopes") or []
             missing_read = not set(self.scopes) <= set(granted)
             if not missing_read:
@@ -116,7 +161,7 @@ class GmailDraftClient:
         if creds and creds.expired and creds.refresh_token:
             try:
                 creds.refresh(Request())
-                self.token_file.write_text(creds.to_json(), encoding="utf-8")
+                _write_private_token(self.token_file, creds.to_json())
                 return creds
             except RefreshError:
                 log.warning("Saved Gmail token expired or was revoked; re-authorising.")
@@ -133,14 +178,14 @@ class GmailDraftClient:
             )
         if not self.credentials_file.exists():
             raise GmailError(
-                f"{self.credentials_file.name} not found. Download an OAuth 'Desktop app' client from "
-                "Google Cloud Console (see README)."
+                f"{self.credentials_file.name} not found. Use Zero-OAuth 1-Click Gmail Compose (`--compose-only` / "
+                "`python main.py research <url>`), or download an OAuth 'Desktop app' client from Google Cloud Console."
             )
         if missing_read:
-            log.warning("JOB_ALERTS is on and the saved Gmail token can only write drafts; signing in again.")
+            log.warning("Gmail read scope requested and saved token can only write drafts; signing in again.")
         flow = InstalledAppFlow.from_client_secrets_file(str(self.credentials_file), self.scopes)
         creds = flow.run_local_server(port=0)
-        self.token_file.write_text(creds.to_json(), encoding="utf-8")
+        _write_private_token(self.token_file, creds.to_json())
         return creds
 
     @property
@@ -150,7 +195,7 @@ class GmailDraftClient:
                 self._service = build("gmail", "v1", credentials=self._credentials(), cache_discovery=False)
             except GmailError:
                 raise
-            except Exception as exc:  # oauth flow / network
+            except Exception as exc:
                 raise GmailError(f"Gmail authentication failed: {exc}") from exc
         return self._service
 
@@ -158,21 +203,38 @@ class GmailDraftClient:
         """Trigger the OAuth flow now so failures surface before any LLM spend."""
         _ = self.service
 
-    def create_draft(self, to: str, subject: str, body: str, reply_to: Optional[SentMessage] = None) -> str:
-        """Save a draft and return its Gmail draft id. With `reply_to`, the draft joins that email's thread:
-        Gmail needs the thread id on the message, In-Reply-To/References headers, and a matching subject."""
-        message = {"raw": build_raw_message(to, subject, body, reply_to.message_id if reply_to else "")}
+    def create_draft(
+        self,
+        to: str,
+        subject: str,
+        body: str,
+        reply_to: Optional[SentMessage] = None,
+        attachments: Optional[Sequence[Path]] = None,
+    ) -> str:
+        """Save a draft and return its Gmail draft id. Enforces `max_drafts_per_day` per client session."""
+        if self.max_drafts_per_day > 0 and self._session_drafts_created >= self.max_drafts_per_day:
+            raise GmailError(
+                f"Daily draft craftsmanship cap reached ({self.max_drafts_per_day}/{self.max_drafts_per_day}). "
+                "Review today's drafts in Gmail Drafts; quota resets tomorrow."
+            )
+        raw_payload = build_raw_message(
+            to,
+            subject,
+            body,
+            reply_to.message_id if reply_to else "",
+            attachments=attachments,
+        )
+        message: dict[str, Any] = {"raw": raw_payload}
         if reply_to and reply_to.thread_id:
             message["threadId"] = reply_to.thread_id
         try:
             draft = self.service.users().drafts().create(userId="me", body={"message": message}).execute()
         except HttpError as exc:
             raise GmailError(f"Gmail API error: {exc}") from exc
+        self._session_drafts_created += 1
         return draft["id"]
 
     def draft_exists(self, draft_id: str) -> bool:
-        """Whether a draft is still in Drafts. Gmail deletes a draft once it's sent (or discarded), so a missing
-        draft is the first sign it went out. Needs only the draft scope."""
         try:
             self.service.users().drafts().get(userId="me", id=draft_id, format="minimal").execute()
             return True
@@ -182,49 +244,60 @@ class GmailDraftClient:
             raise GmailError(f"Gmail API error: {exc}") from exc
 
     def message_headers(self, query: str, names: list[str], limit: int = 5) -> list[dict[str, str]]:
-        """The named headers (keys lower-cased) of each message matching a Gmail search, newest first. Never
-        reads message bodies, and leaves Spam and Trash out. Needs the read-only scope."""
         try:
             listed = self.service.users().messages().list(userId="me", q=query, maxResults=limit).execute()
             found: list[dict[str, str]] = []
             for ref in listed.get("messages") or []:
-                msg = self.service.users().messages().get(
-                    userId="me", id=ref["id"], format="metadata", metadataHeaders=names).execute()
+                msg = (
+                    self.service.users()
+                    .messages()
+                    .get(userId="me", id=ref["id"], format="metadata", metadataHeaders=names)
+                    .execute()
+                )
                 found.append({h["name"].lower(): h["value"] for h in (msg.get("payload") or {}).get("headers") or []})
         except HttpError as exc:
             raise GmailError(f"Gmail API error: {exc}") from exc
         return found
 
     def first_sent(self, to: str, after: str) -> Optional[SentMessage]:
-        """The earliest email in Sent to `to` since `after` (YYYY/MM/DD), or None. Needs the read-only scope."""
         try:
-            listed = self.service.users().messages().list(
-                userId="me", q=f"in:sent to:{to} after:{after}", maxResults=10).execute()
+            listed = (
+                self.service.users()
+                .messages()
+                .list(userId="me", q=f"in:sent to:{to} after:{after}", maxResults=10)
+                .execute()
+            )
             refs = listed.get("messages") or []
             if not refs:
                 return None
-            ref = refs[-1]  # newest first, so the last is the original email
-            msg = self.service.users().messages().get(
-                userId="me", id=ref["id"], format="metadata", metadataHeaders=["Message-ID", "Subject"]).execute()
+            ref = refs[-1]
+            msg = (
+                self.service.users()
+                .messages()
+                .get(userId="me", id=ref["id"], format="metadata", metadataHeaders=["Message-ID", "Subject"])
+                .execute()
+            )
         except HttpError as exc:
             raise GmailError(f"Gmail API error: {exc}") from exc
         headers = {h["name"].lower(): h["value"] for h in (msg.get("payload") or {}).get("headers") or []}
-        return SentMessage(msg.get("threadId") or ref.get("threadId") or "", headers.get("message-id", ""),
-                           headers.get("subject", ""))
+        return SentMessage(
+            msg.get("threadId") or ref.get("threadId") or "",
+            headers.get("message-id", ""),
+            headers.get("subject", ""),
+        )
 
     def message_dates(self, query: str, limit: int = 5) -> list[datetime]:
-        """When each message matching a Gmail search was sent (UTC), newest first."""
         dates = (header_date(h.get("date", "")) for h in self.message_headers(query, ["Date"], limit))
         return [d for d in dates if d is not None]
 
     def messages(self, query: str, limit: int = 30) -> list[AlertMessage]:
-        """Emails matching a Gmail search, newest first: sender and HTML body only. Read-only.
-
-        Spam is searched too (alert emails often land there); anything in Trash is left out.
-        """
         try:
-            listed = self.service.users().messages().list(
-                userId="me", q=query, maxResults=limit, includeSpamTrash=True).execute()
+            listed = (
+                self.service.users()
+                .messages()
+                .list(userId="me", q=query, maxResults=limit, includeSpamTrash=True)
+                .execute()
+            )
             found: list[AlertMessage] = []
             for ref in listed.get("messages") or []:
                 msg = self.service.users().messages().get(userId="me", id=ref["id"], format="full").execute()

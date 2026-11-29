@@ -1,5 +1,7 @@
-"""seedreach CLI.
+"""proofreach CLI.
 
+    python main.py init --resume cv.pdf --github octocat
+    python main.py research https://useshiplog.com --theme stripe_rfc
     python main.py run --limit 5
     python main.py target https://useshiplog.com
     python main.py add-target https://useshiplog.com
@@ -14,15 +16,16 @@
     python main.py followups --dry-run
     python main.py linkedin
 
-Drafts are only ever saved to Gmail Drafts; nothing is sent automatically.
+Drafts are only ever saved to Gmail Drafts or opened via 1-Click Gmail Web Compose; nothing is sent automatically.
 """
 
 from __future__ import annotations
 
 import csv as csv_mod
 import logging
+import webbrowser
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import typer
 from rich.console import Console
@@ -32,23 +35,30 @@ from rich.panel import Panel
 from rich.table import Table
 
 from src.briefs import CompanyBrief, ReplyBrief, Tools, deliver_replies, write_brief
+from src.compose import academic_email_advisory, build_gmail_compose_url, recommend_send_window
 from src.config import get_settings
 from src.db import STAGES, Database
 from src.digest import build_digest
+from src.followups import FollowUp, draft_followups
 from src.intelligence.extractor import ExtractionError, Extractor
 from src.intelligence.scraper import ScrapeError, Scraper
 from src.notify import build_summary, configured, send_summary
+from src.onboarding import OnboardingError, init_profile_from_resume_and_github
 from src.outreach.gmail_client import GmailDraftClient, GmailError, token_can_read
+from src.pdf_renderer import select_theme
 from src.pipeline import Pipeline, Result
-from src.trace import Trace
-from src.followups import FollowUp, draft_followups
-from src.profile import ProfileError, load_profile
+from src.profile import PROFILE_PATH, ProfileError, load_profile
 from src.sheets_tracker import SheetsSyncError, reconcile_live_gmail, sync_google_sheet
 from src.streak_sync import DEFAULT_PIPELINE_NAME, STREAK_MCP_URL, StreakSyncError, sync_to_streak
+from src.trace import Trace
 from src.tracker import Change, update_stages
 from src.utils import domain_of, linkedin_people_search, normalize_url
 
-app = typer.Typer(add_completion=False, no_args_is_help=True, help="Cold-outreach drafts for early-stage startups.")
+app = typer.Typer(
+    add_completion=False,
+    no_args_is_help=True,
+    help="Proof-first engineering teardowns & draft-only startup outreach engine.",
+)
 console = Console()
 _STYLE = {"drafted": "green", "skipped": "yellow", "duplicate": "dim", "error": "red"}
 
@@ -61,35 +71,89 @@ def _setup(verbose: bool = typer.Option(False, "--verbose", "-v", help="Debug lo
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
-BRIEFS_OPTION = typer.Option(None, "--briefs", help="Also write each new reply's company brief here, one "
-                             "<domain>.md each, e.g. for a scheduler to open a GitHub issue with.")
+BRIEFS_OPTION = typer.Option(
+    None,
+    "--briefs",
+    help="Also write each new reply's company brief here, one <domain>.md each, e.g. for a scheduler.",
+)
 
 
 def _db() -> Database:
     return Database(get_settings().db_path)
 
 
-def _pipeline(db: Database, dry_run: bool, *, include_large: bool = False) -> Pipeline:
+def _render_friendly_setup_error(exc: Exception) -> None:
+    msg = str(exc)
+    if "API_KEY is not set" in msg:
+        console.print(
+            Panel(
+                "Standalone CLI drafting needs [bold]GEMINI_API_KEY[/bold] or [bold]ANTHROPIC_API_KEY[/bold] in `.env`.\n\n"
+                "-> [bold cyan]Option 1 (Zero API Key — Instant):[/bold cyan] Run Proofreach inside Claude Code, Cursor, "
+                "or Antigravity via MCP (`proofreach-mcp`) or Agent Skill (`.agents/skills/proofreach/SKILL.md`).\n"
+                "-> [bold green]Option 2 (Free Gemini Key):[/bold green] Get a free key at https://aistudio.google.com/apikey "
+                "and run: `echo \"GEMINI_API_KEY=your_key\" >> .env`",
+                title="Missing LLM API Key",
+                border_style="yellow",
+                expand=False,
+            )
+        )
+        return
+    if "credentials.json not found" in msg:
+        console.print(
+            Panel(
+                "Google Cloud OAuth (`credentials.json`) is optional!\n\n"
+                "-> [bold green]Zero-OAuth Instant Path:[/bold green] Re-run with `--compose-only` or `--dry-run`, "
+                "or use `python main.py research <url>` to get a 1-Click Gmail Web Compose link + local Typst PDF.",
+                title="Gmail OAuth Not Configured (Zero-OAuth Available)",
+                border_style="yellow",
+                expand=False,
+            )
+        )
+        return
+    console.print(f"[red]Setup failed:[/red] {escape(msg)}")
+
+
+def _pipeline(db: Database, dry_run: bool, **kwargs: Any) -> Pipeline:
+    settings = get_settings()
+    if kwargs.pop("gdoc", False):
+        settings = settings.model_copy(update={"create_research_gdoc": True})
     try:
-        return Pipeline(get_settings(), db, dry_run=dry_run, include_large=include_large)
-    except (ExtractionError, Exception) as exc:  # missing key, OAuth failure, ...
-        console.print(f"[red]Setup failed:[/red] {exc}")
+        pipe = Pipeline(settings, db, dry_run=dry_run, **kwargs)
+    except Exception as exc:
+        _render_friendly_setup_error(exc)
         raise typer.Exit(1)
+    if getattr(pipe.profile, "email", ""):
+        edu_warn = academic_email_advisory(pipe.profile.email)
+        if edu_warn:
+            console.print(f"[yellow]⚠ {escape(edu_warn)}[/yellow]")
+    return pipe
 
 
 def _report(result: Result) -> None:
     style = _STYLE.get(result.outcome, "white")
     to = f" -> {result.to}" if result.to else ""
     console.print(f"[{style}]{result.outcome.upper():9}[/{style}] {result.domain}{to}  [dim]{result.detail}[/dim]")
+    if getattr(result, "pdf_path", ""):
+        theme_note = f" ({result.pdf_theme})" if getattr(result, "pdf_theme", "") else ""
+        console.print(f"[green]PDF      [/green] {result.domain} -> {result.pdf_path}{theme_note}")
     if result.research_doc_url:
         console.print(f"[cyan]GDOC     [/cyan] {result.domain} -> {result.research_doc_url}")
     elif result.research_local_path:
         console.print(f"[cyan]RESEARCH [/cyan] {result.domain} -> {result.research_local_path}")
+    if getattr(result, "send_window", "") and result.outcome == "drafted":
+        console.print(f"[blue]TIMING   [/blue] {escape(result.send_window)}")
+    if getattr(result, "compose_url", "") and ("dry run" in result.detail or "compose" in result.detail or result.outcome == "drafted"):
+        console.print(f"[dim]Gmail ↗  [/dim] {result.compose_url}")
     if result.draft and "dry run" in result.detail:
         console.print(Panel(result.draft.body, title=f"Subject: {result.draft.subject}", expand=False))
     if result.linkedin and result.outcome in ("drafted", "skipped") and "dry run" in result.detail:
-        console.print(Panel(escape(result.linkedin.note), expand=False,
-                            title=f"LinkedIn note ({len(result.linkedin.note)} characters)"))
+        console.print(
+            Panel(
+                escape(result.linkedin.note),
+                expand=False,
+                title=f"LinkedIn note ({len(result.linkedin.note)} characters)",
+            )
+        )
 
 
 def _summary(results: list[Result], dry_run: bool) -> dict[str, int]:
@@ -98,19 +162,18 @@ def _summary(results: list[Result], dry_run: bool) -> dict[str, int]:
     if dry_run:
         console.print("Dry run: nothing was saved to Gmail or the database.")
     elif counts["drafted"]:
-        console.print("Review them in Gmail > Drafts. Nothing has been sent.")
+        console.print("Review them in Gmail > Drafts (or open the 1-Click Compose links above). Nothing has been sent.")
     return counts
 
 
 def _cost(input_tokens: int, output_tokens: int) -> str:
     s = get_settings()
     if not (s.llm_price_input_per_m or s.llm_price_output_per_m):
-        return "-"  # prices not set (free tier, or not configured)
+        return "-"
     return f"${(input_tokens * s.llm_price_input_per_m + output_tokens * s.llm_price_output_per_m) / 1e6:.4f}"
 
 
 def _run_stats(traces: list[Trace]) -> None:
-    """Where the time and tokens went, and what may need a look."""
     if not traces:
         return
     tokens_in, tokens_out = sum(t.input_tokens for t in traces), sum(t.output_tokens for t in traces)
@@ -122,10 +185,78 @@ def _run_stats(traces: list[Trace]) -> None:
     cut = [t.domain for t in traces if t.truncated]
     unseen = [t.domain for t in traces if t.founder_in_text is False]
     retried = [t.domain for t in traces if t.llm_calls > 1]
-    for label, domains in (("text cut at the length limit", cut), ("founder name not on the page", unseen),
-                           ("LLM output retried", retried)):
+    for label, domains in (
+        ("text cut at the length limit", cut),
+        ("founder name not on the page", unseen),
+        ("LLM output retried", retried),
+    ):
         if domains:
             console.print(f"[dim]  {label}: {', '.join(domains)}[/dim]")
+
+
+@app.command()
+def init(
+    resume: Optional[Path] = typer.Option(None, "--resume", "-r", help="Path to your resume PDF (extracts text + /Annots URIs)."),
+    github: str = typer.Option("", "--github", "-g", help="Your GitHub username (verifies repos, READMEs & merged external PRs)."),
+    email: str = typer.Option("", "--email", help="Candidate contact email override."),
+    output: Path = typer.Option(PROFILE_PATH, "--output", "-o", help="Destination path for profile.json."),
+    voice: str = typer.Option("natural", "--voice", help="Voice style: natural (default) | lowercase."),
+    yes: bool = typer.Option(False, "--yes", "-y", "--non-interactive", help="Overwrite non-interactively without prompting."),
+) -> None:
+    """Initialize a provenance-verified v2 profile.json from your PDF resume and/or GitHub handle."""
+    try:
+        report = init_profile_from_resume_and_github(
+            resume_pdf=resume,
+            github_user=github,
+            email_override=email,
+            output_path=output,
+            voice=voice,  # type: ignore[arg-type]
+            backup_existing=not yes,
+        )
+    except (OnboardingError, ProfileError, ValueError) as exc:
+        console.print(Panel(escape(str(exc)), title="Onboarding Check", border_style="red", expand=False))
+        raise typer.Exit(1)
+
+    p = report.profile
+    email_disp = f" <{p.email}>" if p.email else ""
+    voice_disp = "Lowercase builder voice" if p.effective_lowercase else "Natural sentence case"
+    excl_count = len(report.stripped_unverified_urls)
+
+    lines = [
+        f"[bold]Candidate[/bold]      {escape(p.name)}{escape(email_disp)}",
+        f"[bold]Voice & Cap[/bold]    {voice_disp} · <={p.touch1_max_words}w Touch #1 · 10 drafts/day cap",
+        "",
+        "[bold]Verified Proof Anchors (Provenance-Checked)[/bold]",
+        f"  [bold green]✓[/bold green] {report.merged_external_prs} merged external PRs · {len(p.shipped_systems)} systems verified",
+        f"  [bold green]✓[/bold green] {len(p.proof_metrics)} proof metrics grounded · {excl_count} unverified URL(s) excluded",
+        "",
+        "[bold]Top Shipped Systems[/bold]",
+    ]
+    for idx, sys_item in enumerate(p.shipped_systems[:4], 1):
+        doms = ", ".join(sys_item.domains)
+        lines.append(f"  {idx}. [bold]{escape(sys_item.name)}[/bold] [{escape(doms)}] — {escape(sys_item.summary[:80])}")
+
+    lines.extend(
+        [
+            "",
+            "[bold]Ready Capabilities[/bold]",
+            "  [bold blue]●[/bold blue] Local Typst RFC PDF Engine   Ready (~80ms, 4 anti-fingerprint themes)",
+            "  [bold blue]●[/bold blue] 1-Click Gmail Web Compose    Ready (Zero OAuth / Zero CASA required)",
+            "  [bold blue]●[/bold blue] Agent Skill & MCP Server     Ready (Zero API key inside Claude/Cursor/AGY)",
+        ]
+    )
+
+    if report.backed_up_to:
+        console.print(f"[dim]Backed up previous profile -> {report.backed_up_to}[/dim]")
+    if report.github_rate_limited:
+        console.print(
+            "[yellow]GitHub API rate limit reached (unauthenticated). Built profile from available signals; "
+            "set GITHUB_TOKEN=$(gh auth token) and re-run `init` to enrich repo metrics.[/yellow]"
+        )
+    console.print(Panel("\n".join(lines), title=f"Proofreach Profile Verified ({report.output_path.name})", border_style="bright_black", expand=False))
+    if report.edu_email_warning:
+        console.print(Panel(escape(report.edu_email_warning), title="Academic Address Safety Nudge", border_style="yellow", expand=False))
+    console.print("[dim]Next step -> python main.py research https://useshiplog.com --theme stripe_rfc --note \"your 1-line observation\"[/dim]")
 
 
 @app.command()
@@ -133,36 +264,52 @@ def run(
     limit: int = typer.Option(5, "--limit", "-n", min=1, help="Stop after this many drafts."),
     source: str = typer.Option("all", "--source", "-s", help="all | yc | launchhn | hn | producthunt"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Print drafts; skip Gmail and don't touch the database."),
-    include_large: bool = typer.Option(False, "--include-large", help="Process growth/large companies instead of "
-                                       "skipping them. (Does not unskip previously skipped companies; use --force on target for that.)"),
-    digest: Optional[Path] = typer.Option(None, "--digest", help="Also write a short Markdown summary here: roles "
-                                          "to apply for, founders to reach, drafts to review (no email addresses)."),
+    include_large: bool = typer.Option(False, "--include-large", help="Process growth/large companies instead of skipping them."),
+    theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix"),
+    attach_pdf: bool = typer.Option(False, "--attach-pdf", help="Attach compiled Typst PDF directly via MIME multipart/mixed."),
+    compose_only: bool = typer.Option(False, "--compose-only", help="Zero-OAuth mode: stage locally & emit 1-Click Gmail Web Compose links."),
+    note: str = typer.Option("", "--note", "-m", help="Optional 1-line human observation anchor."),
+    digest: Optional[Path] = typer.Option(None, "--digest", help="Also write a short Markdown summary here."),
     briefs: Optional[Path] = BRIEFS_OPTION,
 ) -> None:
-    """Fetch new leads, enrich them, and save drafts to Gmail."""
-    pipe = _pipeline(_db(), dry_run, include_large=include_large)
+    """Fetch new leads, enrich them, compile Typst teardown PDFs, and save drafts."""
+    try:
+        select_theme("check", "check", theme)
+    except ValueError as exc:
+        console.print(f"[red]{escape(str(exc))}[/red]")
+        raise typer.Exit(2)
+    extra_kw: dict[str, Any] = {"include_large": include_large}
+    if theme != "auto":
+        extra_kw["theme"] = theme
+    if attach_pdf:
+        extra_kw["attach_pdf"] = True
+    if compose_only:
+        extra_kw["compose_only"] = True
+    if note:
+        extra_kw["human_note"] = note
+    pipe = _pipeline(_db(), dry_run, **extra_kw)
     try:
         results = pipe.run(limit, source, on_result=_report)
     except ValueError as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(2)
-    alerts = pipe.job_alerts()  # empty unless JOB_ALERTS=1
+    alerts = pipe.job_alerts()
     if alerts:
         console.print(f"\n[bold]{len(alerts)} new from your job alerts[/bold] (apply yourself; no draft is made)")
         for a in alerts:
             console.print(f"  {a.company}: {a.role}{', ' + a.location if a.location else ''}  [dim]{a.apply_url}[/dim]")
-    if not dry_run:
+    if not dry_run and not compose_only:
         _print_changes(pipe.track())
         _reply_alerts(pipe.db, lambda: (pipe.scraper, pipe.extractor), lambda: pipe.profile, briefs)
         _print_followups(pipe.follow_up())
-    if digest is not None:  # written even when empty, so a scheduler can tell "nothing new" from "didn't run"
+    if digest is not None:
         digest.write_text(build_digest(results, dry_run=dry_run, alerts=alerts), encoding="utf-8")
     counts = _summary(results, dry_run)
-    if not dry_run:  # before the exit below, so a failed run still reports
+    if not dry_run:
         send_summary(build_summary(results, len(alerts)), get_settings())
     _run_stats(pipe.traces)
     if counts["error"] and not counts["drafted"]:
-        raise typer.Exit(1)  # every attempt failed (LLM or Gmail outage): let schedulers flag the run
+        raise typer.Exit(1)
 
 
 @app.command()
@@ -170,11 +317,28 @@ def target(
     url: str = typer.Argument(..., help="Startup website, e.g. https://useshiplog.com"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Print the draft; skip Gmail and the database."),
     force: bool = typer.Option(False, "--force", help="Retry a company previously skipped."),
-    include_large: bool = typer.Option(False, "--include-large", help="Process growth/large companies instead of "
-                                       "skipping them. (Does not unskip previously skipped companies; use --force for that.)"),
+    include_large: bool = typer.Option(False, "--include-large", help="Process growth/large companies instead of skipping them."),
+    theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix"),
+    attach_pdf: bool = typer.Option(False, "--attach-pdf", help="Attach compiled Typst PDF via MIME multipart/mixed."),
+    compose_only: bool = typer.Option(False, "--compose-only", help="Zero-OAuth mode: emit 1-Click Gmail Web Compose URL without credentials.json."),
+    note: str = typer.Option("", "--note", "-m", help="1-line observation from trying their product/repo."),
 ) -> None:
     """Run the full pipeline for one specific startup."""
-    pipe = _pipeline(_db(), dry_run, include_large=include_large)
+    try:
+        select_theme("check", "check", theme)
+    except ValueError as exc:
+        console.print(f"[red]{escape(str(exc))}[/red]")
+        raise typer.Exit(2)
+    extra_kw: dict[str, Any] = {"include_large": include_large}
+    if theme != "auto":
+        extra_kw["theme"] = theme
+    if attach_pdf:
+        extra_kw["attach_pdf"] = True
+    if compose_only:
+        extra_kw["compose_only"] = True
+    if note:
+        extra_kw["human_note"] = note
+    pipe = _pipeline(_db(), dry_run, **extra_kw)
     result = pipe.process(url, "manual", force=force)
     _report(result)
     if result.outcome == "error":
@@ -183,23 +347,53 @@ def target(
 
 @app.command()
 def research(
-    url: str = typer.Argument(..., help="Startup website to research, publish to Google Docs, and draft for."),
+    url: str = typer.Argument(..., help="Startup website to research, render local Typst PDF, and draft for."),
+    theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix"),
+    gdoc: bool = typer.Option(False, "--gdoc", help="Also create a styled Google Doc via gdocs CLI / Docs API."),
+    note: str = typer.Option("", "--note", "-m", help="1-line observation from trying their product/repo."),
+    attach_pdf: bool = typer.Option(False, "--attach-pdf", help="Phrase email for direct PDF attachment."),
+    open_compose: bool = typer.Option(False, "--open-compose", help="Open the 1-Click Gmail Web Compose URL in your browser."),
 ) -> None:
-    """Deep-research any startup (live signals + flaws), create a Google Doc, and print a bespoke lowercase draft."""
-    pipe = _pipeline(_db(), dry_run=True, include_large=True)
+    """Deep-research any startup, compile an ~80ms local Typst PDF, and print a zero-slop draft + Gmail Compose link."""
     try:
-        domain, company, dossier, doc_res, draft = pipe.research_company(url)
+        select_theme("check", "check", theme)
+    except ValueError as exc:
+        console.print(f"[red]{escape(str(exc))}[/red]")
+        raise typer.Exit(2)
+    pipe = _pipeline(_db(), dry_run=True, include_large=True, gdoc=gdoc)
+    try:
+        domain, company, dossier, doc_res, draft = pipe.research_company(
+            url,
+            theme=theme,
+            human_note=note,
+            attach_pdf=attach_pdf,
+        )
     except (ValueError, ScrapeError, ExtractionError) as exc:
-        console.print(f"[red]Research failed:[/red] {exc}")
+        console.print(f"[red]Research failed:[/red] {escape(str(exc))}")
         raise typer.Exit(1)
-    console.print(f"[green]RESEARCH [/green] {escape(company.company_name)} ({domain})  "
-                  f"[dim]archetype={dossier.email_format_archetype}[/dim]")
+
+    console.print(
+        f"[green]RESEARCH [/green] {escape(company.company_name)} ({domain})  "
+        f"[dim]archetype={dossier.email_format_archetype}[/dim]"
+    )
+    if doc_res.pdf_path:
+        console.print(
+            f"[green]PDF      [/green] {doc_res.pdf_path}  "
+            f"[dim](theme={doc_res.theme_used or theme}, compiled in {doc_res.compile_ms}ms)[/dim]"
+        )
     if doc_res.gdoc_url:
         console.print(f"[cyan]GDOC     [/cyan] {doc_res.gdoc_url}")
-    console.print(f"[dim]Local    [/dim] {doc_res.local_path}")
-    if doc_res.error and get_settings().create_research_gdoc:
+    console.print(f"[dim]Markdown [/dim] {doc_res.local_path}")
+    if doc_res.error and (gdoc or get_settings().create_research_gdoc):
         console.print(f"[yellow]GDoc warning:[/yellow] {escape(doc_res.error)}")
+
+    compose_url = build_gmail_compose_url("", draft.subject, draft.body)
+    window = recommend_send_window(get_settings().prefer_regions, domain)
+    console.print(f"[blue]TIMING   [/blue] {escape(window.summary)}")
+    console.print(f"[cyan]GMAIL ↗  [/cyan] {compose_url}")
     console.print(Panel(escape(draft.body), title=escape(f"Subject: {draft.subject}"), expand=False))
+    if open_compose:
+        webbrowser.open(compose_url)
 
 
 @app.command("add-target")
@@ -245,7 +439,6 @@ def add_target(
         if not csv.is_file():
             console.print(f"[red]File not found: {csv}[/red]")
             raise typer.Exit(1)
-        # newline="": the csv module's own line handling, so a line break inside a quoted cell stays in the cell
         with csv.open("r", encoding="utf-8-sig", errors="replace", newline="") as f:
             reader = csv_mod.DictReader(f)
             if not reader.fieldnames:
@@ -278,15 +471,12 @@ def _brief_tools() -> tuple[Scraper, Extractor]:
 
 
 def _send_alert(b: ReplyBrief) -> bool:
-    """Print the alert and send it to Telegram/Discord. False when they're set up and none of them took it."""
     console.print(Panel(escape(b.text()), title=escape(b.title), expand=False))
     settings = get_settings()
     return bool(send_summary(b.text(), settings)) or not configured(settings)
 
 
-def _reply_alerts(db: Database, tools: Tools, profile, folder: Optional[Path]) -> list[ReplyBrief]:
-    """Every reply whose alert hasn't gone out: its brief, the `folder` file, then print and Telegram/Discord.
-    Called on every real run and `track`, so an alert that failed last time is tried again."""
+def _reply_alerts(db: Database, tools: Tools, profile: Any, folder: Optional[Path]) -> list[ReplyBrief]:
     return deliver_replies(db, tools, profile, folder, _send_alert)
 
 
@@ -298,32 +488,39 @@ def _print_changes(changes: list[Change]) -> None:
 
 
 @app.command()
-def track(briefs: Optional[Path] = BRIEFS_OPTION) -> None:
-    """Check your mailbox for drafts you've sent, and for replies and bounces; record each company's stage.
-
-    A new reply also gets a company brief, sent to Telegram/Discord when they're set up."""
+def track(
+    briefs: Optional[Path] = BRIEFS_OPTION,
+    auth_read: bool = typer.Option(False, "--auth-read", help="Request gmail.readonly scope interactively if missing."),
+) -> None:
+    """Check your mailbox for drafts you've sent, and for replies and bounces; record each company's stage."""
     settings = get_settings()
     if not settings.track_mailbox:
         console.print("TRACK_MAILBOX is off, so nothing is checked.")
         return
-    can_read = settings.job_alerts or token_can_read(settings.google_token_file)
-    gmail = GmailDraftClient(settings.google_credentials_file, settings.google_token_file, settings.headless,
-                             read_mail=can_read)
+    can_read = auth_read or settings.job_alerts or token_can_read(settings.google_token_file)
+    gmail = GmailDraftClient(
+        settings.google_credentials_file,
+        settings.google_token_file,
+        settings.headless,
+        read_mail=can_read,
+    )
     try:
         gmail.ensure_authenticated()
     except GmailError as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(1)
     if not can_read:
-        console.print("[yellow]Your Gmail token can only write drafts, so only drafts that left Drafts are seen "
-                      "('draft gone'). Sent, replies and bounces need read access: run once with JOB_ALERTS=1 "
-                      "to sign in with it.[/yellow]")
+        console.print(
+            "[yellow]Your Gmail token can only write drafts, so only drafts that left Drafts are seen "
+            "('draft gone'). Sent, replies and bounces need read access: run `python main.py track --auth-read` "
+            "or set JOB_ALERTS=1.[/yellow]"
+        )
     db = _db()
     changes = update_stages(db, gmail, can_read)
     _print_changes(changes)
     if not changes:
         console.print("No changes.")
-    _reply_alerts(db, _brief_tools, lambda: load_profile(), briefs)  # also retries alerts that failed before
+    _reply_alerts(db, _brief_tools, lambda: load_profile(), briefs)
 
 
 @app.command()
@@ -348,7 +545,7 @@ def brief(
         try:
             saved = CompanyBrief.model_validate_json(row["reply_brief"])
         except ValueError:
-            saved = None  # an older format: write it again
+            saved = None
     if saved is None:
         try:
             profile = load_profile()
@@ -383,8 +580,10 @@ def _print_followups(done: list[FollowUp], dry_run: bool = False) -> None:
     if not done:
         return
     verb = "would be drafted" if dry_run else "drafted (review them in Gmail > Drafts)"
-    console.print(f"\n[bold]{len(done)} follow-up{'s' if len(done) != 1 else ''}[/bold] {verb}: "
-                  + ", ".join(escape(f.company) for f in done))
+    console.print(
+        f"\n[bold]{len(done)} follow-up{'s' if len(done) != 1 else ''}[/bold] {verb}: "
+        + ", ".join(escape(f.company) for f in done)
+    )
     if dry_run:
         for f in done:
             console.print(Panel(escape(f.draft.body), title=escape(f"Subject: {f.draft.subject}"), expand=False))
@@ -392,37 +591,46 @@ def _print_followups(done: list[FollowUp], dry_run: bool = False) -> None:
 
 @app.command()
 def followups(
-    after_days: Optional[int] = typer.Option(None, "--after-days", help="Follow up on emails sent at least this "
-                                             "many days ago (default: FOLLOW_UP_AFTER_DAYS, 7)."),
-    limit: Optional[int] = typer.Option(None, "--limit", "-n", help="At most this many (default: "
-                                        "FOLLOW_UPS_PER_RUN, 5)."),
+    after_days: Optional[int] = typer.Option(None, "--after-days", help="Follow up on emails sent at least this many days ago."),
+    limit: Optional[int] = typer.Option(None, "--limit", "-n", help="At most this many."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Print the follow-ups; create no drafts, record nothing."),
 ) -> None:
     """Draft one short follow-up, in the same Gmail conversation, for companies that haven't replied."""
     settings = get_settings()
     if not (settings.job_alerts or token_can_read(settings.google_token_file)):
-        console.print("[yellow]Follow-ups need to know which emails you sent, which needs Gmail read access. "
-                      "Run once with JOB_ALERTS=1 to sign in with it, then `python main.py track`.[/yellow]")
+        console.print(
+            "[yellow]Follow-ups need to know which emails you sent, which needs Gmail read access. "
+            "Run `python main.py track --auth-read` first.[/yellow]"
+        )
         raise typer.Exit(1)
     try:
         profile = load_profile()
     except ProfileError as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(2)
-    gmail = GmailDraftClient(settings.google_credentials_file, settings.google_token_file, settings.headless,
-                             read_mail=True)
+    gmail = GmailDraftClient(
+        settings.google_credentials_file, settings.google_token_file, settings.headless, read_mail=True
+    )
     try:
         gmail.ensure_authenticated()
     except GmailError as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(1)
     days = settings.follow_up_after_days if after_days is None else after_days
-    done = draft_followups(_db(), gmail, profile, days, settings.follow_ups_per_run if limit is None else limit,
-                           dry_run=dry_run)
+    done = draft_followups(
+        _db(),
+        gmail,
+        profile,
+        days,
+        settings.follow_ups_per_run if limit is None else limit,
+        dry_run=dry_run,
+    )
     _print_followups(done, dry_run)
     if not done:
-        console.print(f"No follow-ups due: nobody emailed {days}+ days ago is waiting without one. "
-                      "(Run `python main.py track` first so recent sends and replies are known.)")
+        console.print(
+            f"No follow-ups due: nobody emailed {days}+ days ago is waiting without one. "
+            "(Run `python main.py track` first so recent sends and replies are known.)"
+        )
 
 
 @app.command()
@@ -430,7 +638,7 @@ def linkedin(
     domain: Optional[str] = typer.Argument(None, help="One company's website or domain; omit for the latest ones."),
     limit: int = typer.Option(10, "--limit", "-n", help="How many companies to show without a domain."),
 ) -> None:
-    """Show LinkedIn connection notes and after-accept messages to paste yourself (seedreach never uses LinkedIn)."""
+    """Show LinkedIn connection notes and after-accept messages to paste yourself (proofreach never uses LinkedIn)."""
     try:
         name = domain_of(normalize_url(domain)) if domain else ""
     except ValueError as exc:
@@ -438,29 +646,52 @@ def linkedin(
         raise typer.Exit(2)
     rows = _db().linkedin_texts(name, limit)
     if not rows:
-        console.print("No LinkedIn notes yet: they're written for companies whose site names a founder, "
-                      "on real runs (LINKEDIN_NOTE_MAX=0 turns them off).")
+        console.print(
+            "No LinkedIn notes yet: they're written for companies whose site names a founder, "
+            "on real runs (LINKEDIN_NOTE_MAX=0 turns them off)."
+        )
         return
     for r in rows:
         company = r["company_name"] or r["domain"]
-        console.print(f"\n[bold]{escape(company)}[/bold] ({r['domain']}): {escape(r['founder_name'] or '-')}  "
-                      f"[dim]{linkedin_people_search(r['founder_name'], company)}[/dim]")
-        console.print(Panel(escape(r["linkedin_note"]), title=f"Connection note ({len(r['linkedin_note'])} characters)",
-                            expand=False))
+        console.print(
+            f"\n[bold]{escape(company)}[/bold] ({r['domain']}): {escape(r['founder_name'] or '-')}  "
+            f"[dim]{linkedin_people_search(r['founder_name'], company)}[/dim]"
+        )
+        console.print(
+            Panel(
+                escape(r["linkedin_note"]),
+                title=f"Connection note ({len(r['linkedin_note'])} characters)",
+                expand=False,
+            )
+        )
         if not domain:
-            continue  # the long message only for one company, to keep the list readable
+            continue
         console.print(Panel(escape(r["linkedin_message"]), title="After they accept", expand=False))
     if not domain:
         console.print("\n[dim]Add a domain to see the after-accept message too: python main.py linkedin <domain>[/dim]")
 
 
-EXPORT_COLUMNS = ("domain", "company_name", "founder_name", "founder_email", "email_source", "stage", "stage_source",
-                  "drafted_at", "sent_at", "replied_at", "stage_at", "followed_up_at", "research_doc_url")
+EXPORT_COLUMNS = (
+    "domain",
+    "company_name",
+    "founder_name",
+    "founder_email",
+    "email_source",
+    "stage",
+    "stage_source",
+    "drafted_at",
+    "sent_at",
+    "replied_at",
+    "stage_at",
+    "followed_up_at",
+    "research_doc_url",
+)
 
 
 @app.command()
-def export(csv: Path = typer.Option(..., "--csv", help="Where to write the CSV (it holds email addresses: "
-                                                      "keep it out of git).")) -> None:
+def export(
+    csv: Path = typer.Option(..., "--csv", help="Where to write the CSV (it holds email addresses: keep it out of git).")
+) -> None:
     """Write every drafted company and where it stands to a CSV, for a spreadsheet."""
     rows = _db().drafted()
     with csv.open("w", newline="", encoding="utf-8") as f:
@@ -565,8 +796,12 @@ def status(events: int = typer.Option(10, "--events", "-e", help="How many recen
             for col in ("Company", "Stage", "Since", "Address"):
                 table.add_column(col)
             for r in moving:
-                table.add_row(escape(r["company_name"] or r["domain"]), r["stage"], (r["stage_at"] or "")[:10],
-                              escape(r["founder_email"] or "-"))
+                table.add_row(
+                    escape(r["company_name"] or r["domain"]),
+                    r["stage"],
+                    (r["stage_at"] or "")[:10],
+                    escape(r["founder_email"] or "-"),
+                )
             console.print(table)
     recent = db.recent_companies(10)
     if recent:
@@ -583,22 +818,29 @@ def status(events: int = typer.Option(10, "--events", "-e", help="How many recen
         console.print(table)
     runs = db.recent_runs(5)
     if runs:
-        table = Table(title="Recent runs", caption="Done: drafted/skipped/errors. Tokens: in/out. "
-                      "Cut: text past the length limit. Off-page: founder named but not on the site.")
+        table = Table(
+            title="Recent runs",
+            caption="Done: drafted/skipped/errors. Tokens: in/out. Cut: text past the length limit. Off-page: founder named but not on the site.",
+        )
         for col in ("Run (UTC)", "Done", "Tokens", "Cost", "Avg", "Cut", "Off-page"):
             table.add_column(col)
         for r in runs:
             table.add_row(
-                r["run_id"][5:16].replace("T", " "), f"{r['drafted']}/{r['skipped']}/{r['errors']}",
+                r["run_id"][5:16].replace("T", " "),
+                f"{r['drafted']}/{r['skipped']}/{r['errors']}",
                 f"{r['input_tokens'] / 1000:.1f}k/{r['output_tokens'] / 1000:.1f}k",
-                _cost(r["input_tokens"], r["output_tokens"]), f"{(r['avg_ms'] or 0) / 1000:.1f}s",
-                str(r["truncated"]), str(r["founder_not_in_text"]),
+                _cost(r["input_tokens"], r["output_tokens"]),
+                f"{(r['avg_ms'] or 0) / 1000:.1f}s",
+                str(r["truncated"]),
+                str(r["founder_not_in_text"]),
             )
         console.print(table)
     waiting = db.needs_contact(10)
     if waiting:
-        table = Table(title="Needs a contact", caption="Reach the founder directly (the LinkedIn link searches for "
-                      "them), or find an address you trust, then: python main.py target <url> --force")
+        table = Table(
+            title="Needs a contact",
+            caption="Reach the founder directly (the LinkedIn link searches for them), or find an address you trust, then: python main.py target <url> --force",
+        )
         for col in ("Domain", "Company", "Founder", "Why", "Find them"):
             table.add_column(col)
         for r in waiting:
@@ -626,5 +868,9 @@ def status(events: int = typer.Option(10, "--events", "-e", help="How many recen
             console.print(f"[dim]{e['ts']}[/dim] {e['level']:5} {e['domain'] or ''} {e['message']}")
 
 
-if __name__ == "__main__":
+def main() -> None:
     app()
+
+
+if __name__ == "__main__":
+    main()

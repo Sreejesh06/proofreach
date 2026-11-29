@@ -1,4 +1,4 @@
-"""Fetch a startup's landing page (plus about/team pages) and reduce it to clean text."""
+"""Fetch a startup's landing page (plus about/team pages) and reduce it to clean, prompt-safe text."""
 
 from __future__ import annotations
 
@@ -9,42 +9,86 @@ from typing import Optional
 from urllib.parse import unquote, urljoin, urlparse
 
 import httpx
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Comment
 
 from src.config import Settings
 from src.enrichment.job_boards import Board, board_urls_in, find_boards
+from src.net_safety import UnsafeURLError, safe_get
 from src.utils import domain_of, normalize_url, registered_domain
 
 log = logging.getLogger(__name__)
 
 MAX_TEXT_CHARS = 16_000
 MAX_EXTRA_PAGES = 3
-EXTRA_PAGE_CHARS = 3_000  # each extra page keeps this much, so a long first page can't push it out
+EXTRA_PAGE_CHARS = 3_000
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-# Same-site pages likely to name the founders, best first, matched on the link's path and text.
-# Contact pages rarely name anyone but often list an email, so they still get a slot when one is free.
-_LINK_TIERS = tuple(re.compile(rf"\b({words})\b", re.I) for words in (  # whole words: "teams" is not "team"
-    r"founders?|co-?founders?|team|people|leadership|who[- ]we[- ]are|über uns|ueber-uns|uber-uns|about[- ]us|our[- ]story",
-    r"about|company|story|vision|mission",
-    r"contact",
-))
+_LINK_TIERS = tuple(
+    re.compile(rf"\b({words})\b", re.I)
+    for words in (
+        r"founders?|co-?founders?|team|people|leadership|who[- ]we[- ]are|über uns|ueber-uns|uber-uns|about[- ]us|our[- ]story",
+        r"about|company|story|vision|mission",
+        r"contact",
+    )
+)
 _SKIP_LINK = re.compile(r"career|jobs|blog/|news|press|privacy|terms|legal", re.I)
-# A same-site careers page: not read for founders, but checked once for a job-board link (see fetch).
 _CAREERS_LINK = re.compile(r"\b(careers?|jobs|join[- ]us|hiring|work[- ]with[- ]us)\b", re.I)
 _FOUNDER_WORD = re.compile(r"co-?founder|founder|gründer", re.I)
+_NOISE_TAGS = ("script", "style", "noscript", "svg", "iframe", "form", "template")
+_HIDDEN_STYLE_RE = re.compile(
+    r"(?:^|;)\s*(?:"
+    r"display\s*:\s*none\b"
+    r"|visibility\s*:\s*hidden\b"
+    r"|opacity\s*:\s*0(?:\.0+)?(?:\s*(?:;|!|$))"
+    r"|font-size\s*:\s*0(?:px|pt|em|rem|%|vh|vw)?(?:\s*(?:;|!|$))"
+    r"|clip\s*:\s*rect\(\s*0"
+    r")",
+    re.I,
+)
+_FILE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".css", ".js")
 
 
 def _excerpt(text: str, limit: int) -> str:
     """Up to `limit` characters, starting a little before the first mention of a founder if it's further in."""
     match = _FOUNDER_WORD.search(text)
     start = 0 if match is None or match.end() <= limit else max(0, match.start() - limit // 3)
-    return text[start:start + limit]
-_NOISE_TAGS = ("script", "style", "noscript", "svg", "iframe", "form", "template")
-_FILE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".css", ".js")
+    return text[start : start + limit]
+
+
+def strip_hidden_dom(soup: BeautifulSoup) -> None:
+    """Strip HTML comments, noise tags, and hidden CSS/ARIA elements (indirect prompt-injection guard)."""
+    for comment in list(soup.find_all(string=lambda t: isinstance(t, Comment))):
+        comment.extract()
+
+    for tag in list(soup(_NOISE_TAGS)):
+        tag.decompose()
+
+    to_remove = []
+    for tag in soup.find_all(True):
+        attrs = getattr(tag, "attrs", None)
+        if not isinstance(attrs, dict):
+            continue
+        if "hidden" in attrs:
+            to_remove.append(tag)
+            continue
+        aria_hidden = str(attrs.get("aria-hidden") or "").strip().lower()
+        if aria_hidden == "true":
+            to_remove.append(tag)
+            continue
+        style_attr = str(attrs.get("style") or "")
+        if style_attr and _HIDDEN_STYLE_RE.search(style_attr):
+            to_remove.append(tag)
+
+    for tag in to_remove:
+        if getattr(tag, "attrs", None) is not None:
+            tag.decompose()
 
 
 class ScrapeError(Exception):
     """The page could not be fetched or contained no usable HTML."""
+
+    def __init__(self, message: str, *, permanent: bool = False) -> None:
+        super().__init__(message)
+        self.permanent = permanent
 
 
 @dataclass
@@ -55,10 +99,10 @@ class ScrapedPage:
     meta: dict[str, str] = field(default_factory=dict)
     text: str = ""
     mailtos: list[str] = field(default_factory=list)
-    pages: list[str] = field(default_factory=list)  # every URL whose text is included
-    truncated: bool = False  # text was cut to MAX_TEXT_CHARS
-    job_boards: list[Board] = field(default_factory=list)  # Greenhouse/Lever/Ashby boards the site links to
-    careers_url: str = ""  # a same-site careers page, if one is linked
+    pages: list[str] = field(default_factory=list)
+    truncated: bool = False
+    job_boards: list[Board] = field(default_factory=list)
+    careers_url: str = ""
 
     def as_prompt_text(self) -> str:
         meta = "\n".join(f"{k}: {v}" for k, v in self.meta.items() if v)
@@ -66,9 +110,7 @@ class ScrapedPage:
 
 
 def _mailto_addresses(href: str) -> list[str]:
-    """Each address in a mailto link. One link can list several ("mailto:a@x.com,b@y.com"), and a site
-    must never get to add a second recipient, so every part has to be one whole address on its own."""
-    to = unquote(href[len("mailto:"):].split("?")[0])
+    to = unquote(href[len("mailto:") :].split("?")[0])
     return [part.strip() for part in re.split(r"[,;]", to) if _EMAIL_RE.fullmatch(part.strip())]
 
 
@@ -93,16 +135,18 @@ def _parse(html: str, url: str) -> tuple[ScrapedPage, list[str]]:
             page.meta[key] = (tag.get("content") or "").strip()
 
     mailtos = [
-        address for a in soup.find_all("a", href=True) if a["href"].lower().startswith("mailto:")
+        address
+        for a in soup.find_all("a", href=True)
+        if a["href"].lower().startswith("mailto:")
         for address in _mailto_addresses(a["href"])
     ]
-    # job boards can be linked, embedded in an iframe, or loaded by a script; read them before those tags go
-    refs = [urljoin(url, tag.get(attr) or "") for tag, attr in
-            [(a, "href") for a in soup.find_all("a", href=True)] +
-            [(t, "src") for t in soup.find_all(["iframe", "script"], src=True)]]
+    refs = [
+        urljoin(url, tag.get(attr) or "")
+        for tag, attr in [(a, "href") for a in soup.find_all("a", href=True)]
+        + [(t, "src") for t in soup.find_all(["iframe", "script"], src=True)]
+    ]
     page.job_boards = find_boards(refs + board_urls_in(html))
 
-    # candidate team/about links, same site only, ranked by how likely they are to name the founders
     host = registered_domain(urlparse(url).hostname or "")
     ranked: dict[str, int] = {}
     for a in soup.find_all("a", href=True):
@@ -111,7 +155,7 @@ def _parse(html: str, url: str) -> tuple[ScrapedPage, list[str]]:
         if t.scheme not in ("http", "https") or registered_domain(t.hostname or "") != host:
             continue
         if target.rstrip("/") == url.rstrip("/") or len([s for s in t.path.split("/") if s]) > 2:
-            continue  # the page itself, or a deep page such as a blog post
+            continue
         if _SKIP_LINK.search(t.path):
             if not page.careers_url and _CAREERS_LINK.search(f"{t.path} {a.get_text(' ', strip=True)}"):
                 page.careers_url = target
@@ -120,10 +164,9 @@ def _parse(html: str, url: str) -> tuple[ScrapedPage, list[str]]:
         tier = next((i for i, rx in enumerate(_LINK_TIERS) if rx.search(label)), None)
         if tier is not None and tier < ranked.get(target, len(_LINK_TIERS)):
             ranked[target] = tier
-    extra_links = sorted(ranked, key=ranked.__getitem__)  # stable: page order within a tier
+    extra_links = sorted(ranked, key=ranked.__getitem__)
 
-    for tag in soup(_NOISE_TAGS):
-        tag.decompose()
+    strip_hidden_dom(soup)
     text = soup.get_text("\n")
     page.mailtos = _extract_emails(mailtos + _EMAIL_RE.findall(text))
     lines = (re.sub(r"\s+", " ", ln).strip() for ln in text.splitlines())
@@ -136,7 +179,7 @@ class Scraper:
         self.check_careers_page = settings.check_job_boards
         self.client = client or httpx.Client(
             timeout=settings.http_timeout,
-            follow_redirects=True,
+            follow_redirects=False,
             headers={
                 "User-Agent": settings.user_agent,
                 "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
@@ -148,24 +191,31 @@ class Scraper:
         last: Optional[Exception] = None
         for _attempt in range(2):
             try:
-                resp = self.client.get(url)
+                resp = safe_get(self.client, url)
                 resp.raise_for_status()
                 if "html" not in resp.headers.get("content-type", "html").lower():
-                    raise ScrapeError(f"{url} is not an HTML page")
+                    raise ScrapeError(f"{url} is not an HTML page", permanent=True)
                 return resp.text, str(resp.url)
+            except UnsafeURLError as exc:
+                raise ScrapeError(f"{url}: {exc}", permanent=True) from exc
             except httpx.HTTPStatusError as exc:
-                if exc.response.status_code < 500:  # 4xx will not improve on retry
-                    raise ScrapeError(f"HTTP {exc.response.status_code} for {url}") from exc
+                code = exc.response.status_code
+                if code in (404, 410):
+                    raise ScrapeError(f"HTTP {code} for {url}", permanent=True) from exc
+                if code < 500:  # 403/429/etc.: don't hammer in this run, but keep retryable across runs
+                    raise ScrapeError(f"HTTP {code} for {url}", permanent=False) from exc
                 last = exc
             except httpx.HTTPError as exc:
                 last = exc
-        raise ScrapeError(f"Could not fetch {url}: {last}")
+        raise ScrapeError(f"Could not fetch {url}: {last}", permanent=False)
 
     def fetch(self, url: str) -> ScrapedPage:
         try:
             return self._fetch(url)
-        except ValueError as exc:  # e.g. a redirect to a host with no dot ("http://intranet/")
-            raise ScrapeError(f"{url}: {exc}") from exc
+        except UnsafeURLError as exc:
+            raise ScrapeError(f"{url}: {exc}", permanent=True) from exc
+        except ValueError as exc:
+            raise ScrapeError(f"{url}: {exc}", permanent=True) from exc
 
     def _fetch(self, url: str) -> ScrapedPage:
         url = normalize_url(url)
@@ -187,7 +237,6 @@ class Scraper:
             page.pages.append(sub_url)
             page.job_boards += [b for b in sub.job_boards if b not in page.job_boards]
 
-        # no board linked so far: one look at the careers page, only for its board link (its text isn't kept)
         if not page.job_boards and page.careers_url and self.check_careers_page:
             try:
                 careers_html, careers_url = self._get_html(page.careers_url)
@@ -195,10 +244,9 @@ class Scraper:
             except ScrapeError as exc:
                 log.debug("careers page unavailable: %s", exc)
 
-        # the first page gets what the extra pages leave, so the team page always reaches the model
         budget = MAX_TEXT_CHARS - sum(len(e) for e in extras)
         page.truncated |= len(page.text) > budget
         page.text = page.text[:budget] + "".join(extras)
         if len(page.text) < 80 and not page.meta:
-            raise ScrapeError(f"{url} has too little readable text (JS-only site?)")
+            raise ScrapeError(f"{url} has too little readable text (JS-only site?)", permanent=False)
         return page
