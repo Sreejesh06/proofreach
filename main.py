@@ -50,6 +50,7 @@ from src.pdf_renderer import select_theme
 from src.pipeline import Pipeline, Result
 from src.playbooks import PlaybookGateError, build_call_prep_battlecard, enforce_playbook_gate
 from src.profile import PROFILE_PATH, ProfileError, load_profile
+from src.providers import validate_scraper_provider, validate_search_provider
 from src.sheets_tracker import SheetsSyncError, reconcile_live_gmail, sync_google_sheet
 from src.streak_sync import DEFAULT_PIPELINE_NAME, STREAK_MCP_URL, StreakSyncError, sync_to_streak
 from src.studio import create_studio_server
@@ -119,8 +120,15 @@ def _render_friendly_setup_error(exc: Exception) -> None:
 
 def _pipeline(db: Database, dry_run: bool, **kwargs: Any) -> Pipeline:
     settings = get_settings()
+    settings_updates: dict[str, Any] = {}
     if kwargs.pop("gdoc", False):
-        settings = settings.model_copy(update={"create_research_gdoc": True})
+        settings_updates["create_research_gdoc"] = True
+    if scraper_prov := kwargs.pop("scraper_provider", None):
+        settings_updates["scraper_provider"] = scraper_prov
+    if search_prov := kwargs.pop("search_provider", None):
+        settings_updates["search_provider"] = search_prov
+    if settings_updates:
+        settings = settings.model_copy(update=settings_updates)
     try:
         pipe = Pipeline(settings, db, dry_run=dry_run, **kwargs)
     except Exception as exc:
@@ -275,6 +283,8 @@ def run(
     attach_pdf: bool = typer.Option(False, "--attach-pdf", help="Attach compiled Typst PDF directly via MIME multipart/mixed."),
     compose_only: bool = typer.Option(False, "--compose-only", help="Zero-OAuth mode: stage locally & emit 1-Click Gmail Web Compose links."),
     lowercase: bool = typer.Option(False, "--lowercase", help="Opt into lowercase founder-peer voice for this run."),
+    scraper: Optional[str] = typer.Option(None, "--scraper", help="Subpage scraper: http | firecrawl | jina"),
+    search: Optional[str] = typer.Option(None, "--search", help="Signal search: default | hn | tavily | serpapi"),
     note: str = typer.Option("", "--note", "-m", help="Optional 1-line human observation anchor."),
     digest: Optional[Path] = typer.Option(None, "--digest", help="Also write a short Markdown summary here."),
     briefs: Optional[Path] = BRIEFS_OPTION,
@@ -283,6 +293,8 @@ def run(
     try:
         select_theme("check", "check", theme)
         enforce_playbook_gate(mode, pr_url)
+        clean_scraper = validate_scraper_provider(scraper) if scraper is not None else None
+        clean_search = validate_search_provider(search) if search is not None else None
     except (PlaybookGateError, ValueError) as exc:
         console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(2)
@@ -299,6 +311,10 @@ def run(
         extra_kw["compose_only"] = True
     if lowercase:
         extra_kw["lowercase"] = True
+    if clean_scraper is not None:
+        extra_kw["scraper_provider"] = clean_scraper
+    if clean_search is not None:
+        extra_kw["search_provider"] = clean_search
     if note:
         extra_kw["human_note"] = note
     pipe = _pipeline(_db(), dry_run, **extra_kw)
@@ -338,12 +354,16 @@ def target(
     attach_pdf: bool = typer.Option(False, "--attach-pdf", help="Attach compiled Typst PDF via MIME multipart/mixed."),
     compose_only: bool = typer.Option(False, "--compose-only", help="Zero-OAuth mode: emit 1-Click Gmail Web Compose URL without credentials.json."),
     lowercase: bool = typer.Option(False, "--lowercase", help="Opt into lowercase founder-peer voice for this run."),
+    scraper: Optional[str] = typer.Option(None, "--scraper", help="Subpage scraper: http | firecrawl | jina"),
+    search: Optional[str] = typer.Option(None, "--search", help="Signal search: default | hn | tavily | serpapi"),
     note: str = typer.Option("", "--note", "-m", help="1-line observation from trying their product/repo."),
 ) -> None:
     """Run the full pipeline for one specific startup."""
     try:
         select_theme("check", "check", theme)
         enforce_playbook_gate(mode, pr_url)
+        clean_scraper = validate_scraper_provider(scraper) if scraper is not None else None
+        clean_search = validate_search_provider(search) if search is not None else None
     except (PlaybookGateError, ValueError) as exc:
         console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(2)
@@ -360,6 +380,10 @@ def target(
         extra_kw["compose_only"] = True
     if lowercase:
         extra_kw["lowercase"] = True
+    if clean_scraper is not None:
+        extra_kw["scraper_provider"] = clean_scraper
+    if clean_search is not None:
+        extra_kw["search_provider"] = clean_search
     if note:
         extra_kw["human_note"] = note
     pipe = _pipeline(_db(), dry_run, **extra_kw)
@@ -384,6 +408,8 @@ def research(
     theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix"),
     gdoc: bool = typer.Option(False, "--gdoc", help="Also create a styled Google Doc via gdocs CLI / Docs API."),
     lowercase: bool = typer.Option(False, "--lowercase", help="Opt into lowercase founder-peer voice for this run."),
+    scraper: Optional[str] = typer.Option(None, "--scraper", help="Subpage scraper: http | firecrawl | jina"),
+    search: Optional[str] = typer.Option(None, "--search", help="Signal search: default | hn | tavily | serpapi"),
     note: str = typer.Option("", "--note", "-m", help="1-line observation from trying their product/repo."),
     attach_pdf: bool = typer.Option(False, "--attach-pdf", help="Phrase email for direct PDF attachment."),
     open_compose: bool = typer.Option(False, "--open-compose", help="Open the 1-Click Gmail Web Compose URL in your browser."),
@@ -392,12 +418,18 @@ def research(
     try:
         select_theme("check", "check", theme)
         enforce_playbook_gate(mode, pr_url)
+        clean_scraper = validate_scraper_provider(scraper) if scraper is not None else None
+        clean_search = validate_search_provider(search) if search is not None else None
     except (PlaybookGateError, ValueError) as exc:
         console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(2)
     res_kw: dict[str, Any] = {"include_large": True, "gdoc": gdoc}
     if lowercase:
         res_kw["lowercase"] = True
+    if clean_scraper is not None:
+        res_kw["scraper_provider"] = clean_scraper
+    if clean_search is not None:
+        res_kw["search_provider"] = clean_search
     pipe = _pipeline(_db(), dry_run=True, **res_kw)
     if not note and sys.stdin.isatty():
         try:

@@ -96,6 +96,14 @@ class Settings(BaseSettings):
     telegram_chat_id: str = ""
     discord_webhook_url: str = ""
 
+    # Optional ecosystem scraper & search providers (0 keys required on default http / default)
+    scraper_provider: Literal["http", "firecrawl", "jina"] = "http"
+    search_provider: Literal["default", "hn", "tavily", "serpapi"] = "default"
+    firecrawl_api_key: str = ""
+    jina_api_key: str = ""
+    tavily_api_key: str = ""
+    serpapi_api_key: str = ""
+
     @field_validator("google_credentials_file", "google_token_file", "db_path", "research_dir")
     @classmethod
     def _anchor_to_root(cls, value: Path) -> Path:
