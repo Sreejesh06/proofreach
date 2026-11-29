@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="proofreach icon">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#09090B" stroke="#27272A" stroke-width="1.5"/>
+  <!-- Left Signal Radar Arcs + Origin Node -->
+  <path d="M 15.5 23.5 A 11.5 11.5 0 0 0 15.5 40.5" fill="none" stroke="#3B82F6" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M 11.5 19.0 A 17.5 17.5 0 0 0 11.5 45.0" fill="none" stroke="#3B82F6" stroke-width="1.8" stroke-linecap="round" opacity="0.55"/>
+  <circle cx="16.5" cy="32" r="3.1" fill="#3B82F6"/>
+  <line x1="19.5" y1="32" x2="24.0" y2="32" stroke="#3B82F6" stroke-width="2.2" stroke-linecap="round"/>
+
+  <!-- Center Architectural RFC Proof Sheet (with folded top-right corner) -->
+  <path d="M 24 14 H 41 L 47 20 V 50 H 24 Z" fill="#141418" stroke="#FAFAFA" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M 41 14 V 20 H 47" fill="none" stroke="#FAFAFA" stroke-width="2.0" stroke-linejoin="round"/>
+  <!-- Internal RFC spec lines -->
+  <line x1="29" y1="24" x2="38" y2="24" stroke="#3B82F6" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="29" y1="30" x2="41" y2="30" stroke="#71717A" stroke-width="2.0" stroke-linecap="round"/>
+
+  <!-- Verified Proof Check -> Targeted Reach Vector Arrow -->
+  <path d="M 29.5 38.5 L 34.2 43.2 L 53.5 23.9" fill="none" stroke="#10B981" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 46.5 23.9 H 53.5 V 30.9" fill="none" stroke="#10B981" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
