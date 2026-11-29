@@ -166,9 +166,10 @@ If 500 candidates send YC founders the exact same yellow-highlighted Roboto Goog
 # Onboarding: read resume PDF (including hidden LaTeX /Annots links) + live GitHub repos/PRs
 proofreach init --resume cv.pdf --github Sreejesh06
 
-# Single-company tiny-fix scan, deep research, and founder call prep
+# Single-company tiny-fix scan, deep research, slop audit, and founder call prep
 proofreach tiny-fix https://acme.dev
 proofreach research https://acme.dev --mode internship --theme stripe_rfc --note "reproduced issue #88 locally"
+proofreach check-slop draft.txt                   # flag named no-ai-slop patterns in a file or text
 proofreach prep acme.dev                          # 15-minute call prep sheet with recent repo commits
 
 # Batch discovery + drafting with optional scraping/search providers (falls back to zero-key HTTP)

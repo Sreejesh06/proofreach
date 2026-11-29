@@ -78,11 +78,12 @@ proofreach run --limit 5
 
 | Path | Responsibility |
 | :--- | :--- |
-| `main.py` | Typer CLI (`init`, `tiny-fix`, `research`, `prep`, `studio`, `run`, `target`, `add-target`, `status`, `track`, `brief`, `mark`, `export`, `followups`, `linkedin`, `sync-sheet`, `sync-streak`) |
+| `main.py` | Typer CLI (`init`, `tiny-fix`, `research`, `check-slop`, `prep`, `studio`, `run`, `target`, `add-target`, `status`, `track`, `brief`, `mark`, `export`, `followups`, `linkedin`, `sync-sheet`, `sync-streak`) |
 | `src/config.py` | Pydantic `BaseSettings` loaded from `.env` |
 | `src/onboarding.py` | `proofreach init`: `pypdf` `/Annots` link extraction, GitHub repo/PR verification, provenance allowlist |
 | `src/profile.py` | v1 and v2 `profile.json` loader, voice settings, shipped systems, proof metrics |
 | `src/tiny_fix.py` | Scans target GitHub repos for `0`-PR open issues, `/docs` `404`s, and outdated PyPI/npm pins |
+| `src/slop_guard.py` | Linear-time `no-ai-slop` pattern detector (`check-slop` CLI and `detect_ai_slop` MCP tool) |
 | `src/research.py` | `LiveIntelCollector`, `CompanyResearch` synthesis, URL-case-preserving lowercase formatter, slop checks |
 | `src/playbooks.py` | Playbook modes (`internship`, `freelance-audit`, `oss-first-pr`, `hackathon-sponsor`), `--pr-url` gate, `prep` battlecards |
 | `src/pdf_renderer.py`, `src/themes/*.typ` | Sandboxed ~80ms Typst PDF/SVG compiler and four `.typ` templates |

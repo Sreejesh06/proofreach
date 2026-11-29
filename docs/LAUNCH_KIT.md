@@ -216,7 +216,7 @@ https://github.com/Sreejesh06/proofreach
 
 Over the past few months I tested cold engineering outreach across 58 seed startups while finishing my 3rd year in CSE (interning with FOSSEE at IIT Bombay and contributing 643 commits across upstream CNCF and Linux Foundation repos).
 
-What surprised me wasn't that job portals had low response rates. It was talking to founders at 8-to-15 person startups and hearing that when a remote listing hits 1,200 bot-submitted applications in two days, nobody on a small engineering team has time to open the queue.
+Founders at 8-to-15 person startups told me the same thing almost word for word. When a remote listing hits 1,200 bot-submitted applications in two days, nobody on a small engineering team has time to open the queue.
 
 The messages that started real conversations were much simpler. I read their `/docs` and `/changelog`, reproduced an unclaimed issue in their public SDK, linked a similar system I'd already shipped, and kept the first email under 90 words.
 
