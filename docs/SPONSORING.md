@@ -1,75 +1,73 @@
-# Sponsoring `proofreach`
+# Sponsoring proofreach
 
-`proofreach` is an MIT-licensed, proof-of-work engineering outreach CLI, MCP server (`proofreach-mcp`), and Coding Agent Skill (`npx skills add Sreejesh06/proofreach`) built for software engineers, open-source contributors, student builders, and technical founders.
+`proofreach` is an MIT-licensed CLI, MCP server (`proofreach-mcp`), and coding agent skill (`npx skills add Sreejesh06/proofreach`) used by software engineers, open-source contributors, and CS students to research seed startups and draft technical outreach notes.
 
-Instead of blasting 1,000 Easy-Apply portals or generic AI templates, `proofreach` inspects a target startup's **live public engineering surface** (open GitHub issues, `/docs`, `/changelog`, Launch HN threads, and release feeds), compiles a **local 80ms Typst architecture teardown PDF**, and stages a **human-reviewed, draft-only outreach workflow**.
+During a run, `proofreach` reads a startup's public GitHub issues, `/docs`, `/changelog`, and Hacker News threads, compiles a local Typst PDF in ~80ms, and stages a human-reviewed plain-text draft in Gmail.
 
-Sponsoring `proofreach` puts your developer tool or API directly inside the daily terminal, MCP config, and `README.md` workflow of high-agency builders — **100% adblock-proof**, with genuine technical utility.
-
----
-
-## Why DevTool & API Teams Sponsor `proofreach`
-
-1. **100% High-Intent Builder Audience:** Every `proofreach` user writes code, runs CLI/MCP toolchains (`uv`, `pip`, Claude Code, Cursor, Codex, Windsurf), and actively configures API keys in `.env` files to automate research, scraping, search, inference, and CRM workflows.
-2. **Native `--scraper` & `--search` Ecosystem Slots (Not Just Static Banners):** Unlike generic UI repositories where sponsor logos sit disconnected from the product, every stage of `proofreach`'s intelligence pipeline maps natively to a developer infrastructure category. Partners can claim first-class optional CLI & MCP flags (`--scraper <partner>`, `--search <partner>`) that drive immediate, qualified developer API signups.
-3. **High-Trust, Anti-Spam Brand Safety:** `proofreach` enforces strict human-in-the-loop craftsmanship (`drafts.create` only — never auto-sends, `<=10/day` velocity cap, zero browser cookie scraping, and mandatory human observation gates). Your brand is associated with rigorous engineering craft, never bulk spam.
+Sponsoring `proofreach` places your developer tool or API directly in the terminal flags, `.env.example`, MCP workflow, and `README.md` of working engineers who configure scraping, search, inference, and CRM keys every week.
 
 ---
 
-## Ecosystem Integration Map
+## Why developer tools sponsor proofreach
 
-Each pipeline stage in `proofreach` offers clean, optional plug-in interfaces (`src/providers.py`) designed for Developer Infrastructure partners:
+1. **Engineers already configuring `.env` and MCP servers:** Everyone running `proofreach` writes code locally with `uv` or `pip`, uses coding agents like Claude Code, Cursor, Codex, or Windsurf, and sets up API keys for web extraction, search, model inference, and pipeline tracking.
+2. **Optional CLI and MCP flags wired into real runs:** Each stage of the `proofreach` research pipeline maps to a clean provider adapter in `src/providers.py`. Ecosystem sponsors can back a real `--scraper <partner>` or `--search <partner>` flag rather than buying a passive logo box.
+3. **Strict anti-spam guardrails:** `proofreach` never auto-sends mail (`drafts.create` and `view=cm` only, enforced in CI), caps output at 10 drafts per day, never scrapes LinkedIn or browser cookies, and requires a real pull request URL before `--mode oss-first-pr` will run. Your brand sits next to careful engineering tools, never bulk outbound spam.
 
-| `proofreach` Pipeline Stage | CLI / MCP Integration Surface | Ideal DevTool Categories & Ecosystem Fit |
+---
+
+## Where partner APIs fit in the pipeline
+
+Every adapter in `src/providers.py` is opt-in and falls back to built-in HTTP, GitHub REST, HN Algolia, and RSS harvesters when no API key is set:
+
+| Pipeline Stage | CLI / MCP Surface | Matching DevTool Categories |
 | :--- | :--- | :--- |
-| **Deep Technical Subpage Extraction**<br>(`src/intelligence/scraper.py` + `src/providers.py`) | `proofreach run --scraper firecrawl`<br>`proofreach run --scraper jina`<br>`SCRAPER_PROVIDER=` in `.env.example` | **AI Web Scraping & Markdown Extraction**<br>*(e.g., Firecrawl, Jina AI)* — Renders JS-heavy `/docs`, `/changelog`, and SPA developer portals into clean LLM-ready Markdown when standard HTTP falls short. |
-| **Real-Time Startup & Signal Discovery**<br>(`src/research.py` + `src/providers.py`) | `proofreach run --search tavily`<br>`proofreach run --search serpapi`<br>`SEARCH_PROVIDER=` in `.env.example` | **AI Search & Structured SERP APIs**<br>*(e.g., Tavily, SerpApi)* — Surfaces fresh engineering blog posts, seed funding announcements, founder interviews, and technical benchmarks with clean citations. |
-| **Agent Auth, Unified APIs & CRM Sync**<br>(`src/mcp_server.py` + CRM connectors) | `proofreach sync-*` & MCP workflow bridges | **Agent Tool Routers & Unified B2B APIs**<br>*(e.g., Composio, Apideck)* — Connects `proofreach` outreach pipelines cleanly into Notion, Linear, HubSpot, Attio, Slack, and 200+ SaaS tools without DIY OAuth boilerplate. |
-| **Fast Structured Synthesis & Evals**<br>(`src/config.py` + `evals/`) | `--llm-provider` & low-latency model presets | **Ultra-Fast Inference & AI Gateways**<br>*(e.g., Groq)* — Sub-second structured Pydantic signal extraction and anti-slop evaluation passes on open-weight and frontier models. |
-| **Code Quality, PR Security & Agent Credits**<br>(Repository CI, PR reviews & contributor DX) | Official CI/PR integration + `README.md` Ecosystem Table | **AI Code Review & Autonomous Coding Tools**<br>*(e.g., CodeRabbit, Cubic.dev, Kilo Code)* — Automated PR reviews, security checks, and coding credits visible on every pull request and contributor fork. |
+| **JS-rendered docs & changelog extraction**<br>(`src/intelligence/scraper.py` + `src/providers.py`) | `proofreach run --scraper firecrawl`<br>`proofreach run --scraper jina`<br>`SCRAPER_PROVIDER=` in `.env.example` | Web scraping and Markdown APIs (such as Firecrawl or Jina AI) that turn client-rendered `/docs`, `/changelog`, and SPA portals into clean Markdown when plain HTTP misses dynamic content. |
+| **Live startup & postmortem search**<br>(`src/research.py` + `src/providers.py`) | `proofreach run --search tavily`<br>`proofreach run --search serpapi`<br>`SEARCH_PROVIDER=` in `.env.example` | Search and SERP APIs (such as Tavily or SerpApi) that pull recent seed announcements, engineering blog postmortems, and founder technical interviews with cited URLs. |
+| **CRM & workspace sync**<br>(`src/mcp_server.py` + sync commands) | `proofreach sync-*` and MCP bridges | Tool routers and unified APIs (such as Composio or Apideck) connecting `proofreach` status updates to Notion, Linear, Attio, HubSpot, or Slack without custom OAuth plumbing. |
+| **Low-latency structured extraction**<br>(`src/config.py` + `evals/`) | `LLM_PROVIDER=` and model presets | Fast inference gateways (such as Groq or OpenRouter) running Pydantic schema extraction and `no-ai-slop` checks in under a second. |
+| **CI & pull request review**<br>(`.github/workflows/` + `README.md`) | Repository PR checks + partner table | Automated code review and security tools (such as CodeRabbit or Cubic) running visibly on every pull request and contributor fork. |
 
 ---
 
-## Sponsorship Tiers
+## Sponsorship tiers
 
-All tiers can be started or cancelled anytime with zero long-term lock-in.
+All monthly tiers run month-to-month and can be cancelled anytime.
 
-| Tier | Monthly Rate | Placement & Ecosystem Deliverables |
+| Tier | Monthly Rate | What Is Included |
 | :--- | :---: | :--- |
-| **Community Backer** | **`$50 / mo`** | • Company or individual name, clickable link (with UTM attribution), and 1-line blurb in the `README.md` **Community Backers** list.<br>• Thank-you mention in monthly GitHub Release notes (`CHANGELOG.md`). |
-| **Ecosystem Partner**<br>*(Most Popular — Max 4 Slots)* | **`$250 / mo`** | • Featured **Partner Row** (brand name/logo, 2-sentence technical value prop, CLI flag badge, and UTM link) in the main `README.md` **Sponsors & Ecosystem Partners** table.<br>• **First-class optional CLI & MCP Adapter** (`--scraper <partner>` or `--search <partner>` in `src/providers.py`, or workflow integration guide) + commented free-tier API signup link in `.env.example`.<br>• Dedicated quickstart snippet in `docs/` + feature callout in release notes. |
-| **Headline Sponsor**<br>*(1 Exclusive Slot)* | **`$500 / mo`** | • **Top-of-README Featured Placement** (dark-mode & light-mode `<picture>` SVG callout directly beneath the hero section + #1 row in the Sponsors table).<br>• **First-class CLI & MCP Ecosystem Adapter** (`src/providers.py` + `.env.example`) + tasteful `"Supported by <Partner>"` line in `proofreach --help` footer.<br>• Co-authored technical integration showcase in `docs/` and milestone release announcements. |
+| **Community Backer** | `$50 / mo` | Company or individual name, link (with your `utm_source=proofreach` tag), and a one-line description in `README.md`, plus a thank-you note in `CHANGELOG.md` release notes. |
+| **Ecosystem Partner**<br>*(Max 4 slots)* | `$250 / mo` | Partner row in the main `README.md` table (logo/name, two-sentence technical summary, CLI flag badge, and UTM link), an optional `--scraper <partner>` or `--search <partner>` adapter in `src/providers.py` with a commented free-tier signup link in `.env.example`, and a quickstart example in `docs/`. |
+| **Headline Sponsor**<br>*(1 slot)* | `$500 / mo` | Dark-mode and light-mode `<picture>` SVG banner placement directly below the `README.md` hero section, #1 row in the `README.md` partner table, an optional CLI/MCP adapter in `src/providers.py` + `.env.example`, a `"Supported by <Partner>"` line in `proofreach --help`, and a dedicated integration guide in `docs/`. |
 
-### Infrastructure, Cloud & OSS Credits Partnerships
-We also partner with official **Open-Source Programs** providing cloud hosting, AI inference credits, or automated PR review tooling for `proofreach`'s CI and public benchmarks. Approved in-kind infrastructure partners are recognized in our **Sponsors & Ecosystem Partners** table alongside corporate backers.
+### Cloud, inference, and OSS tool credits
 
----
-
-## How to Sponsor (2-Minute Setup)
-
-We support two friction-free billing rails depending on what is easiest for your DevRel or Finance team:
-
-1. **GitHub Sponsors (Instant Card or Consolidated GitHub Org Invoice — Recommended):**
-   - Select a monthly or one-time tier directly at **[github.com/sponsors/Sreejesh06](https://github.com/sponsors/Sreejesh06)**.
-   - Billed automatically through GitHub with zero vendor-onboarding paperwork.
-2. **Direct B2B Invoice (USD / EUR / GBP Bank Transfer):**
-   - Need a formal vendor invoice for quarterly or semi-annual sponsorship (`$750+`)? Email or open a sponsorship inquiry via GitHub profile links (`@Sreejesh06`) and we will issue a standard commercial PDF invoice payable via local **US ACH / Fedwire (USD)**, **SEPA (EUR)**, or **UK Faster Payments (GBP)** through **Skydo**.
-
-### Onboarding Checklist After Sponsoring
-Once you sponsor via GitHub Sponsors (or confirm an invoice), send a quick note or open a PR/issue with:
-- **Brand Assets:** Light-mode and dark-mode SVG logo (or crisp PNG) + preferred brand display name.
-- **Technical Blurb:** 1–2 concise sentences written for software engineers (`<= 180 characters`) + target URL with your preferred `utm_source=proofreach` parameters.
-- **Adapter Spec (Ecosystem & Headline Tiers):** Free-tier signup URL for `.env.example` and any developer docs link you want surfaced when users pass `--scraper` or `--search`.
-
-Placements go live on `main` within **24 hours**.
+We also work with official open-source programs that provide CI compute, inference credits for eval suites, or PR review tooling on `Sreejesh06/proofreach`. Active infrastructure partners are listed in the `README.md` partner table.
 
 ---
 
-## Our Open-Source & Ethical Pledge
+## How to start (2 minutes)
 
-To protect both our community of builders and our sponsors' brand trust, `proofreach` enforces four permanent rules:
+Pick whichever billing path is easier for your DevRel or finance team:
 
-1. **100% MIT Free Forever (BYOK & Agent Skill):** Core `proofreach` (CLI, local Typst PDF engine, `SKILL.md`, and `proofreach-mcp`) will remain **100% free and MIT open-source forever**. Sponsorships fund ongoing maintenance, new Typst templates, eval suites, and security testing — never artificial paywalls on local users.
-2. **Graceful Zero-Key Defaults:** Every partner integration in `src/providers.py` is strictly opt-in. Users without partner API keys always get `proofreach`'s built-in zero-key public HTTP, GitHub REST, HN Algolia, and RSS harvesters out of the box.
-3. **Zero Telemetry & Local-First Privacy:** `proofreach` never phones home, never tracks user resumes or outreach targets, and never routes user API keys through intermediate proxy servers. Partner adapters connect directly from the user's machine to the partner's official HTTPS endpoint.
-4. **No Spam or ToS-Violating Sponsors:** We only partner with legitimate developer tools, APIs, cloud platforms, and engineering products. We decline sponsorships from bulk cold-email blast tools, credential-stuffing scrapers, or services that violate platform Terms of Service.
+1. **GitHub Sponsors (card or consolidated GitHub org bill):** Pick a monthly or one-time tier at [github.com/sponsors/Sreejesh06](https://github.com/sponsors/Sreejesh06). GitHub handles receipts and org billing directly with no vendor onboarding forms.
+2. **Direct invoice (USD, EUR, or GBP bank transfer):** For quarterly or semi-annual sponsorships (`$750+`), reach out through the contact links on [`@Sreejesh06`](https://github.com/Sreejesh06) and I will send a commercial PDF invoice payable via US ACH / Fedwire (USD), SEPA (EUR), or UK Faster Payments (GBP) through Skydo.
+
+### What to send after sponsoring
+
+Open an issue or email a short note with:
+
+- Light-mode and dark-mode SVG logos (or high-DPI PNG) and your preferred display name.
+- One or two plain-English sentences written for engineers (`<= 180` characters) plus your target URL and UTM parameters.
+- On Ecosystem and Headline tiers, include the free-tier API key signup URL for `.env.example` and any docs link to reference alongside `--scraper` or `--search`.
+
+Updates merge to `main` within 24 hours.
+
+---
+
+## Four permanent rules
+
+1. **Core `proofreach` stays MIT and free:** The CLI, local Typst PDF compiler, `SKILL.md`, and `proofreach-mcp` remain MIT-licensed with no feature paywalls. Sponsorships pay for maintenance, templates, and test suites.
+2. **Zero-key defaults keep working:** Every partner integration in `src/providers.py` is opt-in. Running `proofreach` with zero partner keys always works using public HTTP, GitHub REST, HN Algolia, and RSS.
+3. **Zero telemetry and direct API calls:** `proofreach` sends zero analytics, never uploads resumes or target lists, and never proxies user API keys. Partner adapters call the partner's documented HTTPS endpoint directly from the user's machine.
+4. **No spam-tool sponsors:** We accept sponsorships from developer tools, APIs, cloud platforms, and engineering products, and turn down bulk cold-email blasters, cookie-stealing scrapers, and services that break platform Terms of Service.

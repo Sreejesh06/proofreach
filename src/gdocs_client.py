@@ -266,7 +266,7 @@ def _extract_fast_start_summary(
     project_links: dict[str, str],
 ) -> tuple[str, str]:
     if not contribution_plan:
-        return "Week 1–2", f"ship high-leverage engineering fixes across {company_name}'s core stack."
+        return "Week 1–2", f"ship concrete fixes across {company_name}'s core stack."
     first = _strip_backticks_and_normalize(contribution_plan[0], project_links).replace("**", "")
     m = _WEEK_PREFIX_RE.match(first)
     if m:
@@ -378,7 +378,7 @@ def build_research_doc_batch_ops(
             "paragraph_bg_color": BG_CALLOUT_BLUE,
             "space_below": 10,
             "runs": [
-                _run("Internship Fit & Fast-Start Summary: ", font_size=CALLOUT_SIZE, bold=True, text_color=COLOR_H2),
+                _run("Summary: ", font_size=CALLOUT_SIZE, bold=True, text_color=COLOR_H2),
                 _run(
                     role_display,
                     font_size=CALLOUT_SIZE,
@@ -387,7 +387,7 @@ def build_research_doc_batch_ops(
                     background_color=HL_YELLOW_BG,
                     url=apply_url or "",
                 ),
-                _run(" — ready to own ", font_size=CALLOUT_SIZE, text_color=COLOR_BODY),
+                _run(", starting ", font_size=CALLOUT_SIZE, text_color=COLOR_BODY),
                 _run(week1_badge, font_size=CALLOUT_SIZE, bold=True, text_color=HL_MINT_FG, background_color=HL_MINT_BG),
                 _run(": ", font_size=CALLOUT_SIZE, bold=True, text_color=COLOR_BODY),
                 *_ir(week1_clause, fsize=CALLOUT_SIZE, bcolor=COLOR_BODY),
@@ -469,7 +469,7 @@ def build_research_doc_batch_ops(
             "runs": runs,
         }
 
-    ops.append(_h2(f"1. Why {name}'s Wedge Stands Out"))
+    ops.append(_h2(f"1. Product Context ({name})"))
     ops.append(
         {
             "op": "rich-text",
@@ -481,9 +481,9 @@ def build_research_doc_batch_ops(
         }
     )
 
-    ops.append(_h2("2. Live Product & Momentum Signals Studied"))
+    ops.append(_h2("2. Open Gaps & Live Signals"))
     signals = list(research.realtime_signals) if research.realtime_signals else [
-        f"Reviewed {name}'s live product workflows and technical surface on {domain}."
+        f"Reviewed {name}'s public docs and repository surface on {domain}."
     ]
     for sig in signals:
         ops.append(_bullet(_ir(sig)))
@@ -492,21 +492,21 @@ def build_research_doc_batch_ops(
         ops.append(
             _bullet(
                 [
-                    _run("Open-Source / GitHub Footprint: ", bold=True, text_color=COLOR_TITLE),
+                    _run("GitHub: ", bold=True, text_color=COLOR_TITLE),
                     _run(f"github.com/{intel.github_owner}", text_color=COLOR_LINK, url=gh_url),
                     _run(" "),
                 ]
             )
         )
 
-    ops.append(_h2("3. Observed Stack & System Architecture"))
+    ops.append(_h2("3. Stack & Architecture"))
     stack_items = list(research.stack_and_architecture) if research.stack_and_architecture else [
-        "Modern web, API, and AI/data application stack inferred from live product workflows."
+        "Web, API, and data stack inferred from public product pages."
     ]
     for st in stack_items:
         ops.append(_bullet(_ir(st)))
 
-    ops.append(_h2("4. High-Leverage Engineering Bottlenecks & Edge Cases"))
+    ops.append(_h2("4. Edge Cases & Concrete Issues"))
     ops.append(
         {
             "op": "rich-text",
@@ -516,9 +516,9 @@ def build_research_doc_batch_ops(
             "paragraph_bg_color": BG_CALLOUT_AMBER,
             "space_below": 6,
             "runs": [
-                _run("Ownership Focus: ", font_size=CALLOUT_SIZE, bold=True, text_color="#854d0e"),
+                _run("Where to start: ", font_size=CALLOUT_SIZE, bold=True, text_color="#854d0e"),
                 _run(
-                    f"While studying {name}'s product and workflows, here are the sharpest engineering edges where I can take ownership immediately and free up founder bandwidth:",
+                    f"After reading {name}'s docs and public repos, these are the concrete edge cases I can pick up right away:",
                     font_size=CALLOUT_SIZE,
                     text_color=COLOR_BODY,
                 ),
@@ -538,7 +538,7 @@ def build_research_doc_batch_ops(
             )
         )
 
-    ops.append(_h2(f"5. Proposed 30-Day Contribution Plan ({track})"))
+    ops.append(_h2(f"5. First 30 Days ({track})"))
     default_weeks = ("Week 1–2", "Week 2–3", "Week 3–4", "Week 4")
     for idx, item in enumerate(research.contribution_plan):
         cleaned_item = _strip_backticks_and_normalize(item, proj_links)
@@ -559,11 +559,11 @@ def build_research_doc_batch_ops(
             ]
         ops.append(_bullet(plan_runs, space_below=4))
 
-    ops.append(_h2("6. Technical Questions I'd Love to Discuss"))
+    ops.append(_h2("6. Questions"))
     for idx, q in enumerate(research.call_questions, 1):
         ops.append(_bullet([_run(f"Q{idx}: ", bold=True, text_color=COLOR_H2), *_ir(q)]))
 
-    ops.append(_h2("7. Relevant Systems I've Built & Shipped"))
+    ops.append(_h2("7. Shipped Work"))
     if prof and prof.shipped_systems:
         for sys_item in prof.shipped_systems:
             sys_runs: list[dict] = [
@@ -601,7 +601,7 @@ def build_research_doc_batch_ops(
                 metric_runs.append(_run("  ·  "))
             metric_runs.append(_run(metric, bold=True, text_color=HL_MINT_FG, background_color=HL_MINT_BG))
         if prof and prof.experience:
-            metric_runs.append(_run(f" — {_strip_backticks_and_normalize(prof.experience, proj_links)}"))
+            metric_runs.append(_run(f" ({_strip_backticks_and_normalize(prof.experience, proj_links)})"))
         else:
             metric_runs.append(_run(" "))
         ops.append(_bullet(metric_runs))
@@ -660,58 +660,58 @@ def render_research_markdown(
         f"| **Candidate** | {candidate_cell} |",
         f"| **Links & Contact** | {links_cell} |",
         "",
-        f"## 1. Why {name}'s Wedge Stands Out",
+        f"## 1. Summary ({name})",
         "",
         research.company_stand,
         "",
-        "## 2. Live Product & Momentum Signals Studied",
+        "## 2. Open Gaps & Live Signals",
         "",
     ]
 
     if research.realtime_signals:
         lines += [f"- {item}" for item in research.realtime_signals]
     else:
-        lines.append(f"- Reviewed {name}'s live product workflows and technical surface on {domain}.")
+        lines.append(f"- Reviewed {name}'s public docs and repository surface on {domain}.")
     if intel and intel.github_owner:
         lines.append(
-            f"- **Open-Source / GitHub Footprint:** [github.com/{intel.github_owner}](https://github.com/{intel.github_owner})"
+            f"- **GitHub:** [github.com/{intel.github_owner}](https://github.com/{intel.github_owner})"
         )
     lines.append("")
 
-    lines += ["## 3. Observed Stack & System Architecture", ""]
+    lines += ["## 3. Stack & Architecture", ""]
     if research.stack_and_architecture:
         lines += [f"- {s}" for s in research.stack_and_architecture]
     else:
-        lines.append("- Modern web, API, and AI/data application stack inferred from live product workflows.")
+        lines.append("- Web, API, and data stack inferred from public product pages.")
     lines.append("")
 
     lines += [
         "## 4. High-Leverage Engineering Bottlenecks & Edge Cases",
         "",
-        f"While studying {name}'s product and workflows, here are the sharpest engineering edges where an incoming engineer can take ownership immediately:",
+        f"After reading {name}'s docs and public repos, these are the concrete edge cases an incoming engineer can fix first:",
         "",
     ]
     for idx, flaw in enumerate(research.flaws_and_gaps, 1):
         lines.append(f"{idx}. {flaw}")
     lines.append("")
 
-    lines += [f"## 5. Proposed 30-Day Contribution Plan ({track})", ""]
+    lines += [f"## 5. First 30 Days ({track})", ""]
     for item in research.contribution_plan:
         lines.append(f"- {item}")
     lines.append("")
 
-    lines += ["## 6. Technical Questions to Discuss", ""]
+    lines += ["## 6. Questions", ""]
     for idx, q in enumerate(research.call_questions, 1):
         lines.append(f"{idx}. {q}")
     lines.append("")
 
-    lines += ["## 7. Relevant Systems Built & Shipped", ""]
+    lines += ["## 7. Shipped Work", ""]
     if prof and prof.shipped_systems:
         for sys_item in prof.shipped_systems:
             url_md = f" ([{_pretty_url_label(sys_item.url)}]({sys_item.url}))" if sys_item.url else ""
             lines.append(f"- **{sys_item.name}**{url_md}: {sys_item.summary}")
     if prof and prof.proof_metrics:
-        lines.append(f"- **Proof Highlights:** {' · '.join(prof.proof_metrics)}")
+        lines.append(f"- **Prior work:** {' · '.join(prof.proof_metrics)}")
     lines.append("")
     return "\n".join(lines)
 

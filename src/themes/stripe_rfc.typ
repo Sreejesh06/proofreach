@@ -1,4 +1,4 @@
-// Theme 1: stripe_rfc.typ — Precision Engineering RFC Layout
+// Theme 1: stripe_rfc.typ - Engineering RFC Layout
 // Security Contract: Reads ALL dynamic input strictly via `json(bytes(sys.inputs.payload))`.
 // Zero string interpolation, zero `#eval()`, protocol-allowlisted `#link()`, Typst 0.15+ clean.
 
@@ -111,7 +111,7 @@
 #let github-url = str-val(data, "github_url", fallback: "")
 #let date-str = str-val(data, "date_str", fallback: "2026")
 
-#let doc-title = str-val(data, "doc_title", fallback: company-name + " — Engineering Architecture Notes & Proposal")
+#let doc-title = str-val(data, "doc_title", fallback: company-name + " - Engineering Note")
 #let doc-subtitle = str-val(data, "doc_subtitle", fallback: role-track)
 
 #let author-name = str-val(data, "author_name", fallback: "Engineering Candidate")
@@ -120,7 +120,7 @@
 #let author-stack = str-val(data, "author_stack", fallback: "")
 #let author-links = arr-val(data, "author_links")
 
-#let company-stand = str-val(data, "company_stand", fallback: "Technical architecture and workflow notes prepared from live public product and repository signals.")
+#let company-stand = str-val(data, "company_stand", fallback: "Notes from public product docs, changelogs, and repositories.")
 #let signals = arr-val(data, "realtime_signals")
 #let stack-items = arr-val(data, "stack_and_architecture")
 #let bottlenecks = arr-val(data, "flaws_and_gaps")
@@ -145,7 +145,7 @@
       columns: (1fr, auto),
       align: (left + horizon, right + horizon),
       text(font: font-mono, size: 7pt, fill: c-muted)[
-        RFC ARCHITECTURE NOTE · #company-name #if domain != "" and lower(company-name) != lower(domain) [· #domain] · #author-name
+        ENGINEERING NOTE · #company-name #if domain != "" and lower(company-name) != lower(domain) [· #domain] · #author-name
       ],
       text(font: font-mono, size: 7pt, fill: c-muted)[
         Page #counter(page).display("1 / 1", both: true)
@@ -201,7 +201,7 @@
   columns: (1fr, auto),
   align: (left + horizon, right + horizon),
   text(font: font-mono, size: 7.3pt, weight: "bold", fill: c-cobalt, tracking: 0.5pt)[
-    ENGINEERING RFC & TEARDOWN NOTE
+    ENGINEERING NOTE
   ],
   pill(upper(mode), bg: c-cobalt-bg, fg: c-cobalt-dark, bd: c-cobalt-bd),
 )
@@ -219,28 +219,28 @@
   stroke: 0.5pt + c-border,
   inset: (x: 6.5pt, y: 4pt),
   fill: (col, row) => if col == 0 or col == 2 { c-surface } else { white },
-  text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-muted)[TARGET],
+  text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-muted)[COMPANY],
   [
     #strong(text(fill: c-ink)[#company-name])
     #if domain != "" [ · #safe-link(company-url, text(font: font-mono, size: 7.5pt, fill: if is-http-url(company-url) { c-cobalt-dark } else { c-muted })[#domain])]
     #if company-size != "" [ · #text(size: 8pt, fill: c-muted)[#company-size]]
   ],
-  text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-muted)[PREPARED FOR],
+  text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-muted)[FOR],
   [#text(weight: "medium", fill: c-ink)[#founder-name]],
 
-  text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-muted)[AUTHOR],
+  text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-muted)[FROM],
   [
     #strong(text(fill: c-ink)[#author-name])
     #if author-email != "" [ · #text(font: font-mono, size: 7.4pt, fill: c-muted)[#author-email]]
   ],
-  text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-muted)[TRACK / DATE],
+  text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-muted)[ROLE / DATE],
   [
     #if open-role != "" [#safe-link(open-role-url, text(weight: "medium", fill: if is-http-url(open-role-url) { c-cobalt-dark } else { c-ink })[#open-role])] else [#text(weight: "medium", fill: c-ink)[#role-track]]
     #text(fill: c-muted)[ · #date-str]
   ],
   ..(if author-headline != "" or clean-links.len() > 0 or github-owner != "" {
     (
-      text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-muted)[CREDENTIALS],
+      text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-muted)[LINKS],
       table.cell(colspan: 3)[
         #if author-headline != "" [#text(size: 8.3pt, fill: c-body)[#author-headline]]
         #for (i, lnk) in clean-links.enumerate() [
@@ -249,14 +249,14 @@
         ]
         #if github-owner != "" [
           #if author-headline != "" or clean-links.len() > 0 [ · ]
-          Target GH: #safe-link(github-url, text(font: font-mono, size: 7.4pt, fill: if is-http-url(github-url) { c-cobalt-dark } else { c-muted })[github.com/#github-owner])
+          GitHub: #safe-link(github-url, text(font: font-mono, size: 7.4pt, fill: if is-http-url(github-url) { c-cobalt-dark } else { c-muted })[github.com/#github-owner])
         ]
       ],
     )
   } else { () }),
 )
 
-// ── Left-Bordered Cobalt Executive Summary Callout ─────────────────────────
+// ── Left-Bordered Cobalt Summary Callout ───────────────────────────────────
 #v(4pt)
 #block(
   width: 100%,
@@ -268,25 +268,25 @@
   #let first-plan = if plan-items.len() > 0 {
     parse-plan-item(plan-items.at(0), 0)
   } else {
-    (phase: "Week 1–2", detail: "Ship targeted fixes and instrumentation across high-priority product workflows.")
+    (phase: "Week 1–2", detail: "Ship scoped fixes and tests across priority product workflows.")
   }
-  #text(font: font-mono, size: 7.2pt, weight: "bold", fill: c-cobalt-dark)[EXECUTIVE TRIAGE SUMMARY]
+  #text(font: font-mono, size: 7.2pt, weight: "bold", fill: c-cobalt-dark)[SUMMARY]
   #h(5pt)
   #pill(first-plan.phase, bg: c-emerald-bg, fg: c-emerald-dark, bd: c-emerald-bd)
   #if pr-url != "" [
     #h(4pt)
-    #safe-link(pr-url, pill("VERIFIED PR LINKED", bg: white, fg: c-cobalt-dark, bd: c-cobalt-bd))
+    #safe-link(pr-url, pill("PR LINKED", bg: white, fg: c-cobalt-dark, bd: c-cobalt-bd))
   ]
   #v(2.5pt)
   #text(size: 8.8pt, fill: c-ink)[#first-plan.detail]
   #if human-note != "" [
     #v(2pt)
-    #text(size: 8.3pt, fill: c-cobalt-dark)[#strong[Direct Product Observation:] #human-note]
+    #text(size: 8.3pt, fill: c-cobalt-dark)[#strong[Note from testing:] #human-note]
   ]
 ]
 
-// ── 01. Architectural Thesis & Live Signals ────────────────────────────────
-#rfc-section("01", "Product Wedge & Live Technical Signals")
+// ── 01. Context & Live Signals ─────────────────────────────────────────────
+#rfc-section("01", "Open Gaps & Live Signals")
 #text(fill: c-body)[#company-stand]
 
 #if signals.len() > 0 [
@@ -305,9 +305,9 @@
   ]
 ]
 
-// ── 02. Observed Stack & System Surface ────────────────────────────────────
+// ── 02. Stack & Architecture ───────────────────────────────────────────────
 #if stack-items.len() > 0 or author-stack != "" [
-  #rfc-section("02", "Observed Stack & System Architecture")
+  #rfc-section("02", "Stack & Architecture")
   #if stack-items.len() > 0 [
     #for st in stack-items [
       #let s = if st == none { "" } else { str(st).trim() }
@@ -322,13 +322,13 @@
       ]
     ]
   ] else [
-    #text(size: 9pt)[Aligned stack focus: #author-stack]
+    #text(size: 9pt)[Stack overlap: #author-stack]
   ]
 ]
 
-// ── 03. Engineering Bottleneck Hypotheses ──────────────────────────────────
+// ── 03. Edge Cases & Failure Modes ─────────────────────────────────────────
 #if bottlenecks.len() > 0 [
-  #rfc-section("03", "High-Leverage Bottleneck Hypotheses & Edge Cases")
+  #rfc-section("03", "Edge Cases & Concrete Issues")
   #for (idx, item) in bottlenecks.enumerate() [
     #let b = if item == none { "" } else { str(item).trim() }
     #if b != "" [
@@ -341,10 +341,10 @@
         spacing: 4pt,
       )[
         #grid(
-          columns: (78pt, 1fr),
+          columns: (64pt, 1fr),
           column-gutter: 6pt,
           align: (left + top, left + top),
-          pill("BOTTLENECK " + str(idx + 1), bg: c-amber-bg, fg: c-amber-dark, bd: c-amber-bd),
+          pill("ISSUE " + str(idx + 1), bg: c-amber-bg, fg: c-amber-dark, bd: c-amber-bd),
           text(size: 8.8pt, fill: c-ink)[#b],
         )
       ]
@@ -352,9 +352,9 @@
   ]
 ]
 
-// ── 04. 30-Day Execution Milestones ────────────────────────────────────────
+// ── 04. First 30 Days ──────────────────────────────────────────────────────
 #if plan-items.len() > 0 [
-  #rfc-section("04", "Proposed Execution & Contribution Milestones")
+  #rfc-section("04", "First 30 Days")
   #for (idx, raw-it) in plan-items.enumerate() [
     #let p = parse-plan-item(raw-it, idx)
     #if p.detail != "" [
@@ -371,15 +371,15 @@
   ]
 ]
 
-// ── 05. Verified Shipped Systems & Proof Metrics ───────────────────────────
+// ── 05. Shipped Work ───────────────────────────────────────────────────────
 #if systems.len() > 0 or metrics.len() > 0 [
-  #rfc-section("05", "Verified Shipped Systems & Proof of Work")
+  #rfc-section("05", "Shipped Work")
   #if metrics.len() > 0 [
     #block(spacing: 4pt)[
       #for m in metrics [
         #let ms = if m == none { "" } else { str(m).trim() }
         #if ms != "" [
-          #pill("✓ " + ms, bg: c-emerald-bg, fg: c-emerald-dark, bd: c-emerald-bd)
+          #pill(ms, bg: c-emerald-bg, fg: c-emerald-dark, bd: c-emerald-bd)
           #h(4pt)
         ]
       ]
@@ -414,9 +414,9 @@
   ]
 ]
 
-// ── 06. Technical Discussion Questions ─────────────────────────────────────
+// ── 06. Questions ──────────────────────────────────────────────────────────
 #if questions.len() > 0 [
-  #rfc-section("06", "Technical Questions for a 15-Minute Architecture Sync")
+  #rfc-section("06", "Questions")
   #for (idx, q) in questions.enumerate() [
     #let qs = if q == none { "" } else { str(q).trim() }
     #if qs != "" [

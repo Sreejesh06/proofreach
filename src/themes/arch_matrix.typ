@@ -1,5 +1,5 @@
-// Theme 4: arch_matrix.typ — 2-Column Executive Header + Bottleneck-to-Proof Matrix
-// Ideal for `--mode freelance-audit`, `--mode hackathon-sponsor`, and fast CTO triage.
+// Theme 4: arch_matrix.typ - 2-Column Header + Issue-to-Work Matrix
+// Built for `--mode freelance-audit`, `--mode hackathon-sponsor`, and fast founder review.
 // Security Contract: Reads ALL dynamic input strictly via `json(bytes(sys.inputs.payload))`.
 // Zero string interpolation, zero `#eval()`, protocol-allowlisted `#link()`, Typst 0.15+ clean.
 
@@ -101,23 +101,23 @@
 #let company-name = str-val(data, "company_name", fallback: "Target Startup")
 #let domain = str-val(data, "domain", fallback: "")
 #let company-url = str-val(data, "company_url", fallback: "")
-#let founder-name = str-val(data, "founder_name", fallback: company-name + " Leadership")
-#let role-track = str-val(data, "target_role_track", fallback: "Engineering Audit & Execution")
+#let founder-name = str-val(data, "founder_name", fallback: company-name + " Engineering")
+#let role-track = str-val(data, "target_role_track", fallback: "Software Engineering")
 #let company-size = str-val(data, "company_size", fallback: "")
 #let github-owner = str-val(data, "github_owner", fallback: "")
 #let github-url = str-val(data, "github_url", fallback: "")
 #let date-str = str-val(data, "date_str", fallback: "2026")
 
-#let doc-title = str-val(data, "doc_title", fallback: company-name + " — Bottleneck Audit & Proof Matrix")
+#let doc-title = str-val(data, "doc_title", fallback: company-name + " - Engineering Note")
 #let doc-subtitle = str-val(data, "doc_subtitle", fallback: role-track)
 
-#let author-name = str-val(data, "author_name", fallback: "Engineering Partner")
+#let author-name = str-val(data, "author_name", fallback: "Candidate")
 #let author-email = str-val(data, "author_email", fallback: "")
 #let author-headline = str-val(data, "author_headline", fallback: "")
 #let author-stack = str-val(data, "author_stack", fallback: "")
 #let author-links = arr-val(data, "author_links")
 
-#let company-stand = str-val(data, "company_stand", fallback: "Executive architecture audit mapping observed technical bottlenecks directly to shipped engineering proof and scoped deliverables.")
+#let company-stand = str-val(data, "company_stand", fallback: "Maps open product and repository issues to a 30-day plan and relevant shipped work.")
 #let signals = arr-val(data, "realtime_signals")
 #let stack-items = arr-val(data, "stack_and_architecture")
 #let bottlenecks = arr-val(data, "flaws_and_gaps")
@@ -141,7 +141,7 @@
     grid(
       columns: (1fr, auto),
       text(font: font-mono, size: 7pt, fill: c-muted)[
-        ARCHITECTURE AUDIT MATRIX · #company-name #if domain != "" and lower(company-name) != lower(domain) [· #domain] · #author-name · #date-str
+        ENGINEERING NOTE · #company-name #if domain != "" and lower(company-name) != lower(domain) [· #domain] · #author-name · #date-str
       ],
       text(font: font-mono, size: 7pt, fill: c-muted)[
         #counter(page).display("1 / 1", both: true)
@@ -170,7 +170,7 @@
   ]
 }
 
-// ── Obsidian Executive Masthead Banner ─────────────────────────────────────
+// ── Obsidian Masthead Banner ───────────────────────────────────────────────
 #block(
   width: 100%,
   fill: c-obsidian,
@@ -181,7 +181,7 @@
     columns: (1fr, auto),
     align: (left + horizon, right + horizon),
     text(font: font-mono, size: 7.2pt, weight: "bold", fill: c-cobalt-light, tracking: 0.6pt)[
-      EXECUTIVE ARCHITECTURE MATRIX · #upper(mode)
+      ENGINEERING NOTE · #upper(mode)
     ],
     text(font: font-mono, size: 7.2pt, fill: rgb("#A1A1AA"))[#date-str],
   )
@@ -201,7 +201,7 @@
           stroke: 0.5pt + rgb("#3F3F46"),
           radius: 3pt,
           inset: (x: 5.5pt, y: 2pt),
-          text(font: font-mono, size: 7pt, weight: "bold", fill: c-emerald-light)[✓ #ms],
+          text(font: font-mono, size: 7pt, weight: "bold", fill: c-emerald-light)[#ms],
         )
         #h(4pt)
       ]
@@ -210,7 +210,7 @@
 ]
 #v(6pt)
 
-// ── Structured 2-Column Executive Header Cards ─────────────────────────────
+// ── Structured 2-Column Header Cards ───────────────────────────────────────
 #grid(
   columns: (1fr, 1fr),
   column-gutter: 8pt,
@@ -221,7 +221,7 @@
     radius: 4pt,
     inset: (x: 9pt, y: 7pt),
   )[
-    #text(font: font-mono, size: 7.2pt, weight: "bold", fill: c-cobalt)[TARGET BRIEF]
+    #text(font: font-mono, size: 7.2pt, weight: "bold", fill: c-cobalt)[COMPANY]
     #v(3pt)
     #strong(text(fill: c-obsidian)[#company-name])
     #if domain != "" [ · #safe-link(company-url, text(font: font-mono, size: 7.6pt, fill: c-cobalt)[#domain])]
@@ -240,7 +240,7 @@
     radius: 4pt,
     inset: (x: 9pt, y: 7pt),
   )[
-    #text(font: font-mono, size: 7.2pt, weight: "bold", fill: c-emerald)[AUTHOR & PROVENANCE]
+    #text(font: font-mono, size: 7.2pt, weight: "bold", fill: c-emerald)[AUTHOR]
     #v(3pt)
     #strong(text(fill: c-obsidian)[#author-name])
     #if author-email != "" [ · #text(font: font-mono, size: 7.5pt, fill: c-muted)[#author-email]]
@@ -258,7 +258,7 @@
   ],
 )
 
-// ── Thesis + Optional Human Note / PR Banner ───────────────────────────────
+// ── Summary + Optional Note / PR Banner ────────────────────────────────────
 #v(5pt)
 #block(
   width: 100%,
@@ -267,23 +267,25 @@
   radius: (right: 3.5pt),
   inset: (x: 9pt, y: 6pt),
 )[
+  #text(font: font-mono, size: 7.2pt, weight: "bold", fill: c-cobalt)[SUMMARY]
+  #v(2pt)
   #text(size: 8.9pt, fill: c-obsidian)[#company-stand]
   #if human-note != "" [
     #v(2.5pt)
-    #text(font: font-mono, size: 7.3pt, weight: "bold", fill: c-cobalt)[FIELD OBSERVATION: ]
+    #text(font: font-mono, size: 7.3pt, weight: "bold", fill: c-cobalt)[NOTE: ]
     #text(size: 8.5pt, fill: c-body)[#human-note]
   ]
   #if pr-url != "" [
     #v(2.5pt)
-    #text(font: font-mono, size: 7.3pt, weight: "bold", fill: c-emerald)[LINKED PR: ]
+    #text(font: font-mono, size: 7.3pt, weight: "bold", fill: c-emerald)[PULL REQUEST: ]
     #safe-link(pr-url, text(font: font-mono, size: 7.6pt, fill: c-cobalt)[#pr-url])
   ]
 ]
 
-// ── Centerpiece: Bottleneck-to-Shipped-Proof Mapping Matrix ────────────────
+// ── Centerpiece: Open Gaps -> First 30 Days -> Shipped Work Matrix ─────────
 #let row-count = calc.max(bottlenecks.len(), calc.max(plan-items.len(), systems.len()))
 #if row-count > 0 [
-  #matrix-heading("Bottleneck -> Execution Wedge -> Shipped Proof Matrix")
+  #matrix-heading("Open Gaps, First 30 Days & Shipped Work")
   #table(
     columns: (22pt, 1.15fr, 1.15fr, 1fr),
     stroke: 0.5pt + c-border,
@@ -292,21 +294,21 @@
     align: (center + top, left + top, left + top, left + top),
     table.header(
       text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-obsidian)[\#],
-      text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-amber)[OBSERVED BOTTLENECK / EDGE],
-      text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-cobalt)[PROPOSED EXECUTION WEDGE],
-      text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-emerald)[MATCHED SHIPPED PROOF],
+      text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-amber)[OPEN GAP / ISSUE],
+      text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-cobalt)[FIRST 30 DAYS],
+      text(font: font-mono, size: 7.1pt, weight: "bold", fill: c-emerald)[SHIPPED WORK],
     ),
     ..for idx in range(row-count) {
       let b-text = if idx < bottlenecks.len() and bottlenecks.at(idx) != none {
         str(bottlenecks.at(idx)).trim()
       } else {
-        "System reliability & developer velocity surface."
+        "Core product and SDK reliability."
       }
       let plan-cell = if idx < plan-items.len() {
         let p = parse-plan-item(plan-items.at(idx), idx)
         [#strong[#p.phase:] #p.detail]
       } else {
-        [Scoped verification & production rollout.]
+        [Scoped fix, tests, and rollout.]
       }
       let sys-cell = if idx < systems.len() {
         let s = parse-system-item(systems.at(idx))
@@ -316,11 +318,11 @@
       } else if metrics.len() > 0 or author-stack != "" {
         let m-joined = metrics.filter(m => m != none and str(m).trim() != "").map(m => str(m).trim()).join(" · ")
         [
-          #if m-joined != "" [#strong[Verified Proof:] #text(size: 8.2pt)[#m-joined]]
+          #if m-joined != "" [#strong[Prior work:] #text(size: 8.2pt)[#m-joined]]
           #if author-stack != "" [#if m-joined != "" [ · ]#text(size: 8.1pt, fill: c-muted)[Stack: #author-stack]]
         ]
       } else {
-        [#text(size: 8.2pt)[Verified engineering execution]]
+        [#text(size: 8.2pt)[Prior production systems]]
       }
       (
         text(font: font-mono, size: 7.4pt, weight: "bold", fill: c-muted)[0#(idx + 1)],
@@ -332,7 +334,7 @@
   )
 ]
 
-// ── 2-Column Bottom Grid: Live Signals + Stack vs Scoping Questions ────────
+// ── 2-Column Bottom Grid: Live Signals + Stack vs Questions ────────────────
 #if signals.len() > 0 or stack-items.len() > 0 or questions.len() > 0 [
   #v(4pt)
   #grid(
@@ -340,7 +342,7 @@
     column-gutter: 10pt,
     [
       #if signals.len() > 0 [
-        #matrix-heading("Live Signals & Stack Studied")
+        #matrix-heading("Open Gaps & Live Signals")
         #for sig in signals [
           #let s = if sig == none { "" } else { str(sig).trim() }
           #if s != "" [
@@ -366,7 +368,7 @@
     ],
     [
       #if questions.len() > 0 [
-        #matrix-heading("15-Minute Scoping & Architecture Questions")
+        #matrix-heading("Questions")
         #for (idx, q) in questions.enumerate() [
           #let qs = if q == none { "" } else { str(q).trim() }
           #if qs != "" [

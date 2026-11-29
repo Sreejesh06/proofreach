@@ -1,5 +1,5 @@
-// Theme 3: academic_systems.typ — Classic Systems-Paper Technical Note
-// Ideal for ML/Data Science, research-heavy AI startups, and `--mode oss-first-pr`.
+// Theme 3: academic_systems.typ - Systems-Paper Engineering Note
+// Built for ML/Data Systems, research-heavy AI teams, and `--mode oss-first-pr`.
 // Security Contract: Reads ALL dynamic input strictly via `json(bytes(sys.inputs.payload))`.
 // Zero string interpolation, zero `#eval()`, protocol-allowlisted `#link()`, Typst 0.15+ clean.
 
@@ -94,13 +94,13 @@
 #let company-name = str-val(data, "company_name", fallback: "Target Organization")
 #let domain = str-val(data, "domain", fallback: "")
 #let company-url = str-val(data, "company_url", fallback: "")
-#let founder-name = str-val(data, "founder_name", fallback: company-name + " Maintainers & Engineering")
+#let founder-name = str-val(data, "founder_name", fallback: company-name + " Engineering")
 #let role-track = str-val(data, "target_role_track", fallback: "Systems & ML Engineering")
 #let github-owner = str-val(data, "github_owner", fallback: "")
 #let github-url = str-val(data, "github_url", fallback: "")
 #let date-str = str-val(data, "date_str", fallback: "2026")
 
-#let doc-title = str-val(data, "doc_title", fallback: company-name + ": Architectural Analysis & Contribution Proposal")
+#let doc-title = str-val(data, "doc_title", fallback: company-name + ": Systems & Engineering Note")
 #let doc-subtitle = str-val(data, "doc_subtitle", fallback: role-track)
 
 #let author-name = str-val(data, "author_name", fallback: "Engineering Contributor")
@@ -109,7 +109,7 @@
 #let author-stack = str-val(data, "author_stack", fallback: "")
 #let author-links = arr-val(data, "author_links")
 
-#let company-stand = str-val(data, "company_stand", fallback: "This technical note examines the target system's architecture, live repository signals, and concrete engineering contribution opportunities.")
+#let company-stand = str-val(data, "company_stand", fallback: "Notes on system architecture, open repository issues, and a 30-day implementation plan.")
 #let signals = arr-val(data, "realtime_signals")
 #let stack-items = arr-val(data, "stack_and_architecture")
 #let bottlenecks = arr-val(data, "flaws_and_gaps")
@@ -130,7 +130,7 @@
     if counter(page).get().first() > 1 [
       #grid(
         columns: (1fr, auto),
-        text(font: font-sans, size: 7.5pt, fill: c-muted)[#company-name — Systems Architecture & Contribution Note],
+        text(font: font-sans, size: 7.5pt, fill: c-muted)[#company-name · Engineering Note],
         text(font: font-mono, size: 7.5pt, fill: c-muted)[#author-name],
       )
       #v(2pt)
@@ -140,7 +140,7 @@
   footer: context {
     align(center)[
       #text(font: font-serif, size: 8.5pt, fill: c-muted)[
-        — #counter(page).display("1 of 1", both: true) —
+        Page #counter(page).display("1 of 1", both: true)
       ]
     ]
   },
@@ -204,7 +204,7 @@
 #v(6pt)
 #line(length: 100%, stroke: 0.5pt + c-ink)
 
-// ── Indented Scholarly Abstract & PR Provenance ────────────────────────────
+// ── Indented Summary Box & PR Link ─────────────────────────────────────────
 #v(6pt)
 #pad(x: 16pt)[
   #block(
@@ -214,24 +214,24 @@
     inset: (x: 10pt, y: 7pt),
   )[
     #set par(justify: true, leading: 0.54em)
-    #text(font: font-sans, size: 8.2pt, weight: "bold", fill: c-ink)[ABSTRACT — ]
+    #text(font: font-sans, size: 8.2pt, weight: "bold", fill: c-ink)[SUMMARY. ]
     #text(size: 9.3pt)[#company-stand]
     #if human-note != "" [
       #v(3pt)
-      #text(font: font-sans, size: 8pt, weight: "bold", fill: c-emerald)[Empirical Note: ]
+      #text(font: font-sans, size: 8pt, weight: "bold", fill: c-emerald)[Notes from testing: ]
       #text(size: 9pt, style: "italic")[#human-note]
     ]
     #if pr-url != "" [
       #v(3pt)
-      #text(font: font-sans, size: 8pt, weight: "bold", fill: c-cobalt)[Submitted Pull Request Anchor: ]
+      #text(font: font-sans, size: 8pt, weight: "bold", fill: c-cobalt)[Pull request: ]
       #safe-link(pr-url, text(font: font-mono, size: 7.8pt, fill: c-cobalt)[#pr-url])
     ]
   ]
 ]
 
-// ── §1. Live Repository & Product Telemetry ────────────────────────────────
+// ── §1. Open Gaps & Live Signals ───────────────────────────────────────────
 #if signals.len() > 0 [
-  #paper-section("1", "Observed Repository & Product Signals")
+  #paper-section("1", "Open Gaps & Live Signals")
   #for (idx, sig) in signals.enumerate() [
     #let s = if sig == none { "" } else { str(sig).trim() }
     #if s != "" [
@@ -246,9 +246,9 @@
   ]
 ]
 
-// ── §2. System Stack & Runtime Surface ─────────────────────────────────────
+// ── §2. Stack & Runtime ────────────────────────────────────────────────────
 #if stack-items.len() > 0 or author-stack != "" [
-  #paper-section("2", "System Architecture & Runtime Surface")
+  #paper-section("2", "Stack & Architecture")
   #if stack-items.len() > 0 [
     #for st in stack-items [
       #let s = if st == none { "" } else { str(st).trim() }
@@ -267,23 +267,23 @@
   ]
 ]
 
-// ── §3. Bottleneck Hypotheses & Failure Modes ──────────────────────────────
+// ── §3. Edge Cases & Failure Modes ─────────────────────────────────────────
 #if bottlenecks.len() > 0 [
-  #paper-section("3", "Bottleneck Hypotheses & Edge-Case Analysis")
+  #paper-section("3", "Edge Cases & Concrete Issues")
   #for (idx, item) in bottlenecks.enumerate() [
     #let b = if item == none { "" } else { str(item).trim() }
     #if b != "" [
       #block(spacing: 5pt)[
-        #text(font: font-sans, size: 8.4pt, weight: "bold", fill: c-ink)[Hypothesis H#(idx + 1). ]
+        #text(font: font-sans, size: 8.4pt, weight: "bold", fill: c-ink)[Issue #(idx + 1). ]
         #text(size: 9.5pt)[#b]
       ]
     ]
   ]
 ]
 
-// ── §4. Booktabs Execution Schedule ────────────────────────────────────────
+// ── §4. First 30 Days ──────────────────────────────────────────────────────
 #if plan-items.len() > 0 [
-  #paper-section("4", "Proposed Implementation & Verification Schedule")
+  #paper-section("4", "First 30 Days")
   #table(
     columns: (88pt, 1fr),
     stroke: (x, y) => (
@@ -295,8 +295,8 @@
     inset: (x: 6pt, y: 5pt),
     align: (left + top, left + top),
     table.header(
-      text(font: font-sans, size: 8pt, weight: "bold", fill: c-ink)[Milestone],
-      text(font: font-sans, size: 8pt, weight: "bold", fill: c-ink)[Technical Deliverable & Verification Scope],
+      text(font: font-sans, size: 8pt, weight: "bold", fill: c-ink)[Timeline],
+      text(font: font-sans, size: 8pt, weight: "bold", fill: c-ink)[Planned Work & Tests],
     ),
     ..for (idx, raw-it) in plan-items.enumerate() {
       let p = parse-plan-item(raw-it, idx)
@@ -310,12 +310,12 @@
   )
 ]
 
-// ── §5. Prior Shipped Systems & Empirical Track Record ─────────────────────
+// ── §5. Shipped Work ───────────────────────────────────────────────────────
 #if systems.len() > 0 or metrics.len() > 0 [
-  #paper-section("5", "Prior Shipped Systems & Empirical Provenance")
+  #paper-section("5", "Shipped Work")
   #if metrics.len() > 0 [
     #block(spacing: 5pt)[
-      #text(font: font-sans, size: 8.2pt, weight: "bold", fill: c-emerald)[Verified Track Record: ]
+      #text(font: font-sans, size: 8.2pt, weight: "bold", fill: c-emerald)[Prior work: ]
       #for (i, m) in metrics.enumerate() [
         #let ms = if m == none { "" } else { str(m).trim() }
         #if ms != "" [
@@ -328,18 +328,14 @@
   #for raw-sys in systems [
     #let sys-it = parse-system-item(raw-sys)
     #block(spacing: 4.5pt)[
-      #strong[#sys-it.name]
-      #if sys-it.url != "" [
-        #h(3pt) (#safe-link(sys-it.url, text(font: font-mono, size: 7.6pt, fill: c-cobalt)[#sys-it.url]))
-      ]
-      #if sys-it.summary != "" [: #text(size: 9.4pt)[#sys-it.summary]]
+      #strong[#sys-it.name];#if sys-it.url != "" [ (#safe-link(sys-it.url, text(font: font-mono, size: 7.6pt, fill: c-cobalt)[#sys-it.url]))];#if sys-it.summary != "" [: #text(size: 9.4pt)[#sys-it.summary]]
     ]
   ]
 ]
 
-// ── §6. Open Technical Questions ───────────────────────────────────────────
+// ── §6. Questions ──────────────────────────────────────────────────────────
 #if questions.len() > 0 [
-  #paper-section("6", "Open Questions for Maintainer / Founder Review")
+  #paper-section("6", "Questions")
   #for (idx, q) in questions.enumerate() [
     #let qs = if q == none { "" } else { str(q).trim() }
     #if qs != "" [

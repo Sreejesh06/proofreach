@@ -1,4 +1,4 @@
-// Theme 2: linear_minimal.typ — Swiss / Linear Monochrome Engineering Memo
+// Theme 2: linear_minimal.typ - Swiss Monochrome Engineering Note
 // Security Contract: Reads ALL dynamic input strictly via `json(bytes(sys.inputs.payload))`.
 // Zero string interpolation, zero `#eval()`, protocol-allowlisted `#link()`, Typst 0.15+ clean.
 
@@ -102,7 +102,7 @@
 #let github-url = str-val(data, "github_url", fallback: "")
 #let date-str = str-val(data, "date_str", fallback: "2026")
 
-#let doc-title = str-val(data, "doc_title", fallback: company-name + " — Engineering Memo")
+#let doc-title = str-val(data, "doc_title", fallback: company-name + " - Engineering Note")
 #let doc-subtitle = str-val(data, "doc_subtitle", fallback: role-track)
 
 #let author-name = str-val(data, "author_name", fallback: "Engineering Candidate")
@@ -111,7 +111,7 @@
 #let author-stack = str-val(data, "author_stack", fallback: "")
 #let author-links = arr-val(data, "author_links")
 
-#let company-stand = str-val(data, "company_stand", fallback: "Technical memo distilled from live product surfaces and public engineering signals.")
+#let company-stand = str-val(data, "company_stand", fallback: "Notes from public product pages, docs, and repositories.")
 #let signals = arr-val(data, "realtime_signals")
 #let stack-items = arr-val(data, "stack_and_architecture")
 #let bottlenecks = arr-val(data, "flaws_and_gaps")
@@ -134,7 +134,7 @@
       columns: (1fr, auto),
       align: (left + horizon, right + horizon),
       text(font: font-mono, size: 7pt, fill: c-muted)[
-        #company-name #if domain != "" and lower(company-name) != lower(domain) [· #domain] — prepared by #author-name
+        #company-name #if domain != "" and lower(company-name) != lower(domain) [· #domain] · #author-name
       ],
       text(font: font-mono, size: 7pt, fill: c-muted)[
         #counter(page).display("01 / 01", both: true)
@@ -165,7 +165,7 @@
 
 // ── Minimalist Swiss Masthead ──────────────────────────────────────────────
 #text(font: font-mono, size: 7.4pt, fill: c-muted, tracking: 0.8pt)[
-  TECHNICAL MEMORANDUM · #upper(mode)
+  ENGINEERING NOTE · #upper(mode)
 ]
 #v(4pt)
 #text(size: 17pt, weight: "bold", fill: c-obsidian, tracking: -0.35pt)[#doc-title]
@@ -175,7 +175,7 @@
 ]
 #v(10pt)
 
-// ── Monochrome Memo Header Strip ───────────────────────────────────────────
+// ── Monochrome Header Strip ────────────────────────────────────────────────
 #line(length: 100%, stroke: 0.5pt + c-hairline)
 #v(5pt)
 #grid(
@@ -192,9 +192,9 @@
     #text(size: 8.8pt, weight: "medium", fill: c-obsidian)[#author-name]
     #if author-email != "" [ · #text(font: font-mono, size: 7.6pt, fill: c-muted)[#author-email]]
   ],
-  text(font: font-mono, size: 7.2pt, fill: c-muted)[SURFACE],
+  text(font: font-mono, size: 7.2pt, fill: c-muted)[LINKS],
   [
-    #if domain != "" [#safe-link(company-url, text(font: font-mono, size: 8pt, fill: c-accent)[#domain])] else [—]
+    #if domain != "" [#safe-link(company-url, text(font: font-mono, size: 8pt, fill: c-accent)[#domain])] else [-]
     #if github-owner != "" [ · #safe-link(github-url, text(font: font-mono, size: 7.8pt, fill: c-secondary)[gh/#github-owner])]
   ],
 )
@@ -228,7 +228,7 @@
     stroke: (left: 1.8pt + c-obsidian),
     inset: (left: 9pt, right: 6pt, y: 5pt),
   )[
-    #text(font: font-mono, size: 7.2pt, fill: c-muted)[OBSERVATION NOTE — ]
+    #text(font: font-mono, size: 7.2pt, fill: c-muted)[NOTE · ]
     #text(size: 8.9pt, fill: c-obsidian)[#human-note]
   ]
 ]
@@ -251,8 +251,8 @@
   )
 }
 
-// ── 01 / THESIS & SIGNALS ──────────────────────────────────────────────────
-#swiss-rail("01", "CONTEXT & SIGNALS")[
+// ── 01 / SUMMARY & SIGNALS ─────────────────────────────────────────────────
+#swiss-rail("01", "SUMMARY & SIGNALS")[
   #text(fill: c-obsidian)[#company-stand]
   #if signals.len() > 0 [
     #v(5pt)
@@ -271,9 +271,9 @@
   ]
 ]
 
-// ── 02 / ARCHITECTURE ──────────────────────────────────────────────────────
+// ── 02 / STACK ─────────────────────────────────────────────────────────────
 #if stack-items.len() > 0 or author-stack != "" [
-  #swiss-rail("02", "SYSTEM STACK")[
+  #swiss-rail("02", "STACK")[
     #if stack-items.len() > 0 [
       #for st in stack-items [
         #let s = if st == none { "" } else { str(st).trim() }
@@ -288,14 +288,14 @@
         ]
       ]
     ] else [
-      #text(size: 9pt, fill: c-charcoal)[Core stack alignment: #author-stack]
+      #text(size: 9pt, fill: c-charcoal)[Stack overlap: #author-stack]
     ]
   ]
 ]
 
-// ── 03 / BOTTLENECKS ───────────────────────────────────────────────────────
+// ── 03 / OPEN GAPS ─────────────────────────────────────────────────────────
 #if bottlenecks.len() > 0 [
-  #swiss-rail("03", "OPPORTUNITIES")[
+  #swiss-rail("03", "OPEN GAPS")[
     #for (idx, item) in bottlenecks.enumerate() [
       #let b = if item == none { "" } else { str(item).trim() }
       #if b != "" [
@@ -311,9 +311,9 @@
   ]
 ]
 
-// ── 04 / EXECUTION PLAN ────────────────────────────────────────────────────
+// ── 04 / FIRST 30 DAYS ─────────────────────────────────────────────────────
 #if plan-items.len() > 0 [
-  #swiss-rail("04", "30-DAY PLAN")[
+  #swiss-rail("04", "FIRST 30 DAYS")[
     #for (idx, raw-it) in plan-items.enumerate() [
       #let p = parse-plan-item(raw-it, idx)
       #if p.detail != "" [
@@ -336,9 +336,9 @@
   ]
 ]
 
-// ── 05 / SHIPPED PROOF ─────────────────────────────────────────────────────
+// ── 05 / SHIPPED WORK ──────────────────────────────────────────────────────
 #if systems.len() > 0 or metrics.len() > 0 [
-  #swiss-rail("05", "SHIPPED PROOF")[
+  #swiss-rail("05", "SHIPPED WORK")[
     #if metrics.len() > 0 [
       #block(spacing: 5pt)[
         #for (i, m) in metrics.enumerate() [
@@ -358,15 +358,15 @@
           #h(4pt)
           #safe-link(sys-it.url, text(font: font-mono, size: 7.4pt, fill: if is-http-url(sys-it.url) { c-accent } else { c-muted })[#sys-it.url])
         ]
-        #if sys-it.summary != "" [ — #text(size: 8.9pt, fill: c-charcoal)[#sys-it.summary]]
+        #if sys-it.summary != "" [ · #text(size: 8.9pt, fill: c-charcoal)[#sys-it.summary]]
       ]
     ]
   ]
 ]
 
-// ── 06 / OPEN QUESTIONS ────────────────────────────────────────────────────
+// ── 06 / QUESTIONS ─────────────────────────────────────────────────────────
 #if questions.len() > 0 [
-  #swiss-rail("06", "DISCUSSION")[
+  #swiss-rail("06", "QUESTIONS")[
     #for (idx, q) in questions.enumerate() [
       #let qs = if q == none { "" } else { str(q).trim() }
       #if qs != "" [
