@@ -67,8 +67,8 @@ def test_zero_orphaned_legacy_dark_saas_tokens_in_brand_assets_and_demo_script()
         assert any(tok in lower for tok in ("#f0e9d8", "#12110f", "#141412", "#efe8d6")), name
 
     demo_script = (ROOT / "scripts" / "render_demo_video.py").read_text(encoding="utf-8").lower()
-    for legacy in ("#09090b", "#111113", "#2563eb", "#27272a", "'inter'", "'jetbrains mono'"):
-        assert legacy not in demo_script, f"Legacy token {legacy!r} leaked in scripts/render_demo_video.py"
+    for legacy in ("#09090b", "#111113", "#2563eb", "#27272a", "'inter'", "'jetbrains mono'", "/users/", ".gemini"):
+        assert legacy not in demo_script, f"Legacy or host-local token {legacy!r} leaked in scripts/render_demo_video.py"
     assert "atkinson hyperlegible next" in demo_script
     assert "atkinson hyperlegible mono" in demo_script
     assert "solve_cubic_bezier(0.22, 0.70, 0.20, 1.0" in demo_script

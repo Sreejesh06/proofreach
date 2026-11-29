@@ -326,9 +326,6 @@ def prepare_typst_sheets(themes_dir: Path | None) -> dict[str, str]:
     spec_themes = Path(__file__).resolve().parents[2] / "specs" / "themes"
     if spec_themes.is_dir():
         candidate_dirs.append(spec_themes)
-    hq_spec_themes = Path("/Users/sreejesh/.gemini/antigravity/scratch/proofreach-hq/specs/themes")
-    if hq_spec_themes.is_dir():
-        candidate_dirs.append(hq_spec_themes)
 
     for name in ("bauhaus_riso", "stripe_rfc", "linear_minimal"):
         src_typ: Path | None = None
@@ -1103,7 +1100,7 @@ def build_frame_svg(frame_idx: int, fps: int, sheets: dict[str, str]) -> str:
 def _discover_fonts_conf(explicit_conf: Path | None) -> str:
     if explicit_conf and explicit_conf.is_file():
         return str(explicit_conf)
-    prep_conf = Path("/Users/sreejesh/.gemini/antigravity/scratch/proofreach-hq/specs/tilo_assets_prep/fonts/fonts.conf")
+    prep_conf = Path(__file__).resolve().parents[2] / "specs" / "tilo_assets_prep" / "fonts" / "fonts.conf"
     if prep_conf.is_file():
         return str(prep_conf)
     return ""
