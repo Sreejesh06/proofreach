@@ -1,7 +1,7 @@
 [project]
 name = "proofreach"
-version = "1.0.0"
-description = "Proof-first startup internship outreach & CRM engine with styled Google Docs proposals, draft-only Gmail guardrails, Google Sheets tracker, and Streak CRM MCP."
+version = "0.2.0"
+description = "Proof-first startup engineering outreach & CRM engine with sandboxed Typst teardown PDFs, zero-CASA Gmail compose, Google Sheets tracker, and Streak CRM."
 requires-python = ">=3.10"
 
 [tool.pytest.ini_options]

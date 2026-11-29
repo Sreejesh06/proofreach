@@ -25,7 +25,37 @@ from src.gdocs_client import (
     restyle_existing_gdoc,
 )
 from src.intelligence.extractor import CompanyProfile
+from src.profile import Profile, ShippedSystem
 from src.research import CompanyResearch, LiveIntel
+
+
+def _sample_profile() -> Profile:
+    return Profile(
+        name="Jordan Builder",
+        email="jordan@builder.dev",
+        intro="a Systems CS undergrad",
+        role_pitch="a Full-Stack or AI Systems Engineering Intern.",
+        experience="Shipped Go, TypeScript, and Python fixes across upstream CNCF repositories.",
+        stack="Go, TypeScript, Python, PostgreSQL",
+        portfolio="https://builder.dev",
+        github="https://github.com/jordanbuilder",
+        linkedin="https://linkedin.com/in/jordanbuilder",
+        email_style="bespoke",
+        projects={"Other": ["I built Drake (https://github.com/Bit-Aura/drake), a policy-enforced MCP proxy."]},
+        shipped_systems=(
+            ShippedSystem("Drake", "https://github.com/Bit-Aura/drake", ("AI Agents",), "Policy-enforced MCP proxy with rollback."),
+            ShippedSystem("ContextOps", "https://github.com/example/contextops", ("DevTools",), "Stateful LangGraph + pgvector triage."),
+            ShippedSystem("Aegis", "https://aegis.example.dev", ("Fintech",), "Pricing invariant engine."),
+        ),
+        proof_metrics=(
+            "643+ CNCF & Linux Foundation Commits",
+            "643+ upstream CNCF",
+            "IIT Bombay Research Intern",
+            "Top 10 of 18,000+",
+            "Top 10/18k Guidewire DevTrails",
+            "Rs. 1 Lakh + PPO",
+        ),
+    )
 
 
 def _sample_company() -> CompanyProfile:
@@ -96,12 +126,14 @@ def _iter_all_text_runs(ops: list[dict]) -> list[dict]:
 
 
 def test_uniform_roboto_hierarchy_and_zero_markdown_leakage():
+    prof = _sample_profile()
     ops = build_research_doc_batch_ops(
         "mydatavalue.com",
         "https://www.mydatavalue.com",
         _sample_company(),
         _sample_research(),
         intel=LiveIntel(github_owner="mydatavalue"),
+        profile=prof,
         date_str="November 28, 2026",
     )
 
@@ -125,7 +157,7 @@ def test_uniform_roboto_hierarchy_and_zero_markdown_leakage():
     assert meta_op["op"] == "append"
     assert meta_op["font_family"] == "Roboto" and meta_op["font_size"] == 9.5
     assert meta_op["paragraph_bg_color"] == BG_META
-    assert "Prepared for: Martin (myDataValue)  ·  Author: Sreejesh S  ·  Date: November 28, 2026" == meta_op["text"]
+    assert "Prepared for: Martin (myDataValue)  ·  Author: Jordan Builder  ·  Date: November 28, 2026" == meta_op["text"]
 
     h2_ops = [op for op in ops if op["op"] == "heading" and op["level"] == "2"]
     assert len(h2_ops) == 7
@@ -193,11 +225,13 @@ def test_flush_overview_table_and_shaded_callouts():
 
 
 def test_inline_color_highlighters_hyperlinks_and_no_bleed():
+    prof = _sample_profile()
     ops = build_research_doc_batch_ops(
         "mydatavalue.com",
         "https://www.mydatavalue.com",
         _sample_company(),
         _sample_research(),
+        profile=prof,
     )
     runs = _iter_all_text_runs(ops)
 
@@ -217,7 +251,7 @@ def test_inline_color_highlighters_hyperlinks_and_no_bleed():
 
     sky_runs = [r for r in runs if r.get("background_color") == HL_SKY_BG]
     sky_by_name = {r["text"]: r for r in sky_runs}
-    for proj_name, expected_url in PROJECT_LINKS.items():
+    for proj_name, expected_url in prof.project_links_map.items():
         assert proj_name in sky_by_name
         assert sky_by_name[proj_name]["url"] == expected_url
         assert sky_by_name[proj_name]["text_color"] == HL_SKY_FG
