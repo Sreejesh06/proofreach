@@ -83,6 +83,8 @@ def test_bauhaus_riso_typst_theme_compiles_cleanly_and_preserves_auto_hash(tmp_p
 def test_zero_legacy_tokens_svg_icon_grammar_responsive_css_and_zero_slop(tmp_path: Path):
     studio_src = (ROOT / "src" / "studio.py").read_text(encoding="utf-8")
     assert LEGACY_TOKEN_RE.findall(studio_src) == []
+    assert "sreejesh" not in studio_src.lower()
+    assert "sreejesh" not in (ROOT / "main.py").read_text(encoding="utf-8").lower()
 
     exported_index = export_showcase_site(tmp_path / "site")
     assert exported_index.is_file()

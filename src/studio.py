@@ -10,6 +10,7 @@ import re
 import secrets
 import shutil
 import time
+import tomllib
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -179,6 +180,21 @@ def _load_optional_profile() -> Optional[Profile]:
         except ProfileError:
             return None
     return None
+
+
+def _resolve_repo_meta() -> tuple[str, str]:
+    """Read canonical Repository URL and `owner/repo` slug from `pyproject.toml` without hardcoding handles."""
+    default_url = "https://github.com/org/proofreach"
+    try:
+        raw = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        cand = str(raw.get("project", {}).get("urls", {}).get("Repository") or "").strip().rstrip("/")
+        if cand.startswith(("https://github.com/", "http://github.com/")):
+            slug = cand.split("github.com/", 1)[1].strip("/")
+            if slug.count("/") == 1:
+                return cand, slug
+    except Exception:
+        pass
+    return default_url, "org/proofreach"
 
 
 def _collect_studio_companies(db: Database, settings: Settings, profile: Optional[Profile]) -> list[dict[str, Any]]:
@@ -432,6 +448,9 @@ def _render_studio_html(
         for tid in THEMES
     )
     host_badge = "static preview · docs/site" if static_export else f"127.0.0.1:{bound_port}"
+    repo_url, repo_slug = _resolve_repo_meta()
+    esc_repo_url = html.escape(repo_url, quote=True)
+    esc_repo_slug = html.escape(repo_slug, quote=True)
 
     def _nav_attrs(v: str) -> str:
         cur = ' aria-current="page"' if v == view_key else ""
@@ -1963,11 +1982,11 @@ def _render_studio_html(
             <dt>slop check</dt>
             <dd><button type="button" class="link-jump" data-jump-view="slop">inspect any cold email or markdown file in &lt;15ms -></button></dd>
             <dt>agent skill</dt>
-            <dd>npx skills add Sreejesh06/proofreach</dd>
+            <dd>npx skills add {esc_repo_slug}</dd>
             <dt>cli run</dt>
             <dd>proofreach research https://useshiplog.com --theme bauhaus_riso</dd>
             <dt>source</dt>
-            <dd><a href="https://github.com/Sreejesh06/proofreach" target="_blank" rel="noopener noreferrer">github.com/Sreejesh06/proofreach ↗</a></dd>
+            <dd><a href="{esc_repo_url}" target="_blank" rel="noopener noreferrer">github.com/{esc_repo_slug} ↗</a></dd>
           </dl>
         </div>
       </section>
@@ -1992,7 +2011,7 @@ def _render_studio_html(
             <a {_nav_attrs("pipeline")}>Pipeline</a>
             <a {_nav_attrs("slop")}>Slop check</a>
             <a href="{font_base}/OFL.txt" target="_blank" rel="noopener noreferrer">Fonts OFL</a>
-            <a href="https://github.com/Sreejesh06/proofreach" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+            <a href="{esc_repo_url}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           </nav>
         </div>
       </footer>
