@@ -2,6 +2,14 @@
 
 All notable changes to `proofreach` are documented in this file.
 
+## [1.0.0] - 2026-11-29
+
+### Added
+- **Ecosystem Provider Adapters (`src/providers.py`, `src/config.py`, `.env.example`):** Optional pluggable `--scraper http|firecrawl|jina` and `--search default|hn|tavily|serpapi` adapters with pre-call SSRF validation, hidden DOM/comment prompt-injection stripping, `api_key=` / `Bearer` log redaction, and seamless zero-key fallback to built-in HTTP, HN Algolia, and RSS harvesters.
+- **Installable Console Entrypoints (`pyproject.toml`):** Full PEP 621 / `setuptools` packaging exposing `proofreach` (`uv tool install proofreach`) and `proofreach-mcp` (`uvx --from proofreach proofreach-mcp`) with bundled `src/themes/*.typ` package data.
+- **GitHub Actions CI Matrix (`.github/workflows/ci.yml`):** Automated verification across Python 3.11 and 3.13 covering editable installation, `proofreach --help`, `proofreach-mcp --help`, zero-identity-leak source checks, and the full offline `pytest` suite.
+- **Open-Source Sustainability & Launch Kit (`.github/FUNDING.yml`, `docs/SPONSORING.md`, `docs/LAUNCH_KIT.md`, `README.md`):** Conversion-engineered `v1.0.0` documentation with responsive dark/light `<picture>` SVG brand assets, architecture diagram, demo preview GIF, ecosystem sponsor tiers, and multi-channel launch kit.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added
