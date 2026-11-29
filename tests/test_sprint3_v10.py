@@ -102,16 +102,18 @@ def test_readme_sponsoring_and_launch_kit_links_exist_on_disk():
 
 def test_cli_scraper_and_search_flags_validate_cleanly():
     runner = CliRunner()
+    strip_ansi = lambda s: re.sub(r"\x1b\[[0-9;]*m", "", s)
     for subcmd in ("run", "target", "research"):
         h = runner.invoke(cli_main.app, [subcmd, "--help"])
+        plain = strip_ansi(h.output)
         assert h.exit_code == 0
-        assert "--scraper" in h.output
-        assert "--search" in h.output
+        assert "--scraper" in plain
+        assert "--search" in plain
 
     bad_scraper = runner.invoke(cli_main.app, ["research", "https://acme.dev", "--scraper", "invalid_scraper"])
     assert bad_scraper.exit_code == 2
-    assert "Unknown scraper provider" in bad_scraper.output
+    assert "Unknown scraper provider" in strip_ansi(bad_scraper.output)
 
     bad_search = runner.invoke(cli_main.app, ["research", "https://acme.dev", "--search", "invalid_search"])
     assert bad_search.exit_code == 2
-    assert "Unknown search provider" in bad_search.output
+    assert "Unknown search provider" in strip_ansi(bad_search.output)

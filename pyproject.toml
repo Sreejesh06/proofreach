@@ -8,7 +8,7 @@ version = "1.0.0"
 description = "Proof-of-work engineering teardowns & draft-only outreach engine for seed startups (CLI, Agent Skill & MCP)."
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [{ name = "Sreejesh S" }]
 keywords = ["outreach", "startups", "typst", "mcp", "cli", "open-source", "developer-tools"]
 dependencies = [
