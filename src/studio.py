@@ -587,7 +587,7 @@ def _render_studio_html(
     const CSRF = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     const SLOP_RULES = (STATE.slopRules || []).map((r) => ({{
       pattern: r.pattern,
-      rx: new RegExp(r.regex, r.flags || 'i'),
+      rx: new RegExp(r.regex, r.flags === undefined ? 'i' : r.flags),
       fix: r.fix
     }}));
     let activeIdx = 0;
@@ -636,7 +636,11 @@ def _render_studio_html(
         wordMeterBadge.textContent = words + 'w · trim ' + (words - 95) + 'w for mobile';
       }}
 
-      const combined = (subj + '\\n' + body).slice(0, 4096).replace(/https?:\\/\\/\\S+/gi, ' url ').replace(/[\\u2018\\u2019]/g, "'");
+      const combined = (subj + '\\n' + body)
+        .slice(0, 4096)
+        .replace(/https?:\\/\\/\\S+/gi, ' url ')
+        .replace(/(?<![a-z0-9.-])(?:[a-z0-9-]{1,38}\\.){1,3}(?:com|io|dev|ai|xyz|so|app|co|org|net|sh|me|edu|in|uk|tech|cloud|gg)\\b(?:\\/[A-Za-z0-9_./~%+-]{1,120})?/gi, ' url ')
+        .replace(/[\\u2018\\u2019]/g, "'");
       let hitPattern = '';
       let hitText = '';
       let hitFix = '';

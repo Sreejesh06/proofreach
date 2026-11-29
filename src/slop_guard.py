@@ -1,6 +1,6 @@
 """Linear-time (`O(N)`, ReDoS-safe) AI-slop pattern detector based on Peter Yang's `no-ai-slop` skill.
 
-Implements named pattern detection across 18 prose & formatting anti-patterns without rewriting, numeric
+Implements named pattern detection across 19 prose & formatting anti-patterns without rewriting, numeric
 scoring, or guessing AI authorship. Ignores fenced code blocks, inline code spans, and URLs, and preserves
 natural spoken human voice ("I think", "maybe", "to be honest").
 """
@@ -13,11 +13,18 @@ from typing import Any, Literal
 
 SlopContext = Literal["auto", "short", "document"]
 
-# Mask inline code spans and URLs in linear time before running prose pattern checks.
+# Mask inline code spans, full URLs, and bare startup/repo domains in strictly O(N) linear time.
 _INLINE_CODE_RE = re.compile(r"`[^`\n]{1,240}`")
 _URL_RE = re.compile(
-    r"(?:https?://|(?:www\.)?(?:github|gitlab|docs\.google|linkedin|ycombinator)\.com/)[^\s,;)>\]]+",
+    r"https?://[^\s,;)>\]]+"
+    r"|(?<![a-z0-9.-])(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?\.){1,3}"
+    r"(?:com|io|dev|ai|xyz|so|app|co|org|net|sh|me|edu|in|uk|tech|cloud|gg)\b"
+    r"(?:/[A-Za-z0-9_./~%+-]{1,120})?",
     re.I,
+)
+_URL_FAST_HINTS: tuple[str, ...] = (
+    "://", ".com", ".io", ".dev", ".ai", ".xyz", ".so", ".app", ".co",
+    ".org", ".net", ".sh", ".me", ".edu", ".in", ".uk", ".tech", ".cloud", ".gg",
 )
 _BOLD_SPAN_RE = re.compile(r"\*\*[^*\n]{1,80}\*\*")
 _LIST_BOLD_LEAD_RE = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s+\*\*[^*\n]{1,80}\*\*")
@@ -93,25 +100,28 @@ def _compile_rules() -> tuple[_PatternRule, ...]:
     )
     faux_insight_pat = (
         r"\b(?:"
-        r"this is the part most people skip|what most people get wrong|"
-        r"here(?:'s| is) what nobody tells you|the part everyone misses|"
+        r"this is the part most people skip|what most people get wrong|what most people miss|"
+        r"what everyone gets wrong|here(?:'s| is) what nobody tells you|the part everyone misses|"
         r"most people don't realize|what nobody talks about"
         r")\b"
     )
     binary_contrast_pat = (
         r"(?:"
         r"\b(?:(?:this|it|that)\s+(?:is\s+not|isn't)|(?:it's|that's)\s+not)\s+(?:just\s+)?[^.!?\n]{1,60}[.,;]\s*(?:it(?:'s|\s+is)|this\s+is|that(?:'s|\s+is))\b|"
+        r"\b[a-z0-9][a-z0-9 '-]{0,30}\s+(?:is\s+not|isn't|are\s+not|aren't|was\s+not|wasn't)\s+[^.!?\n]{1,60}[.,;]\s*(?:it(?:'s|\s+is|\s+was)|they(?:'re|\s+are)|this\s+is|that(?:'s|\s+is))\b|"
+        r"\b(?:don't|do\s+not|doesn't|does\s+not)\s+(?:have|need)\s+[^.!?\n]{1,45}(?:[,;.]|\s+[-—]\s+)\s*(?:they|we|you|it)\s+(?:have|has|need|needs)\b|"
         r"\bthe\s+(?:question|problem|issue|goal|point)\s+(?:is\s+not|isn't)\s+[^.!?\n]{1,60}[.,;]\s*it(?:'s|\s+is)\b|"
         r"\bit(?:'s|\s+is)\s+not\s+just\s+[^.!?\n]{1,50}(?:[,;]\s*it(?:'s|\s+is)|\s+[-—]\s*it(?:'s|\s+is)|\s+but)\b|"
         r"\bnot\s+about\s+[^.!?\n]{1,45}[,;.]\s*(?:it(?:'s|\s+is)\s+about)\b"
         r")"
     )
     negative_listing_pat = (
-        r"(?:^|[.!?]\s+)not\s+(?:a\s+|an\s+)?[^.!?\n]{1,40}\.\s+not\s+(?:a\s+|an\s+)?[^.!?\n]{1,40}\."
+        r"(?:^|[.!?]\s+)not\s+(?:a\s+|an\s+)?[a-z0-9][^.!?\n]{1,40}\.\s+"
+        r"(?:not\s+(?:a\s+|an\s+)?[a-z0-9][^.!?\n]{1,40}\.|(?:a|an)\s+[a-z0-9][^.!?\n]{1,40}\.)"
     )
     colon_reveal_pat = (
-        r"(?:^|[.!?]\s+)the\s+(?:best\s+part|worst\s+part|secret|catch|twist|trick|upshot|"
-        r"lesson|answer|result|takeaway|detail(?:\s+that\s+[a-z ]{1,24})?)\s*:\s+[a-z]"
+        r"(?:^|[.!?]\s+)[Tt]he\s+(?:best\s+part|worst\s+part|secret|catch|twist|trick|upshot|"
+        r"lesson|answer|result|takeaway|detail(?:\s+that\s+[A-Za-z ]{1,24})?)\s*:\s+[a-z]"
     )
     superficial_ing_pat = (
         r",\s*(?:highlighting|underscoring|showcasing|cementing|exemplifying|signaling|"
@@ -156,7 +166,7 @@ def _compile_rules() -> tuple[_PatternRule, ...]:
         r")"
     )
     summary_ending_pat = (
-        r"(?:^|[.!?]\s+)(?:in conclusion|to summarize|in summary|ultimately|all in all|to wrap up)\s*,"
+        r"(?:^|[.!?]\s+)(?:in conclusion|to summarize|in summary|ultimately|overall|all in all|to wrap up)\s*,"
     )
 
     specs: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
@@ -193,13 +203,18 @@ def _compile_rules() -> tuple[_PatternRule, ...]:
             "faux_insight",
             faux_insight_pat,
             "Drop the lone-expert setup and let the fact stand on its own.",
-            ("most people", "nobody", "everyone misses"),
+            ("most people", "nobody", "everyone misses", "everyone gets wrong"),
         ),
         (
             "binary_contrast",
             binary_contrast_pat,
             "State what it IS directly instead of framing a 'not X, it's Y' contrast.",
-            ("is not ", "isn't ", "it's not ", "that's not ", "not just ", "not about "),
+            (
+                "is not ", "isn't ", "are not ", "aren't ", "was not ", "wasn't ",
+                "it's not ", "that's not ", "not just ", "not about ",
+                "don't have ", "do not have ", "doesn't have ", "does not have ",
+                "don't need ", "doesn't need ",
+            ),
         ),
         (
             "negative_listing",
@@ -217,7 +232,7 @@ def _compile_rules() -> tuple[_PatternRule, ...]:
             "superficial_ing",
             superficial_ing_pat,
             "Cut the trailing '-ing' commentary or state the concrete effect.",
-            (",",),
+            ("highlighting", "underscoring", "showcasing", "cementing", "exemplifying", "signaling", "reflecting"),
         ),
         (
             "importance_puffery",
@@ -259,15 +274,15 @@ def _compile_rules() -> tuple[_PatternRule, ...]:
             "summary_ending",
             summary_ending_pat,
             "Cut the summary transition and end on the last concrete point or next action.",
-            ("conclusion", "summarize", "summary", "ultimately", "all in all", "wrap up"),
+            ("conclusion", "summarize", "summary", "ultimately", "overall", "all in all", "wrap up"),
         ),
     )
     return tuple(
         _PatternRule(
             name=name,
-            regex=re.compile(pat, re.I),
+            regex=re.compile(pat, 0 if name == "colon_reveal" else re.I),
             js_source=pat,
-            js_flags="i",
+            js_flags="" if name == "colon_reveal" else "i",
             fix=fix,
             fast_hints=hints,
         )
@@ -301,7 +316,8 @@ def _trim_quote(line: str, limit: int = 160) -> str:
 
 def _mask_code_and_urls(line: str) -> str:
     masked = _INLINE_CODE_RE.sub(" code ", line) if "`" in line else line
-    if "://" in masked or ".com/" in masked.lower():
+    low = masked.lower()
+    if any(h in low for h in _URL_FAST_HINTS):
         masked = _URL_RE.sub(" url ", masked)
     if "\u2018" in masked or "\u2019" in masked:
         masked = masked.replace("\u2018", "'").replace("\u2019", "'")
@@ -376,13 +392,10 @@ def detect_slop(
 
         masked_line = _mask_code_and_urls(raw_line)
 
-        # 2. Formatting check: decorative mid-sentence bolding (`2+` bold spans in plain prose)
-        if (
-            "**" in masked_line
-            and not lstripped.startswith(("#", "|", ">"))
-            and not _LIST_BOLD_LEAD_RE.match(masked_line)
-        ):
-            bold_hits = _BOLD_SPAN_RE.findall(masked_line[:_WINDOW_SIZE])
+        # 2. Formatting check: decorative mid-sentence bolding (`2+` bold spans in plain prose or after bullet label)
+        if "**" in masked_line and not lstripped.startswith(("#", "|", ">")):
+            prose_tail = _LIST_BOLD_LEAD_RE.sub("", masked_line, count=1)
+            bold_hits = _BOLD_SPAN_RE.findall(prose_tail[:_WINDOW_SIZE])
             if len(bold_hits) >= 2:
                 findings.append(
                     SlopFinding(

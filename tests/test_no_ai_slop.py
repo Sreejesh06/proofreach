@@ -47,11 +47,16 @@ def test_no_ai_slop_skill_bundle_and_peter_yang_mit_license():
         ("Fundamentally, this queue design changes tail latency.", "empty_adverbs"),
         ("Here's the thing, retries without jitter amplify outages.", "throat_clearing"),
         ("Here's what nobody tells you: connection pools leak under cancellation.", "faux_insight"),
+        ("What most people miss is how fast retry storms exhaust ephemeral ports.", "faux_insight"),
+        ("What everyone gets wrong about seed hiring is portal volume.", "faux_insight"),
         ("This isn't a resume bot. It's an engineering outreach engine.", "binary_contrast"),
         ("It's not a mail-merge script. It's a local research engine.", "binary_contrast"),
         ("It\u2019s not a toy. It\u2019s a production indexer.", "binary_contrast"),
+        ("Cold email isn't dead. It's noisy.", "binary_contrast"),
+        ("Seed startups don't have a talent shortage, they have a signal shortage.", "binary_contrast"),
         ("Here\u2019s the thing, it\u2019s worth noting how retries behave.", "throat_clearing"),
         ("Not a mail-merger. Not a scraper. A local research tool.", "negative_listing"),
+        ("Not a wrapper. An engine.", "negative_listing"),
         ("The best part: it compiles in 80ms offline.", "colon_reveal"),
         ("The release adds WAL compaction, highlighting the team's focus on scale.", "superficial_ing"),
         ("This release stands as a testament to years of systems work.", "importance_puffery"),
@@ -61,8 +66,10 @@ def test_no_ai_slop_skill_bundle_and_peter_yang_mit_license():
         ("What if I told you most cold emails get archived in 3 seconds?", "rhetorical_setup"),
         ("Ship the patch. That's it. That's the whole thing.", "dramatic_fragment"),
         ("In conclusion, fixing issue 42 will cut p99 latency in half.", "summary_ending"),
+        ("Overall, the queue patch reduced memory pressure across workers.", "summary_ending"),
         ("## ⚡ Quickstart Guide\n\nRun pytest locally.", "emoji_heading"),
         ("The worker **polls** the queue and **writes** snapshots every 5 seconds.", "decorative_bold"),
+        ("- **Latency:** The worker **polls** the queue and **writes** snapshots every 5s.", "decorative_bold"),
         ("Tested your SDK today — saw a retry race on Python 3.13.", "em_dash_overuse"),
     ],
 )
@@ -85,6 +92,11 @@ def test_detect_slop_high_precision_preserves_human_voice_code_and_urls():
         "Alex"
     )
     assert detect_slop(clean_human_email, context="short") == []
+
+    # Sentence-case after colon & bare startup domains (`harness.io`, `paradigm.xyz`, `elevate.dev/docs`) must NOT false-positive!
+    assert detect_slop("The result: Latency dropped from 40ms to 4ms.", context="short") == []
+    assert detect_slop("Studied harness.io and paradigm.xyz and elevate.dev/docs.", context="short") == []
+    assert detect_slop("Alex\ngithub.com/alex/cutting-edge-engine | seamless.io", context="short") == []
 
     # Fenced code blocks and inline `code` containing slop words/emojis/bold are ignored
     doc_with_code = (
@@ -109,6 +121,8 @@ def test_redos_linear_time_under_50ms_on_50kb_adversarial_inputs():
         "not a x. " * 5_000,
         "**bold** " * 5_000,
         "a, " * 20_000,
+        "a." * 25_000 + "z",
+        "a." * 20_000 + "com",
         "this is not " + ("very " * 10_000) + "slow!",
         "```python\n" + ("delve leverage seamless\n" * 2_500),
     ]
