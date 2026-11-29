@@ -3,31 +3,31 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.svg">
-  <img alt="proofreach — Proof-of-work engineering teardowns for seed startups. Draft-only. Zero AI slop." src="assets/banner-light.svg" width="100%">
+  <img alt="proofreach: proof-of-work engineering notes for seed startups. Draft-only." src="assets/banner-light.svg" width="100%">
 </picture>
 
 <br>
 
 [![CI](https://github.com/Sreejesh06/proofreach/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
-[![Release v1.0.0](https://img.shields.io/badge/release-v1.0.0-2563EB.svg)](CHANGELOG.md)
+[![Release v1.1.0](https://img.shields.io/badge/release-v1.1.0-2563EB.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-09090B.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-059669.svg)](pyproject.toml)
-[![MCP Ready](https://img.shields.io/badge/MCP-Ready-2563EB.svg)](#b-mcp-server-claude-desktop--cursor--windsurf--antigravity)
+[![MCP Ready](https://img.shields.io/badge/MCP-Ready-2563EB.svg)](#b-mcp-server-claude-desktop-cursor-windsurf-antigravity)
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-npx_skills_add-D97706.svg)](.agents/skills/proofreach/SKILL.md)
 [![Sponsor proofreach](https://img.shields.io/badge/Sponsor-%E2%9D%A4_GitHub_Sponsors-2563EB.svg)](https://github.com/sponsors/Sreejesh06)
 
-### **Stop blasting 1,000 Easy-Apply portals. Show up in a founder's inbox with a real engineering teardown.**
+### Show up in a founder's inbox with a reproducible read on their codebase.
 
-`proofreach` discovers hiring seed startups, harvests live GitHub issues, `/docs`, `/changelog`, and HN threads, compiles a bespoke **Typst engineering proposal PDF** in ~80ms, and stages a grounded 85-word draft in Gmail — **never auto-sending a single email**.
+`proofreach` finds hiring seed startups, reads their open GitHub issues, `/docs`, `/changelog`, and Hacker News threads, compiles a local Typst engineering note PDF in ~80ms, and stages a 70-to-95-word plain-text draft in Gmail without ever sending an email on its own.
 
 <br>
 
-<img src="assets/demo-preview.gif" alt="proofreach demo: init from resume + GitHub, live signal scan, 80ms multi-theme Typst RFC PDF, and draft-only studio review" width="900">
+<img src="assets/demo-preview.gif" alt="proofreach demo: init from resume and GitHub, live signal scan, 80ms multi-theme Typst PDF, and draft-only studio review" width="900">
 
 <p>
-  <a href="#-3-ways-to-start-in-60-seconds"><strong>Quickstart (60s)</strong></a> ·
-  <a href="#-4-built-in-playbooks--4-anti-fingerprint-typst-themes"><strong>Playbooks & Themes</strong></a> ·
-  <a href="#-safety--craftsmanship-guarantees"><strong>Safety Invariants</strong></a> ·
+  <a href="#three-ways-to-start-in-60-seconds"><strong>Quickstart (60s)</strong></a> ·
+  <a href="#four-playbooks-and-four-typst-themes"><strong>Playbooks &amp; Themes</strong></a> ·
+  <a href="#safety-invariants"><strong>Safety Invariants</strong></a> ·
   <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a> ·
   <a href="docs/LAUNCH_KIT.md"><strong>Launch Story</strong></a> ·
   <a href="docs/SPONSORING.md"><strong>Sponsor</strong></a>
@@ -37,32 +37,33 @@
 
 ---
 
-## ⚡ 3 Ways to Start in 60 Seconds
+## Three ways to start in 60 seconds
 
-No Google Cloud OAuth setup required. Choose the workflow that matches how you build:
+No Google Cloud OAuth project is required. Pick the setup that matches how you work.
 
-### (A) Zero-API-Key Coding Agent Skill (`Claude Code` · `Cursor` · `Codex` · `Windsurf` · `Antigravity`)
+### (A) Coding agent skill (Claude Code, Cursor, Codex, Windsurf, Antigravity)
 
-Run the entire research, unclaimed-issue scan, Typst PDF compilation, and anti-slop drafting loop directly inside the coding agent you already use — **$0 extra LLM API keys**:
+Run discovery, unclaimed-issue scanning, Typst PDF compilation, and Peter Yang's `no-ai-slop` lint pass inside the coding agent you already pay for, with `$0` in extra LLM API keys:
 
 ```bash
 npx skills add Sreejesh06/proofreach
 ```
 
-Then ask your agent:
-> *"Use `proofreach` to initialize my profile from `cv.pdf` and GitHub `@yourhandle`, find unclaimed engineering wedges on `https://linear.app`, and stage an internship teardown."*
+Then prompt your agent:
+
+> *"Use `proofreach` to initialize my profile from `cv.pdf` and GitHub `@yourhandle`, scan `https://linear.app` for open engineering gaps, and stage an internship draft."*
 
 ---
 
-### (B) MCP Server (`Claude Desktop` · `Cursor` · `Windsurf` · `Antigravity`)
+### (B) MCP server (Claude Desktop, Cursor, Windsurf, Antigravity)
 
-Launch the `proofreach` MCP server in one command via `uvx` (`discover_startups`, `inspect_company_signals`, `find_tiny_fixes`, `generate_teardown_pdf`, `draft_outreach_email`, `sync_crm`):
+Start the `proofreach` MCP server with `uvx` (`discover_startups`, `inspect_company_signals`, `find_tiny_fixes`, `generate_teardown_pdf`, `detect_ai_slop`, `draft_outreach_email`, `sync_crm`):
 
 ```bash
 uvx --from proofreach proofreach-mcp
 ```
 
-Or add to your `mcp_config.json` / `.cursor/mcp.json`:
+Or drop it into `mcp_config.json` / `.cursor/mcp.json`:
 
 ```json
 {
@@ -77,105 +78,108 @@ Or add to your `mcp_config.json` / `.cursor/mcp.json`:
 
 ---
 
-### (C) Standalone CLI + Localhost Review Studio
+### (C) Standalone CLI and localhost studio
 
-Install globally with `uv` (or `pipx install proofreach`) and build your verified profile from your resume PDF and GitHub handle in one step:
+Install globally with `uv` (or `pipx install proofreach`) and build your verified `profile.json` from your resume PDF and GitHub handle:
 
 ```bash
 uv tool install proofreach && proofreach init --resume cv.pdf --github you
 ```
 
-Run your first end-to-end proof-of-work teardown and inspect it in the localhost triage studio:
+Scan a target startup, compile your note, and review the draft before it touches Gmail:
 
 ```bash
-# 1. Scan a startup's open GitHub issues, /docs 404s, and SDK pins for an immediate wedge
+# 1. Scan a startup's public GitHub issues (0 open PRs), /docs 404s, and stale package pins
 proofreach tiny-fix https://example-startup.com
 
-# 2. Synthesize research, compile an 80ms Typst RFC PDF, and draft a grounded 85-word note
-proofreach research https://example-startup.com --mode internship --note "saw retry race in python sdk #142"
+# 2. Gather public signals, compile an 80ms Typst PDF, and draft a 70-95 word email
+proofreach research https://example-startup.com --mode internship --note "reproduced retry race in python sdk #142"
 
-# 3. Review draft, word count, anti-slop score & PDF side-by-side on 127.0.0.1:7842 -> 1-click Gmail Compose
+# 3. Inspect draft, slop audit, and PDF side by side on 127.0.0.1:7842, then open Gmail Compose
 proofreach studio
 ```
 
 ---
 
-## 🧭 Why Proof-First Beats Auto-Apply Spam
+## Why proof-of-work beats auto-apply bots
 
-Early-stage engineering teams (`<25` people) rarely hire interns or founding engineers out of a 1,500-applicant Easy-Apply queue. They reply to builders who have already read the docs, spotted a real bottleneck, and mapped out how to ship the fix.
+When a 12-person seed startup posts a remote engineering role on LinkedIn or Ashby, auto-apply bots dump 1,500 keyword-rewritten resumes into the queue within 48 hours. Small teams rarely dig through that pile. Founders reply to the engineer who read `/docs`, reproduced open issue `#142` in their Python SDK, connected it to a similar system they already shipped, and sketched out what they would build in their first 30 days.
 
-| Dimension | ATS Auto-Appliers (`AIHawk`, `Simplify+`, `LazyApply`) | B2B SDR Sequencers (`Clay` + `Apollo` + `Instantly`) | Generic GPT Emailers (`Backdoor AI`, Mail-Mergers) | **`proofreach` (`v1.0.0`)** |
+Doing that legwork by hand takes roughly three hours of tab-switching per startup. `proofreach` automates the public reconnaissance and PDF typesetting while keeping your own technical judgment and the final Send button in your hands.
+
+| Dimension | ATS Auto-Appliers (`AIHawk`, `Simplify+`, `LazyApply`) | B2B Outbound Sequencers (`Clay`, `Apollo`, `Instantly`) | Generic GPT Mail-Mergers (`Backdoor AI`, Chrome tools) | `proofreach` (`v1.1.0`) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Target Surface** | Crowded front-door ATS forms (800–2,500 applicants/role) | Purchased B2B contact lists (stale on 6-week-old YC teams) | Funded startup directories | **Unposted & newly launched seed teams** (YC, Launch HN, Ask HN, PH, Alerts) |
-| **Signal Layer** | Mirrors keywords from posted job descriptions | Firmographics (*"Congrats on your $4M seed round!"*) | Homepage marketing copy | **Live `GitHub Issues` (`0` open PRs), `/docs`, `/changelog`, HN threads & RSS** |
-| **Proof Artifact** | Reworded resume + generic AI cover letter | None (75-word sales pitch) | Plain-text email only | **80ms sandboxed Typst RFC / Architecture Proposal PDF + `PATCH_BRIEF.md`** |
-| **Anti-Fingerprint** | Identical LLM phrasing across thousands of forms | Spintax templates from burner domains | Uniform prompt templates | **4 distinct Typst design systems + natural/lowercase voice + human `--note` gate** |
-| **Inbox & ToS Safety** | Browser scraping risks **LinkedIn bans & C&Ds** | Tracking pixels hurt personal Gmail placement | Often auto-sends or requires full Gmail OAuth | **Zero browser scraping · `drafts.create` / `view=cm` only · `<=10/day` cap** |
-| **Typical Cost** | `$15/wk – $99/mo` recurring subscriptions | `$185 – $495+/mo` enterprise SaaS | `$29/mo` or DIY GCP OAuth wall | **100% MIT Open Source (`$0` LLM cost via Agent Skill / MCP)** |
+| **Where it looks** | Crowded ATS portals (800-2,500 applicants per listing) | Purchased contact databases (often stale on new YC batches) | Static funded-startup directories | Newly launched `<25`-person teams on YC, Launch HN, Ask HN, Product Hunt, and forwarded job alerts |
+| **Primary signals** | Keywords copied from the job description | Funding announcements (*"Congrats on your $4M seed!"*) | Homepage marketing copy | Open GitHub issues with `0` open PRs, `/docs`, `/changelog`, HN Algolia threads, and RSS |
+| **Attached work** | Reworded resume and generic cover letter | None (75-word sales pitch) | Plain-text email | ~80ms sandboxed Typst engineering note PDF and `PATCH_BRIEF.md` |
+| **Template fatigue** | Same LLM phrasing across thousands of forms | Spintax variations from burner domains | One shared prompt template | 4 distinct Typst layouts (`sha256` rotated), `no-ai-slop` lint gate, and a human `--note` anchor |
+| **Account safety** | Browser automation risks LinkedIn bans and C&Ds | Tracking pixels hurt personal Gmail deliverability | Often auto-sends or asks for broad Gmail OAuth | Zero browser scraping, `drafts.create` or `view=cm` compose URLs only, `<=10/day` hard cap |
+| **Cost** | `$15/wk` to `$99/mo` subscriptions | `$185` to `$495+/mo` SaaS | `$29/mo` or DIY Google Cloud OAuth verification | MIT open source (`$0` LLM cost via coding agent skill or MCP) |
 
 ---
 
-## 🏗️ How `proofreach` Works
+## How proofreach works
 
 <div align="center">
   <img src="assets/architecture.svg" alt="proofreach system architecture: Public Signals -> Tiny-Fix & Architecture Harvester -> 80ms Typst RFC PDF -> Draft-Only Gmail / Studio + CRM" width="100%">
 </div>
 
-1. **Profile Grounding (`proofreach init`):** Extracts visible text *and* hidden LaTeX `/Annots` `/URI` hyperlinks from your `cv.pdf` via `pypdf`, cross-checks public repositories, READMEs, and merged external PRs via GitHub REST, and locks an allowlist of verified URLs and metrics into `profile.json` (zero hallucinated links).
-2. **Multi-Source Discovery & Tiny-Fix Radar:** Pulls `<25`-person hiring startups from **YC**, **Launch HN**, **Ask HN: Who is Hiring?**, **Product Hunt**, and forwarded **LinkedIn / Naukri / Internshala** job-alert emails — then scans public repos for unclaimed issues (`0` open cross-referenced PRs), broken `/docs` links, and stale package pins.
-3. **Evidence-Gated Synthesis:** Strips hidden DOM prompt-injection traps (`display:none`, `aria-hidden`, HTML comments), maps a verified startup bottleneck to your shipped systems, or gracefully downgrades to a humble 65-word builder intro when a stealth team has zero public engineering surface.
-4. **80ms Local Typst Compilation:** Passes structured JSON via `typst.compile(..., sys_inputs={"payload": ...}, root=<isolated_tmp_dir>)` into 4 publication-grade `.typ` templates — zero Google Docs OAuth required (`--gdoc` remains available as an opt-in connector).
-5. **Human Triage & CRM Reconciliation:** Preview in `proofreach studio` (`127.0.0.1:7842`), open 1-click Gmail Web Compose (`view=cm`) with recipient-timezone send hints (or stage via optional local `GmailDraftClient`), and reconcile replies across **SQLite**, **Google Sheets (`sync-sheet`)**, and **Streak CRM MCP (`sync-streak`)**.
+1. **Profile verification (`proofreach init`):** Uses `pypdf` to read both visible text and hidden LaTeX `/Annots` `/URI` hyperlinks from `cv.pdf`, fetches your public repositories, READMEs, and merged external pull requests through the GitHub REST API, and writes an allowlist of verified URLs and metrics to `profile.json` (`chmod 0600`). Any URL or metric absent from your resume and GitHub history is stripped before drafting.
+2. **Startup discovery and `tiny-fix` scan:** Pulls `<25`-person startups from YC (`yc-oss`), Launch HN, Ask HN (*Who is Hiring?*), Product Hunt, and job-alert emails forwarded from LinkedIn, Naukri, or Internshala. `proofreach tiny-fix` then checks the company's GitHub org for open issues with `0` open cross-referenced PRs, dead `/docs` links (`404`s, skipping anti-bot `403`s), and outdated package pins in install snippets against PyPI and npm.
+3. **Filtered scraping and honest fallback:** Strips hidden DOM prompt-injection traps (`display:none`, `visibility:hidden`, `opacity:0`, `font-size:0`, `aria-hidden="true"`, `<template>`, HTML comments) and blocks private, loopback, and cloud-metadata IPs (`169.254.169.254`) on every HTTP hop including redirects. If a stealth startup has no public docs or repos, `proofreach` skips fake architecture guesswork and writes a plain 65-word builder intro instead.
+4. **80ms sandboxed Typst PDF compilation:** Passes structured JSON through `typst.compile(..., sys_inputs={"payload": ...}, root=<isolated_tmp_dir>)` into one of four `.typ` templates offline. Untrusted issue titles containing `#`, `$`, or `#include` are parsed strictly as JSON bytes inside an empty temporary root directory, so they cannot execute Typst code or read host files. (`--gdoc` remains available as an opt-in Google Docs exporter.)
+5. **Localhost review and CRM sync:** `proofreach studio` runs on `127.0.0.1:7842` (enforcing `Host`, `Origin`, and `X-CSRF-Token` headers) so you can check word count, `no-ai-slop` warnings, and the compiled PDF side by side. Press `o` to open Gmail Web Compose (`mail.google.com/mail/?view=cm`) with recipient-timezone send hints, and reconcile replies across SQLite, Google Sheets (`sync-sheet`), or Streak CRM (`sync-streak`).
 
 ---
 
-## 🎯 4 Built-In Playbooks & 4 Anti-Fingerprint Typst Themes
+## Four playbooks and four Typst themes
 
-### 4 Purpose-Built Outreach Playbooks (`--mode`)
+### Outreach playbooks (`--mode`)
 
-| Playbook Flag | Built For | Signal Focus & Guardrails | Artifact Output |
+| Playbook Flag | Built For | Signal Focus & Guardrails | Output |
 | :--- | :--- | :--- | :--- |
-| `--mode internship` *(default)* | CS undergrads, new grads & switching SWEs pitching `<25`-eng startups | Open SDK/docs issues, recent Launch HN / YC engineering stack, founder timezone window | **30-Day Engineering Contribution & Architecture Note** + `70–95w` founder email |
-| `--mode freelance-audit` | Indie engineers pitching fixed-scope weekend sprints (`$500–$1,500`) | Missing MCP servers, SDK async/retry gaps, docs/DX friction, clear 48-hour deliverables | **Scoped Technical Audit & Fixed-Deliverable Brief** + ROI-anchored founder pitch |
-| `--mode oss-first-pr` | Contributors approaching CNCF, LF, GSoC & active OSS maintainers | **Hard-gated behind `--pr-url`!** Scans `0`-PR issues first; refuses cold AI proposals without a real PR and appends an honest **AI-Tool Disclosure** footer | **Maintainer Context Note & Post-PR RFC Companion** |
-| `--mode hackathon-sponsor` | University hackathon organizers & student coding clubs (`GDG`, `ACM`, IIT/NIT fests) | DevTool API surface, developer adoption hooks, workshop/track alignment | **Technical Ecosystem Partnership & Hacker Track Deck** |
+| `--mode internship` *(default)* | CS students, new grads, and switching SWEs pitching `<25`-engineer startups | Open SDK/docs issues, Launch HN and YC stack signals, founder timezone window | 30-day engineering note PDF + `70-95` word founder email |
+| `--mode freelance-audit` | Independent engineers pitching fixed-scope weekend sprints (`$500-$1,500`) | Missing MCP servers, SDK retry/async gaps, docs friction, concrete 48-hour deliverables | Scoped engineering audit PDF + fixed-deliverable founder note |
+| `--mode oss-first-pr` | Contributors reaching out to CNCF, Linux Foundation, GSoC, and OSS maintainers | Hard-gated behind `--pr-url`. Scans `0`-PR issues first, blocks cold outreach without a real PR, and appends an AI-tool disclosure footer | Maintainer context note PDF linked to your submitted PR |
+| `--mode hackathon-sponsor` | University hackathon organizers and student clubs (`GDG`, `ACM`, IIT/NIT fests) | Developer API surface, workshop ideas, and prize-track fit | Technical sponsorship and hacker-track brief PDF |
 
 ---
 
-### 4 Anti-Fingerprint Typst Design Systems (`--theme`)
+### Typst layouts (`--theme`)
 
-If 500 engineers send founders the exact same yellow-highlighted Google Doc, every recipient instantly smells a template bot. `proofreach` compiles locally via **Typst** in ~80ms and deterministically assigns a theme via `sha256(github_user + target_domain)` (or explicit `--theme` override):
+If 500 candidates send YC founders the exact same yellow-highlighted Roboto Google Doc, every founder recognizes the template by Tuesday afternoon. `proofreach` compiles PDFs locally with Rust's self-contained `typst` wheel in ~80ms and picks a layout deterministically via `sha256(user:domain)` (or an explicit `--theme` flag):
 
-| Theme ID | Visual Language | Best Matched With |
+| Theme ID | Layout Structure | Good Fit For |
 | :--- | :--- | :--- |
-| `stripe_rfc` | Crisp technical RFC header grid, left-bordered cobalt executive callout, horizontal hairline rules, and milestone pills | API, FinTech, Infra & Developer Tools (`internship`, `freelance-audit`) |
-| `linear_minimal` | Ultra-clean Swiss monochrome single-column engineering memo with generous whitespace and subtle `#F4F4F5` dividers | Product-led SaaS, Design Engineering & AI Apps (`internship`) |
-| `academic_systems` | Classic systems-paper typography (`Libertinus Serif` body + clean sans headers) with rigorous evidence citations | ML Research, Data Infrastructure, Compilers & OSS (`oss-first-pr`) |
-| `arch_matrix` | Structured 2-column executive metadata header + high-density **Bottleneck -> Shipped Proof** mapping matrix | Weekend Bounties, Security/SDK Audits & Club Partnerships (`freelance-audit`, `hackathon-sponsor`) |
+| `stripe_rfc` | Technical RFC metadata table, left-bordered summary box, numbered section headers, and timeline pills | API, fintech, infrastructure, and developer tools (`internship`, `freelance-audit`) |
+| `linear_minimal` | Swiss monochrome two-column left-rail engineering note with generous whitespace and hairline rules | Product-led SaaS, design engineering, and AI apps (`internship`) |
+| `academic_systems` | Systems-paper typography (`Libertinus Serif` body with sans section headers) and booktabs schedule table | ML research, data systems, compilers, and upstream OSS (`oss-first-pr`) |
+| `arch_matrix` | Two-column header cards paired with an `Open Gap -> First 30 Days -> Shipped Work` table | Fixed-scope sprints, SDK audits, and hackathon partnerships (`freelance-audit`, `hackathon-sponsor`) |
 
-> **Spam-Filter Smart Delivery:** Cold Touch #1 defaults to **`70–95 words` plain text** (optimal 15-second mobile CTO skim) with zero unsolicited multi-PDF attachments that trigger Workspace spam filters. Pass `--attach-pdf` when attaching your Typst PDF + resume on warm intros or Touch #2 replies.
+> **Why Touch #1 stays plain text by default:** First cold emails default to `70-95` words of plain text with no unsolicited multi-PDF attachments, matching a 15-second phone read and avoiding Google Workspace attachment spam filters. Pass `--attach-pdf` when attaching your Typst note and resume on warm intros or Touch #2 replies.
 
 ---
 
-## 🖥️ CLI & Studio Reference
+## CLI and studio reference
 
 ```bash
-# Onboarding: parse resume PDF (including hidden LaTeX /Annots links) + live GitHub profile
+# Onboarding: read resume PDF (including hidden LaTeX /Annots links) + live GitHub repos/PRs
 proofreach init --resume cv.pdf --github Sreejesh06
 
-# Single-company deep research, tiny-fix radar, and founder call prep
+# Single-company tiny-fix scan, deep research, slop audit, and founder call prep
 proofreach tiny-fix https://acme.dev
 proofreach research https://acme.dev --mode internship --theme stripe_rfc --note "reproduced issue #88 locally"
-proofreach prep acme.dev                          # 15-min founder reply battlecard
+proofreach check-slop draft.txt                   # flag named no-ai-slop patterns in a file or text
+proofreach prep acme.dev                          # 15-minute call prep sheet with recent repo commits
 
-# Batch discovery + drafting with optional ecosystem providers (falls back to zero-key HTTP)
+# Batch discovery + drafting with optional scraping/search providers (falls back to zero-key HTTP)
 proofreach run --limit 5 --source yc              # all | yc | launchhn | hn | producthunt
 proofreach run --limit 5 --scraper firecrawl --search tavily
 
-# Localhost review UI (bound strictly to 127.0.0.1:7842; j/k navigate, t cycle theme, o open Gmail)
+# Localhost review UI (bound to 127.0.0.1:7842; j/k navigate, t cycle theme, o open Gmail)
 proofreach studio
 
-# Pipeline tracking, follow-ups & optional CRM sync
+# Pipeline status, reply tracking, follow-ups, and optional CRM sync
 proofreach status
 proofreach track
 proofreach followups --dry-run
@@ -183,72 +187,72 @@ proofreach sync-sheet
 proofreach sync-streak
 ```
 
-| Key Flag | Values / Default | Purpose |
+| Flag | Values / Default | What It Controls |
 | :--- | :--- | :--- |
-| `--mode` | `internship` *(default)* · `freelance-audit` · `oss-first-pr` · `hackathon-sponsor` | Selects the playbook rubric, email structure, and hard guardrails |
-| `--theme` | `auto` *(SHA-256)* · `stripe_rfc` · `linear_minimal` · `academic_systems` · `arch_matrix` | Overrides the Typst document design system |
-| `--note` | Free-text string | 1-line human observation anchor woven into the teardown & Touch #1 |
-| `--pr-url` | `https://github.com/<org>/<repo>/pull/<n>` | Required proof gate before `--mode oss-first-pr` generates maintainer outreach |
-| `--scraper` | `http` *(default, 0 keys)* · `firecrawl` · `jina` | Pluggable subpage/docs extractor (`FIRECRAWL_API_KEY` / `JINA_API_KEY`) |
-| `--search` | `default` / `hn` *(HN + RSS, 0 keys)* · `tavily` · `serpapi` | Pluggable live signal search adapter (`TAVILY_API_KEY` / `SERPAPI_API_KEY`) |
-| `--attach-pdf` | `false` *(default)* | Attaches compiled Typst PDF + resume via `multipart/mixed` MIME in `GmailDraftClient` |
-| `--lowercase` | `false` *(default: natural sentence case)* | Opt-in 100% lowercase conversational engineer voice preset |
+| `--mode` | `internship` *(default)* · `freelance-audit` · `oss-first-pr` · `hackathon-sponsor` | Playbook prompts, word-count targets, and hard guardrails |
+| `--theme` | `auto` *(SHA-256)* · `stripe_rfc` · `linear_minimal` · `academic_systems` · `arch_matrix` | Typst PDF layout template |
+| `--note` | Free-text string | One-line observation from testing the product or repo |
+| `--pr-url` | `https://github.com/<org>/<repo>/pull/<n>` | Required pull request URL before `--mode oss-first-pr` will run |
+| `--scraper` | `http` *(default, 0 keys)* · `firecrawl` · `jina` | Optional JS-rendering `/docs` extractor (`FIRECRAWL_API_KEY` / `JINA_API_KEY`) |
+| `--search` | `default` / `hn` *(HN + RSS, 0 keys)* · `tavily` · `serpapi` | Optional search adapter (`TAVILY_API_KEY` / `SERPAPI_API_KEY`) |
+| `--attach-pdf` | `false` *(default)* | Attaches compiled Typst PDF and resume via `multipart/mixed` MIME in `GmailDraftClient` |
+| `--lowercase` | `false` *(default: natural sentence case)* | Opt-in lowercase email style (preserves case inside URLs) |
 
 ---
 
-## 🛡️ Safety & Craftsmanship Guarantees
+## Safety invariants
 
-`proofreach` is built by an upstream open-source contributor to help genuine builders get noticed — **never** to flood maintainers or founders with autonomous slop:
+`proofreach` was built by an upstream CNCF contributor to help engineers send thoughtful, evidence-backed notes without flooding founders or open-source maintainers:
 
-1. **`drafts.create` Only — Never Auto-Sends:** `GmailDraftClient` contains zero `messages.send` or `drafts.send` calls, enforced on every commit by `tests/test_core.py::test_gmail_client_never_sends`. Out of the box, `proofreach` uses zero-OAuth **1-click Gmail Web Compose (`mail.google.com/mail/?view=cm`)** so you never have to hand restricted Gmail tokens to a third-party server.
-2. **`<=10/day` Velocity Cap & `.edu` / `.ac.in` Protection:** Enforces `MAX_DRAFTS_PER_DAY = 10`, validates MX records, blocks role inboxes (`support@`, `billing@`, `noreply@`), and displays an explicit `<=5/day` safety warning when a university `.edu` or `.ac.in` Google Workspace address is detected so students never risk campus email suspension.
-3. **Zero LinkedIn Browser Scraping:** Browserless by design. `proofreach` never touches Playwright cookies, Selenium sessions, or authenticated social DOMs — eliminating the account-ban and cease-and-desist failure modes that killed Easy-Apply scrapers. All signals come from clean public APIs (`yc-oss`, HN Algolia, GitHub REST, RSS, public `/docs`) or job-alert emails forwarded to your own inbox.
-4. **Human Observation Gate & Programmatic Anti-Slop:** Prompts for a 1-line human `--note`, rejects 40+ LLM cliches (`thrilled`, `seamless`, `cutting-edge`, `game-changer`, `hope this finds you`, em-dashes) via `SLOP_PATTERNS`, and caps Touch #1 at `70–95 words`.
-5. **Hardened Local & Sandboxed Execution:** Scraped HTML strips hidden prompt-injection nodes (`display:none`, `visibility:hidden`, `aria-hidden="true"`, comments) and blocks private/loopback/cloud-metadata SSRF IPs. Typst templates decode untrusted strings strictly via `json(bytes(sys.inputs.at("payload")))` inside an isolated `--root` temporary directory — preventing both markup crashes and local file-read traversal.
+1. **Draft-only by construction:** `GmailDraftClient` has zero `messages.send` or `drafts.send` calls, checked on every test run by `tests/test_core.py::test_gmail_client_never_sends`. By default, `proofreach` opens a pre-filled Gmail Web Compose URL (`mail.google.com/mail/?view=cm`) in your browser so you never need to grant Gmail OAuth scopes.
+2. **10-draft daily cap and `.edu` / `.ac.in` warnings:** Enforces `MAX_DRAFTS_PER_DAY = 10`, checks MX records before drafting, skips role addresses (`support@`, `billing@`, `noreply@`), and warns when a university `.edu` or `.ac.in` Google Workspace address is in `profile.json` (recommending `<=5/day` so campus accounts never get suspended).
+3. **Zero LinkedIn or browser-cookie scraping:** `proofreach` never launches Playwright or reads authenticated browser cookies. Every signal comes from public APIs (`yc-oss`, HN Algolia, GitHub REST, RSS, public `/docs`) or job-alert emails forwarded to your own mailbox.
+4. **Human `--note` prompt and `no-ai-slop` lint:** Asks for a one-line observation from testing the target product, checks drafts against Peter Yang's `no-ai-slop` pattern rules (blocking banned hype words, binary contrasts, throat-clearing openers, colon reveals, and decorative em-dashes), and keeps Touch #1 within `70-95` words.
+5. **SSRF and Typst sandbox isolation:** Outbound HTTP requests reject private, loopback, link-local, and cloud-metadata IPs on every redirect hop. Typst templates read untrusted strings strictly via `json(bytes(sys.inputs.at("payload")))` inside an empty `--root` temporary directory.
 
 ---
 
-## 🤝 Sponsors & Ecosystem Partners
+## Sponsors and ecosystem partners
 
-`proofreach` stays **100% MIT open-source, local-first, and free forever** (including BYOK and zero-key Agent Skill / MCP modes) thanks to developer tools and community backers. Ecosystem Partners power optional first-class `--scraper` and `--search` adapters in [`src/providers.py`](src/providers.py) while keeping zero-key HTTP/HN/RSS defaults built in.
+`proofreach` is MIT-licensed, local-first, and free to run (including BYOK and zero-key coding agent / MCP modes). Sponsors fund ongoing maintenance, security testing, and optional `--scraper` and `--search` adapters in [`src/providers.py`](src/providers.py) while keeping zero-key HTTP, HN Algolia, and RSS defaults built in.
 
 <table>
   <thead>
     <tr>
       <th align="left" width="24%">Partner / Slot</th>
       <th align="left" width="22%">CLI / MCP Surface</th>
-      <th align="left" width="54%">What It Unlocks for Builders</th>
+      <th align="left" width="54%">Integration Scope</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td><b>✦ Your DevTool Here</b><br/><sub><a href="docs/SPONSORING.md">Headline Sponsor ($500/mo)</a></sub></td>
       <td><code>--scraper &lt;partner&gt;</code><br/><sub>or Hero SVG Banner</sub></td>
-      <td>Exclusive #1 placement + dark/light README banner + native CLI/MCP adapter &amp; <code>.env.example</code> onboarding slot. <b><a href="https://github.com/sponsors/Sreejesh06">Claim Headline Slot →</a></b></td>
+      <td>Top placement beneath the README hero banner, optional CLI/MCP adapter in <code>src/providers.py</code>, and a commented signup link in <code>.env.example</code>. <b><a href="https://github.com/sponsors/Sreejesh06">Claim Headline Slot →</a></b></td>
     </tr>
     <tr>
       <td><b>✦ Scraping Partner Slot</b><br/><sub><a href="docs/SPONSORING.md">Ecosystem Partner ($250/mo)</a></sub></td>
       <td><code>--scraper firecrawl</code><br/><code>--scraper jina</code></td>
-      <td>Turn JS-rendered startup <code>/docs</code>, <code>/changelog</code>, and SPA portals into clean LLM-ready Markdown for deeper architecture teardowns. <b><a href="docs/SPONSORING.md">Sponsor This Adapter →</a></b></td>
+      <td>Convert client-rendered startup <code>/docs</code>, <code>/changelog</code>, and SPA portals into clean Markdown when plain HTTP misses dynamic pages. <b><a href="docs/SPONSORING.md">Sponsor This Adapter →</a></b></td>
     </tr>
     <tr>
       <td><b>✦ Search Partner Slot</b><br/><sub><a href="docs/SPONSORING.md">Ecosystem Partner ($250/mo)</a></sub></td>
       <td><code>--search tavily</code><br/><code>--search serpapi</code></td>
-      <td>Surface real-time seed funding rounds, engineering blog postmortems, and founder technical interviews with cited snippets. <b><a href="docs/SPONSORING.md">Sponsor This Adapter →</a></b></td>
+      <td>Fetch recent seed-round posts, engineering postmortems, and founder podcasts with source URLs during company research. <b><a href="docs/SPONSORING.md">Sponsor This Adapter →</a></b></td>
     </tr>
     <tr>
       <td><b>✦ Agent &amp; Code Quality Slot</b><br/><sub><a href="docs/SPONSORING.md">Ecosystem Partner ($250/mo)</a></sub></td>
       <td><code>proofreach-mcp</code><br/><sub>CRM / Inference / PR Review</sub></td>
-      <td>Reach engineers wiring MCP servers, fast LLM inference, unified CRM sync, and automated PR reviews inside Claude Code &amp; Cursor. <b><a href="docs/SPONSORING.md">Become a Partner →</a></b></td>
+      <td>Put your MCP tool router, low-latency model gateway, CRM connector, or PR reviewer in front of engineers running Claude Code and Cursor. <b><a href="docs/SPONSORING.md">Become a Partner →</a></b></td>
     </tr>
   </tbody>
 </table>
 
-Read the **[Ecosystem Sponsorship Guide (`docs/SPONSORING.md`)](docs/SPONSORING.md)** for tier details, [GitHub Sponsors (`.github/FUNDING.yml`)](.github/FUNDING.yml), or direct USD/EUR/GBP invoicing. Supporting as an individual? **[Back `proofreach` on GitHub Sponsors →](https://github.com/sponsors/Sreejesh06)**
+See [`docs/SPONSORING.md`](docs/SPONSORING.md) for tier specs, [`.github/FUNDING.yml`](.github/FUNDING.yml), or USD/EUR/GBP invoicing details. Individual backers can also support the project on [GitHub Sponsors](https://github.com/sponsors/Sreejesh06).
 
 ---
 
-## 🧪 Development & Verification
+## Development and tests
 
 ```bash
 git clone https://github.com/Sreejesh06/proofreach.git
@@ -258,11 +262,11 @@ uv pip install -e ".[dev]"
 pytest -q
 ```
 
-All tests run 100% offline against deterministic fixtures (`profile.example.json`, `.env.example`), verifying Typst theme compilation across Unicode/edge-case payloads, SSRF & prompt-injection stripping, `MAX_DRAFTS_PER_DAY`, and the `test_gmail_client_never_sends` invariant. See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`SECURITY.md`](SECURITY.md).
+Tests run offline against deterministic fixtures (`profile.example.json`, `.env.example`), covering Typst compilation on adversarial Unicode and `#include` payloads, SSRF and hidden-DOM stripping, `MAX_DRAFTS_PER_DAY`, and `test_gmail_client_never_sends`. See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`SECURITY.md`](SECURITY.md).
 
 ---
 
-## 📄 License & Attribution
+## License and credits
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
@@ -272,4 +276,4 @@ All tests run 100% offline against deterministic fixtures (`profile.example.json
 
 Released under the [MIT License](LICENSE).
 
-Originally evolved from the MIT-licensed [`seedreach`](https://github.com/Poushali-02/seedreach) foundation by Poushali Bhattacharyya, and re-architected into **`proofreach` (`v1.0.0`)** by **[Sreejesh S (`@Sreejesh06`)](https://github.com/Sreejesh06)** with live GitHub/HN/RSS & unclaimed-issue harvesting (`tiny-fix`), 80ms multi-theme sandboxed Typst PDF compilation, zero-CASA Gmail Web Compose & localhost triage `studio`, Agent Skill (`SKILL.md`) + `FastMCP` server, 4 outreach playbooks, Google Sheets 2-tab tracker, and Streak CRM MCP integration.
+Built on Poushali Bhattacharyya's MIT-licensed [`seedreach`](https://github.com/Poushali-02/seedreach) foundation and expanded into `proofreach` by [Sreejesh S (`@Sreejesh06`)](https://github.com/Sreejesh06) with unclaimed-issue scanning (`tiny-fix`), ~80ms sandboxed Typst PDF compilation across four layouts, Gmail Web Compose and localhost `studio`, the `SKILL.md` agent skill and `FastMCP` server, four outreach playbooks, Peter Yang's [`no-ai-slop`](https://github.com/petergyang/no-ai-slop) editorial checks, Google Sheets tracking, and Streak CRM sync.

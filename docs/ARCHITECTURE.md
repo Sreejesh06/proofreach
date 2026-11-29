@@ -1,167 +1,144 @@
 # How proofreach works
 
-A guide for contributors: what happens during a run, where each piece lives, and how to add a new
-lead source.
+A contributor guide to what happens during single-company research and batch runs, where each module lives, and how to add a new lead source or provider adapter.
 
-## One run, start to finish
+## Single-company research, tiny-fix, and studio flow
 
 ```
-python main.py run --limit 5
+proofreach init --resume cv.pdf --github you
+        │
+        ▼
+  pypdf (/Annots URIs) + GitHub REST ──▶ profile.json (0600, allowlisted URLs & metrics)
+
+proofreach tiny-fix https://acme.dev
+        │
+        ▼
+  safe_get (/docs) + GitHub Issues (0 open PRs) + PyPI/npm pins ──▶ PATCH_BRIEF.md
+
+proofreach research https://acme.dev --mode internship --note "..."
+        │
+        ▼
+  scraper + LiveIntelCollector ──▶ CompanyResearch + slop check ──▶ typst.compile (~80ms PDF)
+                                                                            │
+                                                                            ▼
+                                                  SQLite + Studio (127.0.0.1:7842) / Gmail Compose
+```
+
+1. **Profile verification (`src/onboarding.py`, `src/profile.py`):** `proofreach init` extracts visible text and hidden PDF link annotations (`/Annots` -> `/A` -> `/URI`, where LaTeX `\href` targets live) via `pypdf`. It then queries GitHub REST for public non-fork repositories, README excerpts, and merged external PR counts (`/search/issues`), filters every extracted URL and numeric metric through `verify_profile_provenance`, and writes `profile.json` with `0600` permissions.
+2. **Unclaimed-issue and docs scan (`src/tiny_fix.py`):** `proofreach tiny-fix` fetches the company homepage and `/docs` through `safe_get`, discovers linked GitHub orgs or repos, and checks open issues whose cross-referenced open PR count on `/search/issues` is `0`, broken `/docs` links returning HTTP `404` (ignoring anti-bot `403` responses), and outdated `pip install pkg==x.y.z` or npm version pins in READMEs compared against live PyPI/npm metadata.
+3. **Filtered live-signal collection (`src/intelligence/scraper.py`, `src/research.py`, `src/providers.py`, `src/net_safety.py`):** Every outbound HTTP request passes `assert_safe_http_url` on the initial URL and every `301`/`302` redirect hop, blocking loopback (`127.0.0.0/8`, `::1`), RFC1918 private ranges, CGNAT, and cloud metadata IPs (`169.254.169.254`). HTML parsing removes hidden prompt-injection elements (`display:none`, `visibility:hidden`, `opacity:0`, `font-size:0`, `aria-hidden="true"`, `hidden`, `<template>`, and HTML comments) before text reaches an LLM. Optional `--scraper` (`firecrawl`, `jina`) and `--search` (`tavily`, `serpapi`) adapters in `src/providers.py` follow the same pre-call SSRF check, redact `api_key=` and `Bearer` tokens from logs, and fall back to zero-key HTTP, HN Algolia, and RSS when unconfigured.
+4. **Playbook gates and `no-ai-slop` validation (`src/playbooks.py`, `src/research.py`):** `--mode` selects between `internship`, `freelance-audit`, `oss-first-pr`, and `hackathon-sponsor`. `oss-first-pr` calls `validate_oss_pr_url` up front and refuses to run without an `https://github.com/<owner>/<repo>/pull/<n>` URL, appending an AI-tool disclosure line to the output. When a stealth startup has almost no public docs or repo surface, `research` skips fake bottleneck claims and produces a short 65-word builder intro.
+5. **Sandboxed Typst PDF rendering (`src/pdf_renderer.py`, `src/themes/*.typ`):** `render_teardown_pdf` copies the chosen `.typ` template (`stripe_rfc`, `linear_minimal`, `academic_systems`, or `arch_matrix`, chosen deterministically by `sha256(user:domain)` when `theme="auto"`) into an empty `tempfile.TemporaryDirectory` passed as `root=` to `typst.compile`. Dynamic fields enter strictly as `sys_inputs={"payload": json.dumps(...)}` and are decoded inside Typst via `json(bytes(sys.inputs.at("payload")))` with `safe-link` protocol checks (`http://` and `https://` only). Compilation takes ~75-85ms offline with zero host-filesystem read paths.
+6. **Localhost studio, Gmail compose, and MCP (`src/studio.py`, `src/compose.py`, `src/mcp_server.py`):** `proofreach studio` binds only to `127.0.0.1` (refusing `0.0.0.0`), checks `Host` against DNS rebinding, requires same-origin `Origin` plus a per-session `X-CSRF-Token` on all `POST` endpoints, sets a strict `Content-Security-Policy`, and escapes `</script>` sequences in JSON payloads. `src/compose.py` builds RFC 3986 `%20`-encoded `mail.google.com/mail/?view=cm` URLs alongside recipient-timezone send windows and `.edu`/`.ac.in` Workspace warnings. `src/mcp_server.py` exposes the same pipeline over stdio via `FastMCP` without leaking bytes to `stdout`.
+
+---
+
+## Batch discovery run (`proofreach run`)
+
+```
+proofreach run --limit 5
         │
         ▼
  queued targets (add-target) ──┐
-                               ├─▶ lead ─▶ scrape site ─▶ LLM reads it ─▶ find founder email ─▶ write draft ─▶ Gmail draft
- sources take turns ───────────┘          (scraper)      (extractor)      (email_finder)        (generator)    (gmail_client)
- yc · launchhn · hn · producthunt                                                                                    │
-                                                                                                                     ▼
-                                                                                                     SQLite: drafted / skipped
+                               ├─▶ lead ─▶ scrape site ─▶ LLM extracts profile ─▶ find founder email ─▶ write draft ─▶ Gmail draft
+ sources take turns ───────────┘          (scraper)         (extractor)            (email_finder)       (generator)   (gmail_client)
+ yc · launchhn · hn · producthunt                                                                                           │
+                                                                                                                            ▼
+                                                                                                             SQLite: drafted / skipped
 ```
 
-1. **Leads.** `Pipeline.run` (in `src/pipeline.py`) first processes companies queued with `add-target`,
-   then pulls leads from the sources, one from each in turn (`interleave`). With `PREFER_REGIONS` set,
-   `ranked_interleave` takes the best-ranked lead waiting at the front of any source instead (for example
-   India first, then remote). Companies already in the database, or already seen in this run, are skipped
-   at no cost.
-2. **For each lead**, `Pipeline.process`:
-   1. Normalises the URL to a domain and checks the database. A company that was drafted or skipped
-      before counts as a `duplicate` and is never contacted twice.
-   2. With an Apollo key, looks up the company's headcount and skips it if it's over `MAX_EMPLOYEES`,
-      before any scraping or LLM call (`src/enrichment/company_facts.py`). Unknown companies are kept.
-   3. Scrapes the homepage plus up to two About or Team pages (`src/intelligence/scraper.py`).
-   4. Asks the LLM for a structured `CompanyProfile`: name, summary, domain, founder name, what the
-      company sells and a one-line technical opener (`src/intelligence/extractor.py`). The output is
-      validated with Pydantic and retried once if invalid. A news article or job posting is skipped, and
-      so is a company that clearly isn't software (`clearly_not_software`: not software **and** domain
-      "Other", unless `SKIP_NON_SOFTWARE=0`). Companies the model reads as clearly past early stage
-      (`stage == "growth/large"`) are skipped as well, unless `--include-large` was given. A founder the
-      page doesn't actually name is dropped; for a YC lead whose site names none, the founders on its YC
-      page are used (`yc_founders`, CEO first).
-   5. If the site links to a Greenhouse, Lever or Ashby job board, reads it for open internships and
-      picks an engineering, AI or data one posted in the last `MAX_ROLE_AGE_DAYS` (60) days
-      (`src/enrichment/job_boards.py`). This happens before the email checks, so a company skipped for
-      lack of an address still keeps its apply link. A board that can't be read is logged with a reason.
-   6. Finds an email, best first: Apollo-verified (if configured), the founder's own address on the
-      site, the founder's name in the site's address format, anyone's address on the site, a generic
-      inbox (`src/enrichment/email_finder.py`). Support and role inboxes (`refunds@`, `support@`,
-      `billing@`, ...) are never used (`is_role_inbox`). A bare `{first}@domain` guess is recorded as
-      "needs contact" instead of drafted, unless `ALLOW_GUESSED_EMAILS` is set. So is a generic inbox
-      (`hello@`, `info@`) when a founder is known, unless `GENERIC_INBOX` says otherwise.
-   7. Writes a plain-text draft from your `profile.json`, choosing the project paragraph that matches
-      the company's domain and naming the open internship, if any (`src/outreach/generator.py`).
-   8. Saves it to Gmail Drafts (`src/outreach/gmail_client.py`) and records it in SQLite (`src/db.py`).
-3. The run stops after `--limit` drafts, or after `limit × 6` attempts to cap LLM spend.
-4. **With `JOB_ALERTS=1`**, the run then reads your job-alert emails from the last `JOB_ALERT_DAYS`
-   (`src/sourcing/job_alerts.py`, one parser per sender; Gmail read-only scope). New internships go into
-   the digest with their apply links and are remembered in the `alert_jobs` table so each is listed
-   once. They don't enter the pipeline above: an alert names a company, not its website.
-5. **The tracker** (`src/tracker.py`, unless `TRACK_MAILBOX=0`) checks every drafted company still in
-   play: a draft that left Drafts was sent or deleted; with Gmail read access (only if the token already
-   has it), a message in Sent to that address marks it `sent`, then a "Re:" message from the company's domain
-   that isn't automatic or bulk mail `replied`, and a delivery failure naming it `bounced`. Stages set with `mark` (interview, offer, closed) are never
-   changed. `track` runs the same check on its own.
-   **Reply alerts** (`src/briefs.py`, `deliver_replies`) run after the tracker on every real `run` and
-   `track`, for each company with `replied_at` set and no `reply_alerted_at` (from the database, not this
-   run's changes, so a failed alert is retried). The site is scraped again and `Extractor.ask` fills a
-   `CompanyBrief` schema (what they build, up to 5 stack signals, up to 3 recent items, your closest
-   project, exactly five questions; out-of-bounds answers are refused and retried once). The brief is saved
-   as JSON only when generation worked; otherwise the alert goes out without it. With `--briefs DIR` the
-   alert is written as `<domain>.md` first; if that fails nothing is sent and it stays due. Then it's
-   printed and sent with `send_summary` (cut to Telegram's and Discord's limits in UTF-16 units), and the
-   company is marked alerted. The scheduled-runs template keeps `<domain>.md` in the state branch until its
-   GitHub issue opens. Briefs never read email text; addresses and `@` mentions are taken out.
-6. **Follow-ups** (`src/followups.py`): for companies in the `sent` stage for `FOLLOW_UP_AFTER_DAYS`
-   with no follow-up yet, one short draft (`generate_followup`) joins the first email's Gmail thread
-   (the thread id, `In-Reply-To`/`References`, and the same subject), at most `FOLLOW_UPS_PER_RUN` a run.
-7. **After the run**, `run --digest FILE` writes the digest (`src/digest.py`): roles to apply for,
-   founders to reach on LinkedIn, drafts to review, and each named founder's LinkedIn note and after-accept
-   message (folded), with no email addresses; the scheduled-runs
-   template posts it as a GitHub issue comment. If Telegram or Discord is configured, a one-line summary
-   is sent too (`src/notify.py`).
+1. **Lead ordering (`src/pipeline.py`):** `Pipeline.run` drains companies queued with `add-target` first, then pulls leads round-robin across active sources (`interleave`). When `PREFER_REGIONS` is set, `ranked_interleave` picks the highest-ranked waiting lead across sources (for example, India first, then Remote). Companies already recorded in SQLite or seen earlier in the same run are skipped before any HTTP call.
+2. **Per-company processing (`Pipeline.process`):**
+   1. Enforces `max_drafts_per_day` (default `10`), normalises the URL to a domain, and checks SQLite so a previously `drafted` or `skipped` domain is never contacted twice.
+   2. With an Apollo key configured, checks headcount first (`src/enrichment/company_facts.py`) and skips companies above `MAX_EMPLOYEES` before scraping or calling an LLM.
+   3. Fetches the homepage plus up to two About or Team subpages (`src/intelligence/scraper.py`). Transient timeouts raise `ScrapeError(permanent=False)` and return `error` so queued targets stay retryable instead of being permanently marked `skipped`.
+   4. Extracts a validated `CompanyProfile` via Pydantic (`src/intelligence/extractor.py`), retrying once on malformed JSON. News articles, job-board URLs, non-software businesses (`clearly_not_software`, unless `SKIP_NON_SOFTWARE=0`), and growth/large companies (unless `--include-large`) are skipped. Founder names absent from the scraped text are dropped; for YC companies with uncredited homepages, `yc_founders` supplies the listed founders (CEO first).
+   5. Checks linked Greenhouse, Lever, or Ashby boards (`src/enrichment/job_boards.py`) for engineering, AI, or data internships posted within `MAX_ROLE_AGE_DAYS` (60 days).
+   6. Resolves the best contact address (`src/enrichment/email_finder.py`) with MX verification: Apollo-verified email, founder `mailto:` on site, site-pattern match, named team address, or generic inbox (`hello@`, `info@`, controlled by `GENERIC_INBOX`). Role inboxes (`support@`, `billing@`, `noreply@`, `refunds@`) are always rejected, and unverified `{first}@domain` guesses stop at `"needs contact"` unless `ALLOW_GUESSED_EMAILS=1`.
+   7. Generates the email draft (and optional research PDF/Google Doc when deep company research is enabled), stages it via `GmailDraftClient.create_draft` (`drafts.create` only; `messages.send` and `drafts.send` do not exist in the codebase), and records the row in SQLite (`src/db.py`).
+3. **Stopping condition:** The batch stops at `--limit` drafts or `limit * 6` attempts so runaway skips cannot exhaust LLM quota.
+4. **Forwarded job alerts (`JOB_ALERTS=1`, `src/sourcing/job_alerts.py`):** Parses recent LinkedIn, Naukri, and Internshala job-alert emails via read-only Gmail access (stripping tracking query parameters like `uid`), deduplicating roles in the `alert_jobs` table.
+5. **Mailbox tracker, reply briefs, and follow-ups (`src/tracker.py`, `src/briefs.py`, `src/followups.py`):** `track` reconciles Drafts, Sent, replies, and bounces without overwriting manual stages (`interview`, `offer`, `closed`) set via `mark`. New founder replies trigger `deliver_replies` in `src/briefs.py` to generate a five-question `CompanyBrief` (never reading private email body text). Companies sitting in `sent` for `FOLLOW_UP_AFTER_DAYS` receive at most one threaded follow-up draft (`In-Reply-To` / `References`).
+6. **CRM sync (`src/sheets_tracker.py`, `src/streak_sync.py`):** `sync-sheet` updates a two-tab Google Sheet (`Dashboard` KPI formulas + `Applications` table), and `sync-streak` emits idempotent Streak CRM payloads (`sync_crm` in MCP).
 
-### What gets recorded
+### What SQLite records
 
-| Outcome | When | Recorded? |
-|---|---|---|
-| `drafted` | A draft was saved to Gmail | Yes, never processed again |
-| `skipped` | Site unreachable, or no email found | Yes, never retried (unless `target --force`) |
-| `duplicate` | Already in the database | No, nothing to do |
-| `error` | LLM or Gmail outage, or any unexpected exception in that company (logged as an `ERROR` event; the run moves on to the next company) | **No**, so it's retried next run |
+| Outcome | When | Saved in SQLite? |
+| :--- | :--- | :--- |
+| `drafted` | Draft staged in Gmail or local research pipeline | Yes, never contacted again |
+| `skipped` | Permanent `404`/unreachable domain, >`MAX_EMPLOYEES`, or no valid email | Yes, skipped on future runs unless `--force` |
+| `duplicate` | Domain already in `companies` | No change |
+| `error` | Transient network timeout, daily cap hit, or LLM/API outage | Logged in `events`, company stays retryable on the next run |
 
-`--dry-run` prints drafts and records nothing.
+`--dry-run` prints drafts and leaves SQLite untouched. Schema changes live in `MIGRATIONS` in `src/db.py`, tracked via `PRAGMA user_version` so existing `outreach.db` files upgrade in place on startup.
 
-A drafted company also has a **stage** (columns `stage`, `stage_source`, `stage_at`, `sent_at`,
-`replied_at`): empty while the draft is in Drafts, then `sent`, `replied` or `bounced` from the mailbox,
-`draft gone` when the draft left Drafts with no sent copy found, or `interview`/`offer`/`closed` set with
-`mark`. Schema changes to existing tables go in `MIGRATIONS` in `src/db.py`, counted by
-`PRAGMA user_version`, so older databases (the runner's included) catch up when opened. Migration 2 adds
-`followup_draft_id` and `followed_up_at`, which keep follow-ups to one per company. Migration 3 adds
-`linkedin_note` and `linkedin_message` (`generate_linkedin`, saved on real runs for companies with a named
-founder and shown by `linkedin`). Migration 4 adds `reply_brief` and `briefed_at`; migration 5 adds `replied_by` (the sender's
-display name) and `reply_alerted_at`, marking replies seen before it as already alerted.
+---
 
 ## Where things live
 
 | Path | Responsibility |
-|---|---|
-| `main.py` | Typer CLI: `run`, `target`, `add-target`, `status`, `track`, `brief`, `mark`, `export`, `followups`, `linkedin` |
-| `src/config.py` | Settings from `.env` (Pydantic `BaseSettings`) |
-| `src/profile.py` | Loads and validates `profile.json` (your details) |
-| `src/db.py` | SQLite: companies, statuses, event log, dedupe, run traces |
-| `src/trace.py` | `Trace`: one company's run, step by step (time, tokens, pages read, text cut, founder on the page) |
-| `src/pipeline.py` | Orchestration, source registry (`build_providers`), `interleave` |
-| `src/digest.py` | The run digest (`run --digest`): roles to apply for, founders to reach, drafts to review |
-| `src/notify.py` | The optional one-line run summary to Telegram or Discord |
-| `src/tracker.py` | Where each drafted company stands after the draft (sent, replied, bounced), read from the mailbox |
-| `src/briefs.py` | The company brief sent when a founder replies (#16), to Telegram/Discord and a GitHub issue |
-| `src/followups.py` | One follow-up draft per quiet company, in the same Gmail thread as the first email |
-| `src/sourcing/` | Lead sources: one module per source |
-| `src/intelligence/` | `scraper.py` (HTML to text) and `extractor.py` (LLM to `CompanyProfile`) |
-| `src/enrichment/` | `email_finder.py`, `job_boards.py` (open internships on public job boards) and `company_facts.py` (company size from Apollo) |
-| `src/outreach/` | `generator.py` (email, follow-up and LinkedIn note text) and `gmail_client.py` (creates drafts, never sends; reads job-alert emails only with `JOB_ALERTS=1`, and message dates for the tracker only if the token already allows reading) |
-| `tests/test_core.py`, `tests/test_job_boards.py` | Tests; every network and LLM call is faked (job-board fixtures are recorded real responses) |
+| :--- | :--- |
+| `main.py` | Typer CLI (`init`, `tiny-fix`, `research`, `check-slop`, `prep`, `studio`, `run`, `target`, `add-target`, `status`, `track`, `brief`, `mark`, `export`, `followups`, `linkedin`, `sync-sheet`, `sync-streak`) |
+| `src/config.py` | Pydantic `BaseSettings` loaded from `.env` |
+| `src/onboarding.py` | `proofreach init`: `pypdf` `/Annots` link extraction, GitHub repo/PR verification, provenance allowlist |
+| `src/profile.py` | v1 and v2 `profile.json` loader, voice settings, shipped systems, proof metrics |
+| `src/tiny_fix.py` | Scans target GitHub repos for `0`-PR open issues, `/docs` `404`s, and outdated PyPI/npm pins |
+| `src/slop_guard.py` | Linear-time `no-ai-slop` pattern detector (`check-slop` CLI and `detect_ai_slop` MCP tool) |
+| `src/research.py` | `LiveIntelCollector`, `CompanyResearch` synthesis, URL-case-preserving lowercase formatter, slop checks |
+| `src/playbooks.py` | Playbook modes (`internship`, `freelance-audit`, `oss-first-pr`, `hackathon-sponsor`), `--pr-url` gate, `prep` battlecards |
+| `src/pdf_renderer.py`, `src/themes/*.typ` | Sandboxed ~80ms Typst PDF/SVG compiler and four `.typ` templates |
+| `src/gdocs_client.py` | Local research Markdown writer, Typst publisher hook, and optional Google Docs styler |
+| `src/studio.py`, `src/compose.py` | `127.0.0.1` review server (CSRF/Host/CSP hardened), `view=cm` Gmail URLs, timezone send hints |
+| `src/mcp_server.py` | `FastMCP` stdio server (`proofreach-mcp`) |
+| `src/providers.py`, `src/net_safety.py` | Optional `--scraper` / `--search` adapters and SSRF + redirect IP guards |
+| `src/pipeline.py`, `src/db.py`, `src/trace.py` | Batch orchestration, SQLite state + migrations, per-company trace metrics |
+| `src/sourcing/` | Lead providers (`yc_directory.py`, `launch_hn.py`, `hacker_news.py`, `product_hunt.py`, `job_alerts.py`) |
+| `src/intelligence/` | `scraper.py` (hidden-DOM stripping HTML parser) and `extractor.py` (`CompanyProfile` extraction) |
+| `src/enrichment/` | `email_finder.py` (MX + role-inbox filter), `job_boards.py` (Greenhouse/Lever/Ashby), `company_facts.py` |
+| `src/outreach/` | `generator.py` and `gmail_client.py` (`drafts.create` + `.pdf`-only MIME attachments; never sends) |
+| `src/sheets_tracker.py`, `src/streak_sync.py` | Two-tab Google Sheets sync and Streak CRM sync |
+| `tests/` | Offline `pytest` suite covering unit, security, SSRF, Typst injection, Studio CSRF/XSS, and MCP workflows |
+
+---
 
 ## Adding a lead source
 
-Every source turns some public listing into `Lead`s that point at a **company's own website**. The
-rest of the pipeline is shared. `src/sourcing/launch_hn.py` and `src/sourcing/yc_directory.py` are
-short, complete examples.
+Every lead source in `src/sourcing/` yields `Lead` objects pointing to a company's own domain, and the rest of the pipeline handles scraping, enrichment, and drafting. `src/sourcing/launch_hn.py` and `src/sourcing/yc_directory.py` are clean reference implementations.
 
-1. **Create `src/sourcing/<name>.py`** with a subclass of `BaseSourcingProvider`:
+1. Create `src/sourcing/<name>.py` subclassing `BaseSourcingProvider`:
 
-   ```python
-   class ExampleProvider(BaseSourcingProvider):
-       name = "example"
+```python
+class ExampleProvider(BaseSourcingProvider):
+    name = "example"
 
-       def __init__(self, settings: Settings, client: Optional[httpx.Client] = None) -> None:
-           self.settings = settings
-           self.client = client or httpx.Client(timeout=settings.http_timeout)
+    def __init__(self, settings: Settings, client: Optional[httpx.Client] = None) -> None:
+        self.settings = settings
+        self.client = client or httpx.Client(timeout=settings.http_timeout)
 
-       def iter_leads(self) -> Iterator[Lead]:
-           try:
-               resp = self.client.get(API)
-               resp.raise_for_status()
-               items = resp.json()
-           except (httpx.HTTPError, ValueError) as exc:
-               log.warning("Example source unavailable: %s", exc)
-               return                      # never raise: other sources keep going
-           for item in items:
-               if item.get("website"):     # only leads with the company's own site
-                   yield Lead(url=item["website"], source=self.name,
-                              name_hint=item.get("name"), context=item.get("tagline"))
-   ```
+    def iter_leads(self) -> Iterator[Lead]:
+        try:
+            resp = self.client.get(API)
+            resp.raise_for_status()
+            items = resp.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning("Example source unavailable: %s", exc)
+            return  # log and return so other sources keep running
+        for item in items:
+            if item.get("website"):
+                yield Lead(
+                    url=item["website"],
+                    source=self.name,
+                    name_hint=item.get("name"),
+                    context=item.get("tagline"),
+                )
+```
 
-   Rules:
-   - **Yield lazily**, best leads first. The pipeline may read far past the first few to find
-     companies it hasn't handled.
-   - **Never raise** on network or parsing problems: log a warning and stop.
-   - **Only yield company websites**, never job boards, GitHub, social networks or news articles.
-     `_is_company_host` in `src/sourcing/hacker_news.py` filters common non-company hosts.
-   - Use official APIs or feeds. Don't scrape sites whose terms forbid it (LinkedIn, Wellfound, X).
-2. **Register it** in `build_providers` in `src/pipeline.py`, and add its name to the `--source`
-   help text in `main.py`.
-3. **Make it configurable** if it needs settings: add a field to `src/config.py` and a line to
-   `.env.example`.
-4. **Test it** with a fake client instead of the network. See `_FakeResponse` and the YC and Launch HN
-   tests in `tests/test_core.py`.
-5. **Try it for real:** `python main.py run --limit 2 --dry-run --source <name>`.
-6. **Document it** in the README's core capabilities list.
+Keep four invariants in mind:
+- Yield lazily, highest-signal leads first.
+- Never raise on network or JSON errors; log a warning and return so remaining sources continue.
+- Yield company websites only, filtering out job boards, GitHub, social networks, and news hosts (`_is_company_host` in `src/sourcing/hacker_news.py`).
+- Stick to public APIs and feeds; never scrape sites whose terms forbid automated access (LinkedIn, Wellfound, X).
+
+2. Register the provider in `build_providers` (`src/pipeline.py`) and add its name to `--source` in `main.py`.
+3. Add any new configuration fields to `src/config.py` and `.env.example`.
+4. Test offline with `httpx.MockTransport` or `_FakeResponse` in `tests/test_core.py`, then smoke-test locally with `proofreach run --limit 2 --dry-run --source <name>`.

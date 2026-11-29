@@ -1,214 +1,203 @@
-# `proofreach` v1.0.0 — Authentic Builder Launch Kit (`@Sreejesh06`)
+# proofreach v1.1.0 launch kit (`@Sreejesh06`)
 
-This document contains ready-to-post launch copy, timing windows, asset pairings, and technical FAQ responses for launching **[`Sreejesh06/proofreach`](https://github.com/Sreejesh06/proofreach)** across **Show HN**, **Reddit (`r/SideProject`, `r/developersIndia`, `r/csMajors`)**, **X (Twitter)**, and **LinkedIn**.
+Draft posts, timing windows, media pairings, and tough-question notes for sharing [`Sreejesh06/proofreach`](https://github.com/Sreejesh06/proofreach) on Show HN, Reddit (`r/SideProject`, `r/developersIndia`, `r/csMajors`), X, and LinkedIn.
 
 ---
 
-## Launch Checklist & Optimal Timing Windows
+## Posting schedule and asset map
 
-| Channel | Best Posting Window (IST / PST) | Primary Visual Asset | Core Angle |
+| Channel | Best Window (IST / PST) | Media Asset | Angle |
 | :--- | :--- | :--- | :--- |
-| **1. Show HN** | **Tue or Wed, 10:00 PM IST** (`8:30 AM PST`) | Direct link to `https://github.com/Sreejesh06/proofreach` (README `<picture>` + `assets/demo-preview.gif` loads instantly) | Anti-AIHawk engineering craft: local 80ms Typst RFCs, unclaimed-issue radar, `drafts.create` invariant, zero scraping, MCP/Skill |
-| **2. `r/SideProject`** | **Thu, 7:30 PM IST** (`6:00 AM PST`) | Upload `proofreach-demo.mp4` (`1080p 60fps`) natively; repo link in top comment | 3.5 hours of manual startup research -> 90-second local CLI + `127.0.0.1:7842` triage studio |
-| **3. `r/developersIndia`** | **Sat or Sun, 11:00 AM IST** | Upload `proofreach-demo.mp4` or 3-slide carousel (Studio + Typst RFC + CLI) | Escaping off-campus ATS ghost listings, Internshala alert parser, `.ac.in` safety cap, $0 API keys via Cursor/Claude Code |
-| **4. `r/csMajors`** | **Tue, 9:30 PM IST** (`8:00 AM PST`) | Text post (high organic reach on `r/csMajors`) with GitHub link at bottom | Why `<25`-person seed startups ignore 1,500 Easy-Apply resumes and reply to 1-page engineering teardowns |
-| **5. X (Twitter) Thread** | **Same day as Show HN, 9:45 PM IST** | Native `proofreach-demo.mp4` on Tweet #1 + theme comparison image on Tweet #4 | 7-post visual engineering breakdown + 3 one-line install commands |
-| **6. LinkedIn** | **Wed or Thu, 9:30 AM IST** (or `7:30 PM IST` for US+India overlap) | Native `proofreach-demo.mp4` (`1080p 60fps`) | Maintainer + IITB intern perspective on why AI cover letters fail and how human-reviewed proof-of-work works |
+| 1. Show HN | Tue or Wed, 10:00 PM IST (`8:30 AM PST`) | Direct repo URL (`README.md` loads `<picture>` banner and `assets/demo-preview.gif`) | Local 80ms Typst PDFs, `0`-PR GitHub issue scan, `drafts.create` invariant, zero browser scraping, MCP + skill |
+| 2. `r/SideProject` | Thu, 7:30 PM IST (`6:00 AM PST`) | Native `proofreach-demo.mp4` (`1080p 60fps`), repo URL in first comment | Turning 3 hours of manual startup research into a 90-second local CLI + `127.0.0.1:7842` review studio |
+| 3. `r/developersIndia` | Sat or Sun, 11:00 AM IST | Native `proofreach-demo.mp4` or 3-image gallery (studio, Typst PDF, CLI) | Off-campus startup outreach in India, Naukri/Internshala alert parser, `.ac.in` cap, `$0` API keys via Cursor/Claude Code |
+| 4. `r/csMajors` | Tue, 9:30 PM IST (`8:00 AM PST`) | Plain text post with GitHub link at bottom | What happened across 58 seed startups vs 1,500-applicant ATS queues |
+| 5. X thread | Same day as Show HN, 9:45 PM IST | `proofreach-demo.mp4` on post 1 + 4-theme comparison PNG on post 4 | 7-post technical walkthrough + install commands |
+| 6. LinkedIn | Wed or Thu, 9:30 AM IST (or `7:30 PM IST` for US + India) | Native `proofreach-demo.mp4` (`1080p 60fps`) | 3rd-year CSE + CNCF contributor notes on testing cold proof-of-work across 58 startups |
 
 ---
 
 ## 1. Hacker News (`Show HN`)
 
-### Title (78 chars — under HN's 80-char limit)
-`Show HN: Proofreach – Open-source CLI/MCP for startup engineering teardowns`
-
-*(Alternative title if emphasizing Typst + anti-auto-apply:*  
-`Show HN: Proofreach – Pitch seed startups with Typst RFCs, not Easy-Apply bots`)*
+### Title (76 chars, under HN's 80-char limit)
+`Show HN: Proofreach - Local CLI and MCP for seed startup engineering notes`
 
 ### URL
 `https://github.com/Sreejesh06/proofreach`
 
-### Text / First Author Comment (Post immediately after submitting)
+### First comment by author
 
-Hi HN — I'm Sreejesh, a CS undergrad in India (FOSSEE intern at IIT Bombay, mostly contributing upstream to CNCF/Linux Foundation repos).
+Hi HN, I'm Sreejesh, a 3rd-year CSE undergrad in India (FOSSEE intern at IIT Bombay; most of my evenings go into upstream CNCF and Linux Foundation repos, around 643 commits so far).
 
-Over the last year I watched two things break at the same time in early-stage hiring:
-1. Candidates started running Easy-Apply bots (`AIHawk`, `LazyApply`, etc.) to submit 1,000 LLM-tailored resumes a week.
-2. Seed-stage CTOs (<25 engineers) responded by turning off Easy Apply or hiring interns/engineers directly from GitHub and cold emails before ever posting on Ashby or Greenhouse.
+While looking for startup internships this year, I ran into an ugly loop. Auto-apply bots (`AIHawk`, `LazyApply`, etc.) dump 1,200+ LLM-rewritten resumes onto every remote startup listing within two days. Most `<25`-person seed CTOs I talked to stopped reading their Ashby queues altogether and started hiring people who showed up in their inbox or GitHub issues first.
 
-Cold proof-of-work still gets 15–30% founder reply rates, because showing up with a concrete read on an open SDK issue or `/docs` bottleneck proves you actually looked at the product. Doing that research manually takes ~3 hours of tab-switching per startup.
+When I tested cold outreach across 58 seed startups by reading their `/docs`, reproducing an unclaimed SDK bug, and writing a 1-page note on how I'd fix it, founders actually wrote back. Doing that by hand took me about three hours of tab-switching per company.
 
-I built `proofreach` (MIT, evolved from Poushali Bhattacharyya's `seedreach`) to automate the legwork without turning into a spam cannon.
+I built `proofreach` (MIT, grown out of Poushali Bhattacharyya's `seedreach`) to automate the public reconnaissance and PDF typesetting while keeping my own notes and the Send button manual.
 
-What it actually does locally:
-- **Profile grounding (`proofreach init`):** Extracts text + hidden LaTeX `/Annots` `/URI` links from your `cv.pdf` via `pypdf` and cross-checks your public GitHub repos and merged external PRs so the LLM can only cite links/metrics you actually shipped.
-- **Public-only signal harvesting (`tiny-fix` + `research`):** Queries YC, Launch HN, Ask HN *Who is Hiring*, Product Hunt, and forwarded job-alert emails, then inspects public `/docs`, `/changelog`, HN Algolia threads, and open GitHub issues with `0` open cross-referenced PRs. Zero browser cookies or LinkedIn scraping.
-- **80ms sandboxed Typst PDFs:** Compiles a 1-to-2 page technical RFC or contribution memo locally via `typst` (`json(bytes(sys.inputs.at("payload")))` inside an isolated `--root` temp dir, so untrusted issue strings like `#` or `$` never trigger markup injection or local file reads).
-- **Anti-fingerprint & anti-spam guardrails:** If 500 students send the same Roboto Google Doc to YC founders, everyone loses. `proofreach` ships 4 distinct Typst layouts (`stripe_rfc`, `linear_minimal`, `academic_systems`, `arch_matrix`), asks for a 1-line human observation (`--note`), caps Touch #1 at 70–95 words, enforces `MAX_DRAFTS_PER_DAY = 10`, and **never sends email** (`test_gmail_client_never_sends` locks Gmail to `drafts.create` or zero-OAuth `view=cm` compose URLs).
-- **Maintainer protection on `--mode oss-first-pr`:** As someone who reviews/writes CNCF patches, cold AI GSoC proposals drive maintainers crazy. `oss-first-pr` refuses to generate maintainer outreach unless you pass a real `--pr-url` and appends an explicit AI-tool disclosure footer.
+A few implementation details:
 
-You can run it with zero extra LLM API keys inside Claude Code / Cursor / Codex via `npx skills add Sreejesh06/proofreach`, as a `FastMCP` server (`uvx --from proofreach proofreach-mcp`), or standalone (`uv tool install proofreach` + `proofreach studio` on `127.0.0.1:7842`).
+- `proofreach init` uses `pypdf` to pull both visible text and hidden LaTeX `/Annots` `/URI` hyperlinks out of `cv.pdf`, then cross-checks public repos and merged external PRs via GitHub REST. Any URL or number missing from those two sources gets stripped before drafting, so the model cannot invent projects or fake metrics.
+- `tiny-fix` and `research` pull `<25`-person teams from YC, Launch HN, Ask HN *Who is Hiring*, Product Hunt, and forwarded job-alert emails. From there it checks `/docs`, `/changelog`, HN Algolia threads, and open GitHub issues that have `0` open cross-referenced PRs. No Playwright sessions or LinkedIn cookies touch the network.
+- PDFs compile offline in ~80ms through Python's `typst` wheel. Untrusted strings from scraped issues go in strictly via `json(bytes(sys.inputs.at("payload")))` inside an empty `--root` temp directory, so an issue title containing `#include "/etc/passwd"` or `$100M` renders as literal text instead of executing Typst markup or reading host files.
+- To avoid the "500 students sending the same yellow Roboto Google Doc" problem, `proofreach` hashes `(user, domain)` across 4 different Typst layouts (`stripe_rfc`, `linear_minimal`, `academic_systems`, `arch_matrix`), asks for a 1-line human `--note`, runs Peter Yang's `no-ai-slop` detector on the email text, caps output at 10 drafts a day, and never sends mail (`test_gmail_client_never_sends` locks Gmail to `drafts.create` or `view=cm` compose URLs).
+- On `--mode oss-first-pr`, it refuses to generate maintainer emails unless you pass a real `--pr-url` and appends an AI-tool disclosure line. Reviewing cold AI GSoC proposals on CNCF repos is miserable, and I didn't want to ship a tool that makes that worse.
 
-Happy to answer questions on the Typst `sys.inputs` sandboxing, the anti-slop filter, or where the bottleneck synthesis still gets things wrong.
+If you already pay for Claude Code, Cursor, or Codex, `npx skills add Sreejesh06/proofreach` runs the whole workflow with `$0` in extra API keys. It also runs as an MCP server (`uvx --from proofreach proofreach-mcp`) or standalone CLI (`uv tool install proofreach` + `proofreach studio` on `127.0.0.1:7842`).
 
-### Pre-Drafted Replies to Expected Tough HN Questions
+Happy to dig into the Typst `sys.inputs` sandbox, the `no-ai-slop` rules, or the spots where homepage scraping still gets tripped up by heavy marketing copy.
 
-- **Q: *"Won't founders recognize these teardowns after 20 people use your tool on the same YC batch?"***  
-  **A:** That was my #1 worry while building `v1.0.0` (we called it the "500-student fingerprint problem"). Four architectural choices mitigate it: (1) Touch #1 defaults to a plain 70–95 word email with zero unsolicited PDF attachments unless opted in, (2) we prompt for a 1-line human `--note` from actually trying the product/repo, (3) `tiny-fix` routes candidates toward different unclaimed GitHub issues/`404`s rather than generic homepage summaries, and (4) when generating a PDF, `proofreach` hashes `(user, domain)` across 4 structurally different Typst layouts (`stripe_rfc`, `linear_minimal`, `academic_systems`, `arch_matrix`). If a stealth startup has zero public docs/repos, it skips fake "architecture critiques" altogether and writes a humble 65-word intro.
-- **Q: *"Why local Typst instead of HTML-to-PDF / WeasyPrint / Playwright?"***  
-  **A:** Playwright pulls ~250MB of Chromium and WeasyPrint routinely breaks on macOS/Windows without `brew install pango` / Cairo system libs. Python's `typst` wheel is a ~10MB self-contained Rust binary that compiles a 2-page technical RFC in ~75–85ms offline with deterministic pagination. Passing data strictly via `sys_inputs={"payload": json.dumps(...)}` also avoids every LaTeX/Typst string-escaping bug.
+### Notes for expected HN questions
+
+**Q: Won't founders spot these notes right away once 30 people run it on the same YC batch?**
+
+A: That worried me more than anything else while testing on real companies. Four things keep outputs from converging: (1) Touch #1 defaults to a 70-95 word plain-text email with zero PDF attachments unless you pass `--attach-pdf`, (2) `research` asks for a 1-line `--note` from trying the product yourself, (3) `tiny-fix` points people at specific unclaimed GitHub issues, `404` doc links, and outdated PyPI/npm pins rather than summarizing the landing page, and (4) PDFs rotate across four distinct Typst layouts (`stripe_rfc`, `linear_minimal`, `academic_systems`, `arch_matrix`). Also, when a stealth startup has zero public docs or repos, `proofreach` skips fake architecture guesswork and writes a plain 65-word intro instead.
+
+**Q: Why local Typst instead of HTML-to-PDF, WeasyPrint, or Playwright?**
+
+A: Playwright downloads ~250MB of Chromium, and WeasyPrint breaks on half of macOS and Windows setups until users debug `brew install pango` and Cairo shared libraries. The `typst` Python wheel bundles a ~10MB Rust binary that compiles a 2-page technical note in ~80ms completely offline. Passing a JSON payload through `sys.inputs` also sidesteps all the string-escaping bugs you normally hit generating LaTeX from untrusted web text.
 
 ---
 
-## 2. Reddit — `r/SideProject`
+## 2. Reddit (`r/SideProject`)
 
 ### Title
-`I got tired of seeing 1,500 bot applications per job post, so I built an open-source CLI + localhost studio that drafts real engineering teardowns for seed startups (80ms local Typst PDF, never auto-sends)`
+`After testing cold engineering notes on 58 seed startups, I open-sourced the local CLI + localhost studio I built to automate the research legwork (80ms Typst PDF, draft-only)`
 
 ### Body
 
-Hey `r/SideProject` — sharing **proofreach (`v1.0.0`)**, an MIT-licensed developer tool I've been building and dogfooding to reach early-stage engineering teams (`<25` people) without touching ATS portals or spammy auto-appliers.
+Hey `r/SideProject`, sharing `proofreach` (`v1.1.0`, MIT), a local CLI and localhost review studio I built to reach `<25`-person engineering teams without touching ATS portals or auto-apply bots.
 
-**The problem I wanted to solve:**
-Whenever I pitched a seed startup by actually reading their `/docs`, finding an unclaimed bug in their GitHub SDK, and writing up a 1-page note on how I'd fix it, founders replied. Whenever I clicked "Apply" on a portal with 1,200 other applicants, silence.
-But doing deep technical reconnaissance + formatting a clean PDF + tracking replies took ~3.5 hours per company.
+Whenever I clicked Easy Apply on a portal with 1,200 other applicants this year, I heard nothing back. When I spent an evening reading a seed startup's `/docs`, reproducing an open bug in their Python or Go SDK, and sending the founder an 85-word note with a 1-page fix plan, people actually replied. The annoying part was that pulling repo signals, formatting a clean PDF, and tracking follow-ups took me ~3 hours per company.
 
-**What `proofreach` automates (and what it deliberately keeps manual):**
-- **1-command profile init:** `proofreach init --resume cv.pdf --github yourhandle` pulls both visible text and hidden `/Annots` links from LaTeX PDFs + verifies your real GitHub repos and merged PRs so it never hallucinates projects.
-- **Unclaimed-wedge scanner (`proofreach tiny-fix`):** Scans a target startup's public GitHub org for open issues with `0` open PRs, broken `/docs` 404s, and stale README package versions.
-- **80ms offline PDF engine:** Uses **Typst** locally across 4 distinct design systems (`stripe_rfc`, `linear_minimal`, `academic_systems`, `arch_matrix`) — zero Google Docs OAuth or headless Chrome needed.
-- **Localhost Triage Studio (`proofreach studio`):** Runs strictly on `127.0.0.1:7842` so you can check the live word count (`70–95w` mobile skim target), green zero-slop check, cycle PDF themes with `t`, edit your 1-line personal observation, and open Gmail Web Compose in one click (`o`).
-- **Hard safety rails:** Never auto-sends (`drafts.create` / `view=cm` only), caps daily drafts at `10/day`, and uses zero LinkedIn browser scraping.
+`proofreach` handles the mechanical parts locally and leaves the judgment calls to you:
 
-**3 ways to try it (works with $0 extra API keys if you already use Cursor / Claude Code / Codex):**
+- `proofreach init --resume cv.pdf --github yourhandle` reads visible text plus hidden `/Annots` hyperlinks out of LaTeX PDFs and checks your public GitHub repos and merged PRs, locking your real links and metrics into an allowlist.
+- `proofreach tiny-fix <url>` scans a startup's GitHub org for open issues with `0` open PRs, dead `/docs` `404` links, and stale README package pins.
+- `proofreach research <url> --note "..."` compiles an offline PDF in ~80ms using Typst across 4 layouts (`stripe_rfc`, `linear_minimal`, `academic_systems`, `arch_matrix`) and checks the email draft against Peter Yang's `no-ai-slop` pattern rules.
+- `proofreach studio` opens a local review UI on `127.0.0.1:7842` where you check the word count (`70-95` words), swap PDF themes with `t`, edit your personal note, and open Gmail Web Compose with `o`. It never sends mail automatically and caps daily drafts at 10.
+
+Three ways to run it (costs `$0` in extra API keys if you already use Claude Code, Cursor, or Codex):
+
 ```bash
-# Option A: Coding Agent Skill ($0 extra API keys)
+# Coding agent skill ($0 extra API keys)
 npx skills add Sreejesh06/proofreach
 
-# Option B: MCP Server
+# MCP server
 uvx --from proofreach proofreach-mcp
 
-# Option C: Standalone CLI
+# Standalone CLI
 uv tool install proofreach && proofreach init --resume cv.pdf --github you
 ```
 
 Repo (MIT): https://github.com/Sreejesh06/proofreach
 
-Would genuinely appreciate critique on two things:
-1. Does the `127.0.0.1:7842` triage UI feel fast enough with `j`/`k`/`t`/`o` keyboard shortcuts, or do you prefer pure TUI?
-2. Which of the 4 Typst layouts (`stripe_rfc` vs `linear_minimal`) would you actually read on your phone if you were a founder?
+Two things I'd love feedback on if you try it:
+1. Does the `127.0.0.1:7842` keyboard loop (`j`/`k`/`t`/`o`) feel quick enough, or would you rather stay inside a terminal TUI?
+2. Between `stripe_rfc` and `linear_minimal`, which PDF layout reads cleaner on a phone screen?
 
 ---
 
-## 3. Reddit — `r/developersIndia`
+## 3. Reddit (`r/developersIndia`)
 
 ### Title
-`Built an open-source alternative to Easy-Apply bots for off-campus startup internships & dev bounties — parses YC/HN/Internshala alerts, compiles local Typst teardowns, protects .ac.in emails (MIT)`
+`I tested proof-of-work cold emails across 58 startups instead of spamming off-campus portals, and open-sourced the CLI I built for it (parses YC/HN/Internshala alerts, protects .ac.in accounts)`
 
 ### Body
 
-Hi `r/developersIndia` — I'm a B.E. CSE '28 student here in India (currently doing research internship work with FOSSEE, IIT Bombay and contributing upstream to CNCF projects).
+Hi `r/developersIndia`, I'm a 3rd-year B.E. CSE student (`'28` batch, currently interning with FOSSEE at IIT Bombay and contributing upstream to CNCF repos).
 
-Anyone applying off-campus right now knows how broken regular portals are: a single remote intern role on LinkedIn or Wellfound hits 1,500+ applications in 24 hours because half the internet is running Easy-Apply bots, and half the listings are ghost jobs anyway.
+If you've applied off-campus on LinkedIn or Wellfound lately, you already know how bleak the numbers are. A single remote intern post crosses 1,500 applicants overnight because thousands of people run auto-apply scripts, and half the listings never hire anyone.
 
-The only thing that consistently got me real conversations with startup CTOs and maintainers was **proof-of-work outreach** — finding a `<25`-person team on YC / Launch HN / GitHub, spotting a real issue in their docs or public repo, and sending a short 85-word note + a crisp 1-page architecture/contribution plan.
+What actually got me founder calls across 58 seed startups was picking `<25`-person teams from YC, Launch HN, or GitHub, finding a real gap in their `/docs` or open SDK issues, and sending a short 85-word email backed by a 1-page engineering plan. I originally forked `seedreach` for my own tracker and ended up rewriting most of it into `proofreach` (`v1.1.0`, MIT) so other students and indie devs here can run it without paying ₹15k/month for outbound SaaS tools or fighting Google Cloud OAuth verification screens.
 
-I originally forked `seedreach` for my own pipeline and spent the last few sprints re-architecting it into **`proofreach` (`v1.0.0`)** so any student or indie dev in India can run it cleanly without hitting Google Cloud OAuth walls or burning money on SaaS subscriptions.
+A few parts built specifically for setups in India:
 
-**What's built specifically for our workflow:**
-1. **`$0` API-Key Mode via Coding Agents:** If you already use Cursor, Claude Code, Windsurf, Codex, or Antigravity, run `npx skills add Sreejesh06/proofreach` or `uvx --from proofreach proofreach-mcp` — zero paid enrichment subscriptions (`Clay`/`Apollo` cost ₹15k+/mo) and zero extra LLM keys needed (or use Gemini Flash-Lite's free tier via CLI).
-2. **India + Global Sourcing (`#82` fixed):** Pulls `<25`-person hiring startups from YC (with `PREFER_REGIONS=India,Remote` support), Launch HN, Ask HN, Product Hunt, plus a built-in **Naukri, LinkedIn & Internshala job-alert email parser** (reads alerts forwarded to your inbox — **zero browser scraping**, so your LinkedIn account never gets banned like `AIHawk` users did).
-3. **College `.ac.in` / `.edu` Workspace Protection:** A lot of students don't realize Google Workspace for Education auto-suspends college `.ac.in` accounts if you send sudden cold email bursts or bounce off guessed addresses. `proofreach` blocks `info@`/unverified bounces via MX checks, enforces a hard `MAX_DRAFTS_PER_DAY = 10`, warns when `.ac.in` is detected, and **never sends automatically** (stages drafts or opens 1-click Gmail Web Compose).
-4. **4 Built-In Playbooks (`--mode`):**
-   - `internship` — Seed startup SWE/AI internships
-   - `freelance-audit` — Pitching fixed-scope weekend engineering bounties (e.g., building an MCP server or SDK fix for newly funded startups)
-   - `oss-first-pr` — Finds unclaimed GitHub issues (`0` open PRs) and requires a real `--pr-url` before drafting maintainer notes (no cold AI GSoC spam!)
-   - `hackathon-sponsor` — For college GDG / coding club / fest teams pitching DevTool sponsors
+1. `$0` API-key workflow if you use Cursor, Claude Code, Codex, Windsurf, or Antigravity (`npx skills add Sreejesh06/proofreach` or `uvx --from proofreach proofreach-mcp`). Standalone CLI mode also runs fine on Gemini Flash-Lite's free tier.
+2. Pulls `<25`-person startups from YC (supports `PREFER_REGIONS=India,Remote`), Launch HN, Ask HN, and Product Hunt, and includes parsers for Naukri, LinkedIn, and Internshala job-alert emails forwarded to your inbox. It never scrapes LinkedIn in a headless browser, so your account won't get banned like `AIHawk` users experienced.
+3. Protects college `.ac.in` and `.edu` Google Workspace accounts. Campus admins suspend student accounts fast when mail-merge scripts bounce off guessed emails. `proofreach` checks MX records, blocks role addresses like `support@`, caps output at 10 drafts/day, prints a `<=5/day` warning on `.ac.in` addresses, and only stages drafts or `view=cm` Gmail compose tabs.
+4. Ships four `--mode` playbooks: `internship` for startup SWE/AI roles, `freelance-audit` for fixed-scope weekend sprints (like shipping an MCP server or SDK fix), `oss-first-pr` (scans `0`-PR issues and requires a real `--pr-url` so nobody blasts GSoC maintainers with empty AI proposals), and `hackathon-sponsor` for college GDG / ACM / techfest teams pitching DevTool sponsors.
 
-**GitHub (100% MIT Open Source):** https://github.com/Sreejesh06/proofreach
+GitHub (MIT): https://github.com/Sreejesh06/proofreach
 
-Everything runs locally on macOS/Linux/Windows (`uv tool install proofreach`, ~80ms offline PDF generation via Rust's `typst` wheel — no LaTeX or Google Cloud `credentials.json` required). Let me know if any Indian job-alert format or LaTeX resume template trips up `proofreach init` and I'll patch it today.
+Runs offline-friendly on macOS, Linux, and Windows via `uv tool install proofreach` (uses Rust's `typst` Python wheel for ~80ms PDFs, no TeX Live install needed). If an Indian job-alert email format or a two-column Overleaf LaTeX resume trips up `proofreach init`, drop the layout pattern here and I'll push a fix today.
 
 ---
 
-## 4. Reddit — `r/csMajors`
+## 4. Reddit (`r/csMajors`)
 
 ### Title
-`Why 800 Easy-Apply submissions get 0 interviews at seed startups — and the open-source proof-of-work tool I built instead`
+`What happened when I sent codebase notes to 58 seed startups instead of joining 1,500-person Easy-Apply queues (and the MIT CLI I built to speed up the research)`
 
 ### Body
 
-If you're applying to Fortune 500 or FAANG summer internships, fast ATS autofill (`Simplify` etc.) still makes sense — big companies actually pay recruiters to read Workday/Greenhouse queues.
+For big-tech summer internships, fast autofill extensions (`Simplify`, etc.) still make total sense because large companies pay recruiting teams to filter Workday and Greenhouse queues.
 
-For **seed and Series A startups (`<25` engineers)**, the math flipped completely over the last 18 months:
-- Open-source Easy-Apply bots (`AIHawk` hit 32k stars before LinkedIn issued a C&D) mean a 6-person YC startup gets **1,000+ AI-tailored resumes in 48 hours**.
-- Because anyone can click "Tailor Resume to JD" in 3 seconds, keyword-matched resumes carry **zero signal** to a startup CTO.
-- Most 5-to-15 person startups don't even post intern roles publicly anymore. They hire the student who shows up in the founder's inbox having actually read `/docs`, reproduced open GitHub issue `#142`, and written a concrete 1-page fix/plan.
+At `<25`-person seed and Series A startups, that funnel broke over the last year. Open-source Easy-Apply bots (`AIHawk` hit 32k GitHub stars before LinkedIn sent a cease-and-desist) flood a 6-person YC team with 1,200+ AI-tailored resumes in 48 hours. When anyone can click "rewrite resume to match JD" in three seconds, keyword overlap tells a founder nothing. A lot of 8-person teams I spoke with stopped posting intern listings publicly and just hired students who showed up in their GitHub repo or inbox having already read `/docs` and reproduced an open bug.
 
-The catch is doing that manually takes 3+ hours per company. So I open-sourced the engine I built for myself: **`proofreach`** (MIT).
+Doing that research across 58 startups worked way better for me than portals, though spending three hours per company switching between GitHub issues, changelogs, HN threads, and PDF formatting burned whole weekends. I ended up packaging my workflow into an open-source tool called `proofreach` (MIT).
 
-**How it works without becoming another spam bot:**
-- **Starts from your real code (`proofreach init --resume cv.pdf --github you`):** Extracts text + hidden hyperlinks from LaTeX resumes and pulls your real GitHub repos & merged external PRs. It strictly allowlists your real metrics/URLs so it never invents fake experience.
-- **Finds real engineering wedges (`proofreach tiny-fix`):** Scans hiring seed startups (YC, Launch HN, Ask HN *Who is Hiring*, Product Hunt) for unclaimed open GitHub issues (`0` open PRs), `/docs` 404s, and SDK drift.
-- **Compiles an 80ms local Typst RFC PDF:** Uses 4 distinct layouts (`stripe_rfc`, `linear_minimal`, `academic_systems`, `arch_matrix`) so everyone's memo doesn't look like the same template, while keeping Touch #1 to a **70–95 word plain email** that a CTO can skim on their phone in 15 seconds.
-- **Safe for `.edu` & LinkedIn:** Zero LinkedIn scraping (browserless public APIs only), `<=10/day` hard cap so you never trip university Google Workspace spam locks, and **test-enforced draft-only mode** — a human always reviews in `proofreach studio` (`127.0.0.1:7842`) and clicks Send in Gmail.
+What happens during a run:
 
-If you already have Claude Code, Cursor, or Codex from the student pack/pro tier, you can run it with **$0 extra API keys** in 60 seconds:
+- `proofreach init --resume cv.pdf --github you` extracts visible text and hidden hyperlinks from LaTeX resumes via `pypdf` and pulls your real GitHub repos and merged external PRs. If a link or metric isn't in your actual history, it gets stripped before drafting.
+- `proofreach tiny-fix <url>` checks a startup's public GitHub org for open issues with `0` open PRs, dead `/docs` `404` links, and outdated README package pins.
+- `proofreach research <url>` compiles a 1-page PDF note in ~80ms offline with Typst across 4 layouts (`stripe_rfc`, `linear_minimal`, `academic_systems`, `arch_matrix`), runs a `no-ai-slop` check on the email, and keeps Touch #1 between 70 and 95 words so a founder can read it on their phone in 15 seconds.
+- Zero LinkedIn browser scraping, `<=10` drafts/day cap so you don't lock your `.edu` Google Workspace account, and no auto-send code anywhere in the repo. You review everything on `127.0.0.1:7842` (`proofreach studio`) and click Send yourself in Gmail.
+
+If you have Claude Code, Cursor, or Codex from student credits, you can run it with `$0` in extra API keys:
+
 ```bash
 npx skills add Sreejesh06/proofreach
 ```
-Or standalone via `uv tool install proofreach`.
 
-Repo & full architecture docs: https://github.com/Sreejesh06/proofreach
+Or install standalone with `uv tool install proofreach`.
 
-Happy to share what worked (and what flopped) for me on Touch #1 word counts and founder follow-up timing if anyone is grinding startup outreach right now.
+Repo: https://github.com/Sreejesh06/proofreach
+
+Happy to share what bombed for me early on (like attaching two PDFs on cold email #1 or critiquing stealth startups that had almost nothing public) if anyone is running cold startup outreach this semester.
 
 ---
 
-## 5. X (Twitter) Launch Thread (7 Posts)
+## 5. X launch thread (7 posts)
 
-### Post 1 (Attach native `1080p 60fps` `proofreach-demo.mp4`!)
-Stop blasting 1,000 Easy-Apply portals. Show up in a founder's inbox with a real engineering teardown.
+### Post 1 (attach native `1080p 60fps` `proofreach-demo.mp4`)
+When a 10-person seed startup posts a role, bots dump 1,500 resumes into Ashby in 48 hours. Founders stop reading the queue and reply to people who actually read their codebase.
 
-Today I'm open-sourcing **proofreach v1.0.0** (MIT) — a local CLI, MCP server & coding-agent skill that turns live GitHub issues + `/docs` signals into 80ms Typst RFC proposals and draft-only founder emails.
+I just open-sourced `proofreach` v1.1.0 (MIT), a local CLI, MCP server, and agent skill for startup engineering notes.
 
-Zero browser scraping. Zero auto-send. 👇
+### Post 2
+2/ I tested this workflow across 58 seed startups as a 3rd-year CSE undergrad.
 
-### Post 2 (The Problem)
-2/ Seed startups (<25 engineers) drown in 1,500 bot-tailored resumes within 48h of posting a role.
+Reading `/docs`, reproducing open SDK issue `#142`, and writing a 1-page plan got real founder replies, while portals got silence. Doing the research by hand took 3 hours per startup, so I automated the legwork.
 
-Meanwhile B2B sales tools (Clay + Instantly) cost $300/mo to send "Congrats on your seed round!" fluff.
+### Post 3
+3/ Every run starts from verified facts:
 
-Founders ignore both. They reply to builders who read the docs, spotted a real bug, and mapped out the fix.
+- `proofreach init --resume cv.pdf --github you` pulls visible text + hidden LaTeX `/Annots` links via `pypdf` and checks your merged GitHub PRs.
+- `proofreach tiny-fix` scans YC, Launch HN, and Ask HN teams for open GitHub issues with `0` open PRs, `/docs` 404s, and stale package pins.
 
-### Post 3 (The Engine + `tiny-fix`)
-3/ Before writing a word, `proofreach` grounds itself in primary evidence:
+### Post 4 (attach 4-up Typst theme preview PNG)
+4/ If 500 students send YC founders the same yellow Roboto Google Doc, everyone gets tuned out.
 
-• `proofreach init --resume cv.pdf --github you` (extracts hidden LaTeX `/Annots` links + verified GitHub PRs)
-• `proofreach tiny-fix` scans YC / Launch HN / Ask HN startups for unclaimed GitHub issues (`0` open PRs), `/docs` 404s & SDK drift.
+`proofreach` compiles offline in ~80ms with Typst across 4 layouts (`stripe_rfc`, `linear_minimal`, `academic_systems`, `arch_matrix`), asks for your 1-line `--note`, and lints drafts with Peter Yang's `no-ai-slop` rules.
 
-### Post 4 (4 Typst Themes — Attach 4-up theme preview image)
-4/ What happens if 500 devs send YC founders the exact same Google Doc template? Instant spam fatigue.
+### Post 5
+5/ Four `--mode` playbooks are built in:
 
-So `proofreach` compiles offline in ~80ms via **Typst** across 4 distinct design systems (`stripe_rfc`, `linear_minimal`, `academic_systems`, `arch_matrix`) + requires a 1-line human observation (`--note`).
+- `internship`: `<25`-eng startup SWE/AI roles
+- `freelance-audit`: Weekend `$500-$1.5k` SDK or MCP sprints
+- `hackathon-sponsor`: Student club DevRel pitches
+- `oss-first-pr`: Gated behind a real `--pr-url` + AI disclosure footer (after 643 CNCF commits, I refuse to ship a GSoC spam cannon)
 
-### Post 5 (Playbooks + CNCF Guardrail)
-5/ Ships with 4 purpose-built playbooks (`--mode`):
+### Post 6
+6/ `proofreach studio` runs on `127.0.0.1:7842` (with `Host`, `Origin`, and CSRF checks):
 
-• `internship` — unposted seed SWE/AI roles
-• `freelance-audit` — weekend $500–$1.5k SDK/MCP sprints
-• `hackathon-sponsor` — campus club DevRel pitches
-• `oss-first-pr` — hard-gated behind a real `--pr-url` + AI disclosure footer (as a 643-commit CNCF contributor: zero cold AI GSoC spam).
+- Check the `70-95` word count and `no-ai-slop` warnings beside the rendered PDF
+- `j`/`k` navigate, `t` swap Typst layout, `o` open Gmail Web Compose (`view=cm`, no GCP OAuth needed)
+- `drafts.create` invariant enforced in CI, capped at `<=10/day`
 
-### Post 6 (Localhost Studio + Safety Invariants)
-6/ Review everything side-by-side in `proofreach studio` (`127.0.0.1:7842`):
-
-• `70–95w` mobile-skim check + programmatic `SLOP_PATTERNS` blocker
-• `j`/`k` navigate, `t` swap Typst theme, `o` open 1-click Gmail Web Compose (`view=cm` — zero GCP OAuth needed)
-• CI-locked `drafts.create` invariant + `<=10/day` `.edu`/`.ac.in` cap.
-
-### Post 7 (3 Ways to Start in 60s + Link)
-7/ Run it in 60 seconds with **$0 extra API keys** inside Claude Code, Cursor, Codex, Windsurf, or Antigravity:
+### Post 7
+7/ Run it in 60 seconds with `$0` extra API keys inside Claude Code, Cursor, Codex, Windsurf, or Antigravity:
 
 `npx skills add Sreejesh06/proofreach`
 
@@ -216,35 +205,36 @@ Or via MCP / CLI:
 `uvx --from proofreach proofreach-mcp`
 `uv tool install proofreach`
 
-100% MIT open source — star & try it here:
+Code and docs (MIT):
 https://github.com/Sreejesh06/proofreach
 
 ---
 
-## 6. LinkedIn Builder Post
+## 6. LinkedIn post
 
-### Post Copy (Attach native `1080p 60fps` `proofreach-demo.mp4`!)
+### Post copy (attach native `1080p 60fps` `proofreach-demo.mp4`)
 
-Seed-stage startups (<25 engineers) don't have a talent shortage — they have a signal shortage.
+Over the past few months I tested cold engineering outreach across 58 seed startups while finishing my 3rd year in CSE (interning with FOSSEE at IIT Bombay and contributing 643 commits across upstream CNCF and Linux Foundation repos).
 
-When a single remote engineering listing receives 1,200+ bot-submitted applications in 48 hours, keyword-matched resumes stop meaning anything. Across both startup teams and open-source projects (where I've spent the past year contributing 643+ commits across CNCF & Linux Foundation repos alongside research work with FOSSEE at IIT Bombay), the people who actually get replies do something completely different:
+Founders at 8-to-15 person startups told me the same thing almost word for word. When a remote listing hits 1,200 bot-submitted applications in two days, nobody on a small engineering team has time to open the queue.
 
-They read the `/docs` and `/changelog`, find an unclaimed open GitHub issue, connect it to a system they've actually shipped, and send a concise, honest engineering note.
+The messages that started real conversations were much simpler. I read their `/docs` and `/changelog`, reproduced an unclaimed issue in their public SDK, linked a similar system I'd already shipped, and kept the first email under 90 words.
 
-Doing that research manually takes ~3 hours per company. So I built and open-sourced **proofreach v1.0.0** (MIT) — a proof-of-work outreach engine for engineers, CS students, and indie builders.
+Doing that research manually took me close to three hours per company, so I packaged and open-sourced the tool I built for my own workflow: `proofreach` v1.1.0 (MIT).
 
-How we engineered it to raise signal instead of adding noise:
-• **Primary-source research (`tiny-fix` + `research`):** Harvests public YC, Launch HN, Ask HN, and Product Hunt launches, then inspects live `/docs`, changelogs, and open GitHub issues with `0` open PRs (zero LinkedIn browser scraping or account-ban risk).
-• **Zero-hallucination profile grounding (`proofreach init`):** Parses your resume PDF (including hidden LaTeX `/Annots` links) and live GitHub repos/PRs into a strict provenance allowlist.
-• **80ms offline Typst RFCs:** Compiles bespoke technical memos locally across 4 distinct design systems (`stripe_rfc`, `linear_minimal`, `academic_systems`, `arch_matrix`) so outreach never collapses into a single recognizable template.
-• **Strict human-in-the-loop guardrails:** Enforces a 1-line human observation gate, caps drafts at `<=10/day` (protecting student `.edu`/`.ac.in` accounts), hard-gates `--mode oss-first-pr` behind a real `--pr-url`, and **never auto-sends** — staging cleanly via `proofreach studio` (`127.0.0.1:7842`) into 1-click Gmail Web Compose.
+What it does on your machine:
 
-You can run it today with **$0 extra LLM API keys** inside Claude Code, Cursor, Codex, or Antigravity:
+- `proofreach init` reads visible text and hidden LaTeX `/Annots` links from `cv.pdf` via `pypdf` and cross-checks your public GitHub repos and merged PRs so drafts only cite work you actually shipped.
+- `proofreach tiny-fix` and `research` pull `<25`-person startups from YC, Launch HN, Ask HN, Product Hunt, and forwarded job-alert emails, then scan public `/docs` and GitHub repos for open issues with `0` open PRs (zero LinkedIn browser scraping).
+- Compiles a 1-page engineering note PDF offline in ~80ms via Typst across four layouts (`stripe_rfc`, `linear_minimal`, `academic_systems`, `arch_matrix`), and checks every email draft against Peter Yang's `no-ai-slop` rules.
+- Asks for your 1-line observation from trying the product, gates `--mode oss-first-pr` behind a real `--pr-url`, caps output at 10 drafts/day to protect student `.edu` and `.ac.in` accounts, and stages drafts via `proofreach studio` (`127.0.0.1:7842`) into Gmail Web Compose without ever auto-sending.
+
+If you use Claude Code, Cursor, Codex, or Antigravity, you can run it with `$0` in extra API keys:
 `npx skills add Sreejesh06/proofreach`
 
-Or standalone via `uv tool install proofreach` / `uvx --from proofreach proofreach-mcp`.
+Or install standalone via `uv tool install proofreach` / `uvx --from proofreach proofreach-mcp`.
 
-Full source code, architecture docs, and 4 built-in playbooks (`internship`, `freelance-audit`, `oss-first-pr`, `hackathon-sponsor`) on GitHub:
+Repo and architecture notes:
 https://github.com/Sreejesh06/proofreach
 
-*(Originally evolved from Poushali Bhattacharyya's MIT-licensed `seedreach` foundation — thank you for the clean starting point.)*
+(Grown out of Poushali Bhattacharyya's MIT-licensed `seedreach` repo, with thanks for the clean starting point, and incorporating Peter Yang's `no-ai-slop` editorial checks.)
