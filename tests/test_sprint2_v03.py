@@ -464,3 +464,132 @@ def test_studio_loopback_binding_csrf_host_rebinding_xss_and_pdf_preview(tmp_pat
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_sprint2_ux_and_bug_hunter_regressions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    fake_settings = Settings(
+        _env_file=None,
+        db_path=tmp_path / "reg.db",
+        research_dir=tmp_path / "research",
+    )
+    monkeypatch.setattr(mcp_server, "get_settings", lambda: fake_settings)
+
+    # 1. `cwd == "/"` path containment regression (`#73.1`)
+    monkeypatch.chdir("/")
+    bad_csv_from_root = mcp_server.sync_crm(action="export_csv", csv_path="/etc/evil_export.csv")
+    assert bad_csv_from_root["status"] == "error"
+
+    # 2. Whitespace `founder_name` & markdown-only `company_name` (`#73.3`)
+    sample_dossier = {
+        "target_role_track": "backend engineering intern",
+        "company_stand": "EdgeKV builds replicated consensus state stores.",
+        "realtime_signals": ["Open issue edgekv/core#7 on raft snapshot truncation."],
+        "stack_and_architecture": ["Rust", "Raft"],
+        "flaws_and_gaps": [
+            "Snapshot truncation blocks follower append entries.",
+            "Client retry lacks jitter.",
+        ],
+        "contribution_plan": [
+            "Week 1-2: Decouple snapshot compaction onto background worker.",
+            "Week 3-4: Add chaos tests.",
+        ],
+        "call_questions": [
+            "How large are snapshots in production?",
+            "Are followers catching up over gRPC streams?",
+            "Which stability milestone matters most next month?",
+        ],
+    }
+    res_ws = mcp_server.generate_teardown_pdf(
+        domain="edgekv.dev",
+        company_name="***",
+        founder_name="   ",
+        dossier=sample_dossier,
+        theme="linear_minimal",
+    )
+    assert res_ws["status"] == "ok"
+
+    # 3. Deep GitHub sub-URL parsing (`#73.4`)
+    def gh_sub_handler(req: httpx.Request) -> httpx.Response:
+        if "api.github.com/repos/acmesdk/py-sdk/issues" in str(req.url):
+            return httpx.Response(200, json=[{"number": 42, "title": "Fix timeout", "created_at": "2026-11-25T00:00:00Z", "labels": [], "comments": 0}])
+        if "api.github.com/search/issues" in str(req.url):
+            return httpx.Response(200, json={"total_count": 0})
+        return httpx.Response(200, json={"name": "py-sdk", "language": "Python", "fork": False})
+
+    deep_report = scan_tiny_fixes(
+        "https://github.com/acmesdk/py-sdk/issues",
+        client=httpx.Client(transport=httpx.MockTransport(gh_sub_handler)),
+        write_brief=False,
+    )
+    assert deep_report.github_owner == "acmesdk"
+    assert deep_report.domain == "acmesdk-py-sdk"
+    assert [c.issue_number for c in deep_report.candidates] == [42]
+
+    # 4. `"jam on"` slop pattern (`#69.5`) & `--lowercase` CLI flag (`#69.3`)
+    jam_lint = validate_playbook_draft(
+        "Quick note",
+        "Hi Ada,\n\nWould love to jam on a 15-min call next week about distributed consensus internals and testing.\n\nAlex",
+    )
+    assert jam_lint["valid"] is False and "jam on" in jam_lint["slop_hits"]
+
+    runner = CliRunner()
+    for subcmd in ("run", "target", "research"):
+        help_res = runner.invoke(cli_main.app, [subcmd, "--help"])
+        assert help_res.exit_code == 0 and "--lowercase" in help_res.output
+
+    # 5. Studio whitespace founder, malformed `flaws_and_gaps: [""]`, `?download=1`, `note` sync & `oss-first-pr` lint (`#69.4`, `#73.2`, `#73.5`)
+    db = Database(fake_settings.db_path)
+    db.mark_drafted(
+        "ws-co.dev",
+        "https://ws-co.dev",
+        "research",
+        company_name="   ",
+        founder_name="   ",
+        founder_email="maintainer@ws-co.dev",
+        email_source="mailto",
+        draft_id="d-ws",
+    )
+    db.save_research("ws-co.dev", "", json.dumps({"flaws_and_gaps": [""]}))
+    db.save_artifact_metadata("ws-co.dev", playbook_mode="oss-first-pr")
+
+    srv = create_studio_server("127.0.0.1", 0, settings=fake_settings, db=db)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    burl = f"http://127.0.0.1:{srv.bound_port}"
+    try:
+        with httpx.Client() as c:
+            assert c.get(f"{burl}/").status_code == 200
+            dl = c.get(f"{burl}/api/pdf/ws-co.dev?theme=stripe_rfc&download=1")
+            assert dl.status_code == 200
+            assert "attachment;" in dl.headers.get("content-disposition", "")
+
+            r_render = c.post(
+                f"{burl}/api/render-pdf",
+                headers={"Origin": burl, "X-CSRF-Token": srv.csrf_token},
+                json={"domain": "ws-co.dev", "theme": "academic_systems", "note": "live studio note"},
+            )
+            assert r_render.status_code == 200
+            assert c.get(f"{burl}/api/companies").json()["companies"][0]["note"] == "live studio note"
+
+            r_oss = c.post(
+                f"{burl}/api/draft/update",
+                headers={"Origin": burl, "X-CSRF-Token": srv.csrf_token},
+                json={
+                    "domain": "ws-co.dev",
+                    "to_email": "maintainer@ws-co.dev",
+                    "subject": "Follow-up on PR 12",
+                    "body": (
+                        "Hi Maintainer,\n\nOpened https://github.com/wsco/core/pull/12 fixing the retry race in the worker pool "
+                        "and would appreciate a quick 15-min design chat on the follow-up benchmarks.\n\n"
+                        "Note: Used Proofreach to organize repo signals while preparing PR 12; patch and tests verified locally by hand."
+                    ),
+                    "note": "live studio note",
+                    "theme": "academic_systems",
+                },
+            )
+            assert r_oss.status_code == 200
+            assert r_oss.json()["lint"]["mode"] == "oss-first-pr"
+            assert r_oss.json()["lint"]["valid"] is True
+    finally:
+        srv.shutdown()
+        srv.server_close()

@@ -22,6 +22,7 @@ from src.pdf_renderer import THEMES, build_typst_payload, render_teardown_pdf, s
 from src.playbooks import validate_playbook_draft
 from src.profile import PROFILE_PATH, Profile, ProfileError, load_profile
 from src.research import CompanyResearch, SLOP_PATTERNS
+from src.utils import strip_markdown
 
 log = logging.getLogger(__name__)
 
@@ -65,14 +66,16 @@ def _collect_studio_companies(db: Database, settings: Settings, profile: Optiona
             except ValueError:
                 rj = {}
 
-        co_name = str(d.get("company_name") or dom)
+        co_name = str(d.get("company_name") or "").strip() or dom
+        founder_clean = str(d.get("founder_name") or "").strip()
+        salutation = (founder_clean or co_name).split()[0] if (founder_clean or co_name).split() else dom
         to_email = str(d.get("founder_email") or "")
         subject = str(d.get("draft_subject") or rj.get("email_subject") or f"Engineering note - {co_name}")
         body = str(
             d.get("draft_body")
             or rj.get("email_body")
             or (
-                f"Hi {(d.get('founder_name') or co_name).split()[0]},\n\n"
+                f"Hi {salutation},\n\n"
                 f"Studied {co_name}'s engineering surface on {dom} and sketched a short 1-page architecture note "
                 f"on concrete reliability edges I could help own. Happy to send the pdf over or hop on a quick "
                 f"15-min call next week?\n\nBest,\n{profile.first_name if profile else 'Candidate'}"
@@ -131,8 +134,8 @@ def _ensure_company_pdf(
         if row is not None:
             saved_row = dict(row)
 
-    co_name = str((saved_row or {}).get("company_name") or domain.split(".")[0].title())
-    founder_full = str((saved_row or {}).get("founder_name") or "")
+    co_name = strip_markdown(str((saved_row or {}).get("company_name") or "")).strip() or domain.split(".")[0].title() or domain
+    founder_full = strip_markdown(str((saved_row or {}).get("founder_name") or "")).strip()
     first, _, last = founder_full.partition(" ")
     human_note = str((saved_row or {}).get("human_note") or "")
     mode = str((saved_row or {}).get("playbook_mode") or "internship")
@@ -144,50 +147,69 @@ def _ensure_company_pdf(
         except ValueError:
             rj = {}
 
-    company_obj = CompanyProfile(
-        company_name=co_name,
-        one_line_summary=str(rj.get("company_stand") or f"{co_name} engineering platform.")[:200],
-        core_domain="DevTools",
-        founder_first_name=first or None,
-        founder_last_name=last or None,
-        personalized_hook=str((rj.get("flaws_and_gaps") or [f"Studied {co_name} workflows."])[0])[:200],
-    )
+    clean_summary = strip_markdown(str(rj.get("company_stand") or "")).strip()[:200] or f"{co_name} engineering platform."
+    clean_gaps = [strip_markdown(str(g)).strip() for g in (rj.get("flaws_and_gaps") or []) if strip_markdown(str(g)).strip()]
+    clean_hook = (clean_gaps[0][:200] if clean_gaps else "") or f"Studied {co_name} workflows."
+    try:
+        company_obj = CompanyProfile(
+            company_name=co_name,
+            one_line_summary=clean_summary,
+            core_domain="DevTools",
+            founder_first_name=first.strip() or None,
+            founder_last_name=last.strip() or None,
+            personalized_hook=clean_hook,
+        )
+    except Exception:
+        company_obj = CompanyProfile(
+            company_name=domain,
+            one_line_summary=f"{domain} engineering platform.",
+            core_domain="DevTools",
+            personalized_hook=f"Studied {domain} workflows.",
+        )
 
     try:
         research_obj = CompanyResearch.model_validate(rj)
     except Exception:
+        def _clean_items(key: str, fallback: list[str], min_items: int = 1) -> list[str]:
+            vals = [strip_markdown(str(x)).strip() for x in (rj.get(key) or []) if strip_markdown(str(x)).strip()]
+            return vals if len(vals) >= min_items else fallback
+
+        stand_clean = strip_markdown(str(rj.get("company_stand") or "")).strip()
         research_obj = CompanyResearch(
             target_role_track="backend engineering intern",
-            company_stand=str(rj.get("company_stand") or f"{co_name} builds developer and workflow infrastructure at {domain}."),
-            realtime_signals=list(rj.get("realtime_signals") or [f"Reviewed public engineering surface on {domain}."]),
-            stack_and_architecture=list(rj.get("stack_and_architecture") or ["Modern web & API stack"]),
-            flaws_and_gaps=list(
-                rj.get("flaws_and_gaps")
-                or [
+            company_stand=stand_clean or f"{co_name} builds developer and workflow infrastructure at {domain}.",
+            realtime_signals=_clean_items("realtime_signals", [f"Reviewed public engineering surface on {domain}."], 1),
+            stack_and_architecture=_clean_items("stack_and_architecture", ["Modern web & API stack"], 1),
+            flaws_and_gaps=_clean_items(
+                "flaws_and_gaps",
+                [
                     f"Idempotency and retry boundary hardening across {co_name} external integrations.",
-                    f"End-to-end observability and regression test coverage on core workflows.",
-                ]
+                    "End-to-end observability and regression test coverage on core workflows.",
+                ],
+                2,
             ),
-            contribution_plan=list(
-                rj.get("contribution_plan")
-                or [
+            contribution_plan=_clean_items(
+                "contribution_plan",
+                [
                     "Week 1-2: Ship deterministic retry and boundary tests across core endpoints.",
                     "Week 2-4: Add latency telemetry and production integration benchmarks.",
-                ]
+                ],
+                2,
             ),
-            call_questions=list(
-                rj.get("call_questions")
-                or [
+            call_questions=_clean_items(
+                "call_questions",
+                [
                     f"Which reliability or velocity bottleneck on {co_name}'s roadmap is sharpest right now?",
                     "How are integration regressions caught in CI before deploy today?",
                     "What would make an incoming engineer an immediate multiplier in Week 2?",
-                ]
+                ],
+                3,
             ),
             email_format_archetype="repo_issue_teardown",
             alignment_rationale="Direct systems match.",
             email_subject=f"{co_name} architecture note",
             email_body=(
-                f"Hi {first or co_name},\n\n"
+                f"Hi {first.strip() or co_name},\n\n"
                 f"Studied {co_name}'s public workflows on {domain} and wrote up a concise 1-page engineering "
                 f"note on retry idempotency and observability edges I could help own right away. "
                 f"Would you be open to a quick 15-min call next week to discuss an intern or starter sprint?\n\n"
@@ -544,7 +566,7 @@ def _render_studio_html(
             Open in Gmail Compose ↗ [o]
           </a>
           <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--pr-ink-muted);">
-            <a id="downloadPdfLink" href="#" style="color:var(--pr-cobalt-fg);text-decoration:none;">Download PDF ↓</a>
+            <a id="downloadPdfLink" href="#" download style="color:var(--pr-cobalt-fg);text-decoration:none;">Download PDF ↓</a>
             <span>Never auto-sends mail</span>
           </div>
         </div>
@@ -606,7 +628,7 @@ def _render_studio_html(
         wordMeterBadge.textContent = words + 'w — Mobile Scroll Risk (trim ' + (words - 95) + 'w)';
       }}
 
-      const combined = subj + ' ' + body;
+      const combined = (subj + ' ' + body).replace(/https?:\\/\\/\\S+/gi, ' ');
       let hit = '';
       for (const rx of SLOP_REGEXES) {{
         const m = combined.match(rx);
@@ -695,7 +717,7 @@ def _render_studio_html(
       syncThemeButtons(co.theme || 'stripe_rfc');
       const pdfUrl = '/api/pdf/' + encodeURIComponent(co.domain) + '?theme=' + encodeURIComponent(co.theme || 'stripe_rfc') + '&v=' + Date.now();
       pdfFrame.src = pdfUrl;
-      downloadPdfLink.href = pdfUrl;
+      downloadPdfLink.href = pdfUrl + '&download=1';
       renderQueue();
       updateMeters();
     }}
@@ -722,6 +744,9 @@ def _render_studio_html(
       }});
       if (resp.ok) {{
         saveStatus.textContent = 'Saved ✓';
+        const pdfUrl = '/api/pdf/' + encodeURIComponent(co.domain) + '?theme=' + encodeURIComponent(co.theme || 'stripe_rfc') + '&v=' + Date.now();
+        pdfFrame.src = pdfUrl;
+        downloadPdfLink.href = pdfUrl + '&download=1';
       }} else {{
         saveStatus.textContent = 'Save error';
       }}
@@ -731,12 +756,13 @@ def _render_studio_html(
       if (!STATE.companies.length) return;
       const co = STATE.companies[activeIdx];
       co.theme = themeId;
+      co.note = noteInput.value;
       syncThemeButtons(themeId);
       compileLatencyBadge.textContent = 'Compiling...';
       const resp = await fetch('/api/render-pdf', {{
         method: 'POST',
         headers: {{ 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }},
-        body: JSON.stringify({{ domain: co.domain, theme: themeId }})
+        body: JSON.stringify({{ domain: co.domain, theme: themeId, note: co.note }})
       }});
       if (resp.ok) {{
         const data = await resp.json();
@@ -744,7 +770,7 @@ def _render_studio_html(
       }}
       const pdfUrl = '/api/pdf/' + encodeURIComponent(co.domain) + '?theme=' + encodeURIComponent(themeId) + '&v=' + Date.now();
       pdfFrame.src = pdfUrl;
-      downloadPdfLink.href = pdfUrl;
+      downloadPdfLink.href = pdfUrl + '&download=1';
     }}
 
     function cycleTheme() {{
@@ -920,7 +946,8 @@ class _StudioHandler(BaseHTTPRequestHandler):
 
             self.send_response(200)
             self.send_header("Content-Type", "application/pdf")
-            self.send_header("Content-Disposition", f'inline; filename="{dom}-teardown.pdf"')
+            disp = "attachment" if (qs.get("download") == ["1"]) else "inline"
+            self.send_header("Content-Disposition", f'{disp}; filename="{dom}-teardown.pdf"')
             self.send_header("Content-Length", str(len(pdf_bytes)))
             self._send_security_headers()
             self.end_headers()
@@ -976,15 +1003,22 @@ class _StudioHandler(BaseHTTPRequestHandler):
             saved_mode = "internship"
             with self.server.db._conn() as conn:
                 row = conn.execute("SELECT playbook_mode FROM companies WHERE domain = ?", (dom,)).fetchone()
-                if row and row["playbook_mode"] and row["playbook_mode"] != "oss-first-pr":
+                if row and row["playbook_mode"]:
                     saved_mode = str(row["playbook_mode"])
+
+            pr_url_for_lint = ""
+            if saved_mode == "oss-first-pr":
+                m_pr = re.search(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[1-9]\d*", body)
+                pr_url_for_lint = m_pr.group(0) if m_pr else "https://github.com/org/repo/pull/1"
 
             prof = _load_optional_profile()
             lint = validate_playbook_draft(
                 subj,
                 body,
                 mode=saved_mode,
+                pr_url=pr_url_for_lint,
                 enforce_lowercase=prof.effective_lowercase if prof else False,
+                max_words=145 if saved_mode == "oss-first-pr" else None,
             )
             if self.server.db.status_of(dom) is None:
                 self.server.db.queue(dom, f"https://{dom}", "studio")
@@ -1014,6 +1048,8 @@ class _StudioHandler(BaseHTTPRequestHandler):
             if not _SAFE_DOMAIN_RE.fullmatch(dom):
                 self._send_json(400, {"error": "Invalid domain"})
                 return
+            if "note" in data:
+                self.server.db.save_artifact_metadata(dom, human_note=str(data.get("note") or "").strip())
             try:
                 prof = _load_optional_profile()
                 _, used_theme, compile_ms = _ensure_company_pdf(

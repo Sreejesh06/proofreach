@@ -134,6 +134,7 @@ class Pipeline:
         mode: str = "internship",
         pr_url: str = "",
         human_note: str = "",
+        lowercase: bool = False,
     ) -> None:
         self.settings = settings
         self.db = db
@@ -148,6 +149,8 @@ class Pipeline:
         self.run_id = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.traces: list[Trace] = []
         self.profile = load_profile()
+        if lowercase:
+            self.profile = self.profile.model_copy(update={"voice": "lowercase", "lowercase_style": True})
         self.scraper = Scraper(settings)
         self.extractor = Extractor(settings)
         self.finder = EmailFinder(settings)
@@ -582,6 +585,68 @@ class Pipeline:
                 draft.body, mode=spec.mode, pr_url=pr_url, lowercase=use_lower
             )
             draft = EmailDraft(subject=draft.subject, body=updated_body)
+
+        # Discover recipient email (if available) and persist research + artifacts so `main.py studio` shows it immediately
+        to_email = ""
+        email_source = ""
+        finder = getattr(self, "finder", None)
+        if finder is not None:
+            try:
+                found = finder.find(
+                    domain,
+                    company.company_name,
+                    company.founder_first_name,
+                    company.founder_last_name,
+                    page.mailtos,
+                )
+                if found:
+                    to_email = found.email
+                    email_source = found.source
+            except Exception:
+                to_email = ""
+        self._last_research_email = to_email
+
+        db_inst = getattr(self, "db", None)
+        if db_inst is not None:
+            founder_full = " ".join(p for p in (company.founder_first_name, company.founder_last_name) if p) or None
+            if db_inst.status_of(domain) is None:
+                if to_email:
+                    db_inst.mark_drafted(
+                        domain,
+                        page.url,
+                        "research",
+                        company_name=company.company_name,
+                        founder_name=founder_full,
+                        founder_email=to_email,
+                        email_source=email_source or "research",
+                        draft_id=f"research:{domain}",
+                    )
+                else:
+                    db_inst.queue(domain, page.url, "research")
+                    with db_inst._conn() as conn:
+                        conn.execute(
+                            "UPDATE companies SET company_name = ?, founder_name = ? WHERE domain = ?",
+                            (company.company_name, founder_full, domain),
+                        )
+            elif to_email:
+                with db_inst._conn() as conn:
+                    conn.execute(
+                        "UPDATE companies SET company_name = COALESCE(company_name, ?), "
+                        "founder_name = COALESCE(founder_name, ?), "
+                        "founder_email = COALESCE(NULLIF(founder_email, ''), ?) WHERE domain = ?",
+                        (company.company_name, founder_full, to_email, domain),
+                    )
+            db_inst.save_research(domain, doc_res.gdoc_url or "", research.model_dump_json())
+            db_inst.save_artifact_metadata(
+                domain,
+                pdf_path=str(doc_res.pdf_path) if doc_res.pdf_path else "",
+                pdf_theme=doc_res.theme_used or (resolved_theme if resolved_theme != "auto" else "stripe_rfc"),
+                playbook_mode=spec.mode,
+                draft_subject=draft.subject,
+                draft_body=draft.body,
+                human_note=human_note,
+            )
+
         return domain, company, research, doc_res, draft
 
     def track(self) -> list[Change]:

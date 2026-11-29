@@ -274,6 +274,7 @@ def run(
     theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix"),
     attach_pdf: bool = typer.Option(False, "--attach-pdf", help="Attach compiled Typst PDF directly via MIME multipart/mixed."),
     compose_only: bool = typer.Option(False, "--compose-only", help="Zero-OAuth mode: stage locally & emit 1-Click Gmail Web Compose links."),
+    lowercase: bool = typer.Option(False, "--lowercase", help="Opt into lowercase founder-peer voice for this run."),
     note: str = typer.Option("", "--note", "-m", help="Optional 1-line human observation anchor."),
     digest: Optional[Path] = typer.Option(None, "--digest", help="Also write a short Markdown summary here."),
     briefs: Optional[Path] = BRIEFS_OPTION,
@@ -296,6 +297,8 @@ def run(
         extra_kw["attach_pdf"] = True
     if compose_only:
         extra_kw["compose_only"] = True
+    if lowercase:
+        extra_kw["lowercase"] = True
     if note:
         extra_kw["human_note"] = note
     pipe = _pipeline(_db(), dry_run, **extra_kw)
@@ -334,6 +337,7 @@ def target(
     theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix"),
     attach_pdf: bool = typer.Option(False, "--attach-pdf", help="Attach compiled Typst PDF via MIME multipart/mixed."),
     compose_only: bool = typer.Option(False, "--compose-only", help="Zero-OAuth mode: emit 1-Click Gmail Web Compose URL without credentials.json."),
+    lowercase: bool = typer.Option(False, "--lowercase", help="Opt into lowercase founder-peer voice for this run."),
     note: str = typer.Option("", "--note", "-m", help="1-line observation from trying their product/repo."),
 ) -> None:
     """Run the full pipeline for one specific startup."""
@@ -343,11 +347,6 @@ def target(
     except (PlaybookGateError, ValueError) as exc:
         console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(2)
-    if not note and sys.stdin.isatty():
-        try:
-            note = input("What caught your eye on their site/repo? (1 line boosts replies 2x, Enter to auto-harvest): ").strip()
-        except EOFError:
-            note = ""
     extra_kw: dict[str, Any] = {"include_large": include_large}
     if mode != "internship":
         extra_kw["mode"] = mode
@@ -359,9 +358,18 @@ def target(
         extra_kw["attach_pdf"] = True
     if compose_only:
         extra_kw["compose_only"] = True
+    if lowercase:
+        extra_kw["lowercase"] = True
     if note:
         extra_kw["human_note"] = note
     pipe = _pipeline(_db(), dry_run, **extra_kw)
+    if not note and sys.stdin.isatty():
+        try:
+            note = input("What caught your eye on their site/repo? (1 line boosts replies 2x, Enter to auto-harvest): ").strip()
+        except EOFError:
+            note = ""
+        if note:
+            pipe.human_note = note
     result = pipe.process(url, "manual", force=force)
     _report(result)
     if result.outcome == "error":
@@ -375,6 +383,7 @@ def research(
     pr_url: str = typer.Option("", "--pr-url", help="Required GitHub PR URL when --mode oss-first-pr is used."),
     theme: str = typer.Option("auto", "--theme", help="Typst PDF theme: auto | stripe_rfc | linear_minimal | academic_systems | arch_matrix"),
     gdoc: bool = typer.Option(False, "--gdoc", help="Also create a styled Google Doc via gdocs CLI / Docs API."),
+    lowercase: bool = typer.Option(False, "--lowercase", help="Opt into lowercase founder-peer voice for this run."),
     note: str = typer.Option("", "--note", "-m", help="1-line observation from trying their product/repo."),
     attach_pdf: bool = typer.Option(False, "--attach-pdf", help="Phrase email for direct PDF attachment."),
     open_compose: bool = typer.Option(False, "--open-compose", help="Open the 1-Click Gmail Web Compose URL in your browser."),
@@ -386,12 +395,15 @@ def research(
     except (PlaybookGateError, ValueError) as exc:
         console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(2)
+    res_kw: dict[str, Any] = {"include_large": True, "gdoc": gdoc}
+    if lowercase:
+        res_kw["lowercase"] = True
+    pipe = _pipeline(_db(), dry_run=True, **res_kw)
     if not note and sys.stdin.isatty():
         try:
             note = input("What caught your eye on their site/repo? (1 line boosts replies 2x, Enter to auto-harvest): ").strip()
         except EOFError:
             note = ""
-    pipe = _pipeline(_db(), dry_run=True, include_large=True, gdoc=gdoc)
     try:
         domain, company, dossier, doc_res, draft = pipe.research_company(
             url,
@@ -405,10 +417,13 @@ def research(
         console.print(f"[red]Research failed:[/red] {escape(str(exc))}")
         raise typer.Exit(1)
 
+    to_email = getattr(pipe, "_last_research_email", "")
     console.print(
         f"[green]RESEARCH [/green] {escape(company.company_name)} ({domain})  "
         f"[dim]archetype={dossier.email_format_archetype}[/dim]"
     )
+    if to_email:
+        console.print(f"[green]TO       [/green] {escape(to_email)}")
     if doc_res.pdf_path:
         console.print(
             f"[green]PDF      [/green] {doc_res.pdf_path}  "
@@ -420,7 +435,7 @@ def research(
     if doc_res.error and (gdoc or get_settings().create_research_gdoc):
         console.print(f"[yellow]GDoc warning:[/yellow] {escape(doc_res.error)}")
 
-    compose_url = build_gmail_compose_url("", draft.subject, draft.body)
+    compose_url = build_gmail_compose_url(to_email, draft.subject, draft.body)
     window = recommend_send_window(get_settings().prefer_regions, domain)
     console.print(f"[blue]TIMING   [/blue] {escape(window.summary)}")
     console.print(f"[cyan]GMAIL ↗  [/cyan] {compose_url}")

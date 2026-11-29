@@ -27,6 +27,10 @@ log = logging.getLogger(__name__)
 
 _REPO_SLUG_RE = re.compile(r"^([A-Za-z0-9_.-]{1,39})/([A-Za-z0-9_.-]{1,100})$")
 _GH_URL_RE = re.compile(r"https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]{1,39})(?:/([A-Za-z0-9_.-]{1,100}))?", re.I)
+_GH_INPUT_URL_RE = re.compile(
+    r"^https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]{1,39})(?:/([A-Za-z0-9_.-]{1,100}))?(?:/.*)?$",
+    re.I,
+)
 _IGNORED_OWNERS = {
     "orgs", "topics", "features", "marketplace", "pricing", "login", "join", "about", "security",
     "sponsors", "settings", "notifications", "explore", "trending", "collections", "events", "apps",
@@ -176,12 +180,14 @@ def scan_tiny_fixes(
     domain = ""
 
     slug_m = _REPO_SLUG_RE.fullmatch(raw)
-    gh_m = _GH_URL_RE.fullmatch(raw.rstrip("/"))
+    gh_m = _GH_INPUT_URL_RE.fullmatch(raw.rstrip("/"))
     if slug_m:
         owner, explicit_repo = slug_m.group(1), slug_m.group(2)
         domain = f"{owner}-{explicit_repo}".lower()
     elif gh_m:
         owner = gh_m.group(1)
+        if owner.lower() in _IGNORED_OWNERS:
+            raise ValueError(f"Unsupported non-repository GitHub URL: {raw!r}")
         explicit_repo = (gh_m.group(2) or "").removesuffix(".git")
         domain = f"{owner}-{explicit_repo}".lower().rstrip("-")
     else:

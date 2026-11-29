@@ -44,7 +44,7 @@ from src.profile import PROFILE_PATH, Profile, ProfileError, load_profile
 from src.research import CompanyResearch, LiveIntelCollector
 from src.sourcing.yc_directory import yc_founders
 from src.tiny_fix import scan_tiny_fixes
-from src.utils import domain_of, normalize_url
+from src.utils import domain_of, normalize_url, strip_markdown
 
 # STDIO GOLDEN RULE: Never emit log frames to stdout (reserved strictly for JSON-RPC 2.0).
 logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
@@ -291,15 +291,19 @@ def generate_teardown_pdf(
     prof = _load_optional_profile()
     use_lower = prof.effective_lowercase if prof else False
 
+    clean_co_name = strip_markdown(company_name or "").strip() or clean_dom
+    clean_founder = strip_markdown(founder_name or "").strip()
+    salutation = clean_founder.split()[0] if clean_founder.split() else clean_co_name
+
     # Prepare CompanyResearch with sensible defaults if caller supplied partial email fields
     dossier_in = dict(dossier or {})
     dossier_in.setdefault("email_format_archetype", "repo_issue_teardown")
-    dossier_in.setdefault("alignment_rationale", f"Aligned engineering teardown for {company_name}.")
-    dossier_in.setdefault("email_subject", f"{company_name} architecture note")
+    dossier_in.setdefault("alignment_rationale", f"Aligned engineering teardown for {clean_co_name}.")
+    dossier_in.setdefault("email_subject", f"{clean_co_name} architecture note")
     if "email_body" not in dossier_in:
         dossier_in["email_body"] = (
-            f"Hi {founder_name.split()[0] if founder_name else company_name},\n\n"
-            f"Studied {company_name}'s engineering surface on {clean_dom} and put together a 1-page technical "
+            f"Hi {salutation},\n\n"
+            f"Studied {clean_co_name}'s engineering surface on {clean_dom} and put together a 1-page technical "
             f"architecture note mapping concrete bottlenecks to shipped systems across our stack. "
             f"Would you be open to a quick 15-min call next week to discuss how I could help out as an intern "
             f"or ship a scoped starter fix?\n\nBest,\n{prof.first_name if prof else 'Candidate'}"
@@ -317,15 +321,20 @@ def generate_teardown_pdf(
         lowercase=use_lower,
     )
 
-    first_name, _, last_name = (founder_name or "").strip().partition(" ")
-    company_obj = CompanyProfile(
-        company_name=company_name or clean_dom,
-        one_line_summary=validated_research.company_stand[:200],
-        core_domain="DevTools",
-        founder_first_name=first_name or None,
-        founder_last_name=last_name or None,
-        personalized_hook=validated_research.flaws_and_gaps[0][:220],
-    )
+    first_name, _, last_name = clean_founder.partition(" ")
+    clean_summary = strip_markdown(validated_research.company_stand).strip()[:200] or f"{clean_co_name} engineering platform."
+    clean_hook = strip_markdown(validated_research.flaws_and_gaps[0]).strip()[:220] or f"Studied {clean_co_name} workflows."
+    try:
+        company_obj = CompanyProfile(
+            company_name=clean_co_name,
+            one_line_summary=clean_summary,
+            core_domain="DevTools",
+            founder_first_name=first_name.strip() or None,
+            founder_last_name=last_name.strip() or None,
+            personalized_hook=clean_hook,
+        )
+    except Exception as exc:
+        return {"status": "rejected", "error": f"Company metadata validation failed: {exc}"}
 
     chosen_theme = spec.default_theme if theme == "auto" and spec.mode != "internship" else theme
     research_dir = cfg.research_dir if cfg.research_dir.is_absolute() else ROOT / cfg.research_dir
@@ -563,9 +572,16 @@ def sync_crm(
         }
 
     if action == "export_csv":
-        target_csv = Path(csv_path) if csv_path.strip() else (ROOT / "tracker_export.csv")
+        if csv_path.strip():
+            raw_p = Path(csv_path.strip())
+            target_csv = raw_p if raw_p.is_absolute() else (ROOT / raw_p)
+        else:
+            target_csv = ROOT / "tracker_export.csv"
         resolved = target_csv.resolve()
-        if not resolved.is_relative_to(ROOT.resolve()) and not resolved.is_relative_to(Path.cwd().resolve()):
+        allowed_roots = tuple(
+            r for r in (ROOT.resolve(), cfg.db_path.resolve().parent) if r != Path(r.anchor)
+        )
+        if not any(resolved.is_relative_to(r) for r in allowed_roots):
             return {"status": "error", "error": "CSV export path must stay inside the workspace directory."}
 
         def _csv_safe(val: Any) -> Any:

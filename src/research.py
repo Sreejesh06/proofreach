@@ -80,6 +80,7 @@ SLOP_PATTERNS: tuple[str, ...] = (
     r"\bnext[- ]gen(?:eration)?\b",
     r"\btransformative\b",
     r"\belevate(?:s|d)?\b",
+    r"\bjam on\b",
 )
 _SLOP_RE = re.compile("|".join(f"(?:{p})" for p in SLOP_PATTERNS), re.I)
 _URL_SPLIT_RE = re.compile(
@@ -87,7 +88,9 @@ _URL_SPLIT_RE = re.compile(
     re.I,
 )
 _CALL_CTA_RE = re.compile(
-    r"\b(call|chat|15[- ]?min|10[- ]?min|20[- ]?min|hop on|jump on|quick meet|sync this week|calendar|send the (?:pdf|rfc|note)|share the (?:pdf|rfc|note))\b",
+    r"\b(call|chat|15[- ]?min|10[- ]?min|20[- ]?min|hop on|jump on|quick meet|sync this week|calendar|"
+    r"(?:send|share)(?: over)? (?:the |my |a )?(?:1[- ]page |short )?(?:design |architecture |technical )?(?:pdf|rfc|note|teardown|brief)|"
+    r"review feedback|design feedback)\b",
     re.I,
 )
 _GITHUB_LINK_RE = re.compile(r"https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]+)(?:/([A-Za-z0-9_.-]+))?", re.I)
