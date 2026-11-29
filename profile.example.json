@@ -1,0 +1,60 @@
+{
+  "schema_version": 2,
+  "name": "Alex Example",
+  "email": "alex@example.dev",
+  "intro": "a final-year Computer Science student focused on distributed systems and developer tooling",
+  "role_pitch": "a remote Backend or Systems Engineering intern.",
+  "experience": "Previously interned on cloud queue infrastructure at Kestrel Labs, cutting p99 worker retry latency and shipping upstream Go and Python patches.",
+  "stack": "Go, Python, Rust, TypeScript, PostgreSQL, Kubernetes",
+  "portfolio": "https://example.dev",
+  "github": "https://github.com/example",
+  "linkedin": "https://linkedin.com/in/example",
+  "resume": "https://example.dev/resume.pdf",
+  "phone": "",
+  "subject": "Backend engineering note - {company}",
+  "closing": "Happy to send the 1-page note over or hop on a quick 15-min call next week.",
+  "email_style": "bespoke",
+  "voice": "natural",
+  "touch1_max_words": 95,
+  "shipped_systems": [
+    {
+      "name": "TraceGate",
+      "url": "https://github.com/example/tracegate",
+      "domains": ["DevTools", "AI Agents"],
+      "summary": "Deterministic MCP tool-call proxy with policy checks and request replay."
+    },
+    {
+      "name": "LedgerCore",
+      "url": "https://github.com/example/ledgercore",
+      "domains": ["Fintech"],
+      "summary": "Idempotent double-entry settlement ledger backed by PostgreSQL advisory locks."
+    },
+    {
+      "name": "WalShip",
+      "url": "https://github.com/example/walship",
+      "domains": ["Infra", "Data"],
+      "summary": "Pipelined SQLite WAL replication prototype benchmarked across 120ms RTT links."
+    },
+    {
+      "name": "TenantGuard",
+      "url": "https://github.com/example/tenantguard",
+      "domains": ["B2B SaaS", "Other"],
+      "summary": "Multi-tenant API gateway with row-level RBAC and structured audit trails."
+    }
+  ],
+  "proof_metrics": [
+    "Systems Engineering Intern @ Kestrel Labs",
+    "24 Merged Upstream Cloud-Native PRs"
+  ],
+  "projects": {
+    "DevTools": ["I built TraceGate, a deterministic MCP tool-call proxy with policy enforcement and replay."],
+    "AI Agents": ["I built TraceGate, an MCP tool router with typed schema validation and rollback."],
+    "Fintech": ["I built LedgerCore, an idempotent PostgreSQL settlement ledger with zero duplicate postings."],
+    "Infra": ["I built WalShip, a pipelined WAL replication engine for geo-distributed SQLite replicas."],
+    "B2B SaaS": ["I built TenantGuard, a multi-tenant API gateway with row-level RBAC and audit logs."],
+    "Other": ["I built TenantGuard, a multi-tenant API gateway with row-level RBAC and audit logs."]
+  },
+  "keywords": {
+    "Infra": ["kubernetes", "wal", "consensus", "grpc", "storage", "queue"]
+  }
+}
