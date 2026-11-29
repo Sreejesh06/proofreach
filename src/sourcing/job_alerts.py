@@ -96,10 +96,75 @@ def parse_linkedin(html: str) -> list[AlertJob]:
     return jobs
 
 
+_INTERNSHALA_DETAIL = re.compile(r"internshala\.com/(?:internship|job)/detail/[^\s\"'<>]+", re.I)
+
+
+def parse_internshala(html: str) -> list[AlertJob]:
+    """Internshala's internship/job alert emails (#82): one card per opening.
+
+    Cards link to `internshala.com/internship/detail/<slug>` (with tracking query params); the card text
+    contains the role title, company name, and location (`Work From Home` normalized to `Remote`).
+    """
+    jobs: list[AlertJob] = []
+    seen: set[str] = set()
+    soup = BeautifulSoup(html, "html.parser")
+    for link in soup.find_all("a", href=_INTERNSHALA_DETAIL):
+        if link.find("table"):
+            continue
+        raw_href = link.get("href") or ""
+        clean_url = _without_query(raw_href)
+        if not clean_url.startswith(("http://", "https://")):
+            clean_url = "https://" + clean_url.lstrip("/")
+        role = link.get_text(" ", strip=True)
+        if not role or role.lower() in {"view details", "apply now", "view internship", "know more"}:
+            continue
+        if clean_url in seen:
+            continue
+
+        container = link.find_parent(["table", "div", "tr", "li"])
+        company = ""
+        place = ""
+        if container is not None:
+            comp_el = container.select_one(".company_name, .company-name, [data-company], p.company")
+            loc_el = container.select_one(".location, .locations, [data-location], span.location")
+            if comp_el:
+                company = comp_el.get_text(" ", strip=True)
+            if loc_el:
+                place = loc_el.get_text(" ", strip=True)
+
+            if not company or not place:
+                texts = [
+                    t.strip()
+                    for t in container.stripped_strings
+                    if t.strip()
+                    and t.strip() != role
+                    and t.strip().lower() not in {"view details", "apply now", "view internship", "actively hiring"}
+                ]
+                if not company and texts:
+                    company = texts[0]
+                if not place and len(texts) >= 2:
+                    for cand in texts[1:]:
+                        if not re.search(r"₹|\bstipend\b|\bmonth|\bweek|\bapply\s+by\b", cand, re.I):
+                            place = cand
+                            break
+
+        if not company:
+            continue
+        if re.search(r"\bwork\s+from\s+home\b", place, re.I):
+            place = "Remote"
+        place = re.sub(r"^location\s*:\s*", "", place, flags=re.I).strip()
+        seen.add(clean_url)
+        jobs.append(AlertJob("Internshala", company, role, clean_url, place))
+    return jobs
+
+
 # sender address -> parser. Add a portal here once you have one of its real alert emails to test with.
 PARSERS: dict[str, Callable[[str], list[AlertJob]]] = {
     "naukrialerts@naukri.com": parse_naukri,
     "jobs-noreply@linkedin.com": parse_linkedin,
+    "student@internshala.com": parse_internshala,
+    "noreply@internshala.com": parse_internshala,
+    "alerts@internshala.com": parse_internshala,
 }
 
 

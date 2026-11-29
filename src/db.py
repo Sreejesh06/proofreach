@@ -391,7 +391,7 @@ class Database:
         *,
         pdf_path: str = "",
         pdf_theme: str = "",
-        playbook_mode: str = "internship",
+        playbook_mode: str = "",
         draft_subject: str = "",
         draft_body: str = "",
         human_note: str = "",
@@ -402,7 +402,7 @@ class Database:
                 UPDATE companies
                 SET pdf_path = COALESCE(NULLIF(?, ''), pdf_path),
                     pdf_theme = COALESCE(NULLIF(?, ''), pdf_theme),
-                    playbook_mode = COALESCE(NULLIF(?, ''), playbook_mode),
+                    playbook_mode = COALESCE(NULLIF(?, ''), playbook_mode, 'internship'),
                     draft_subject = COALESCE(NULLIF(?, ''), draft_subject),
                     draft_body = COALESCE(NULLIF(?, ''), draft_body),
                     human_note = COALESCE(NULLIF(?, ''), human_note)

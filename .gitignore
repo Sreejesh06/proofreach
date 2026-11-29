@@ -11,8 +11,11 @@ outreach.db
 
 profile.json
 research/
+fixes/
 streak_import_*.csv
 tracker.csv
+tracker_export.csv
+skills-lock.json
 
 # demo videos are attached to releases, not committed
 docs/*.mp4
