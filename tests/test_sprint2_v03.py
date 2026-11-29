@@ -168,6 +168,34 @@ def test_mcp_server_registers_six_tools_and_executes_self_correcting_workflow(
     bad_csv = mcp_server.sync_crm(action="export_csv", csv_path="/etc/evil_export.csv")
     assert bad_csv["status"] == "error"
 
+    # `discover_startups` passes shared httpx.Client to yc_founders(url, client) cleanly
+    from src.sourcing.base import Lead
+
+    class _FakeYCProvider:
+        def iter_leads(self):
+            yield Lead(
+                url="https://orbital-ci.dev",
+                source="yc",
+                name_hint="Orbital CI",
+                regions=("Remote",),
+                founders_url="https://www.ycombinator.com/companies/orbital-ci",
+            )
+
+    seen_clients: list[httpx.Client] = []
+
+    def _fake_yc_founders(page_url: str, client: httpx.Client) -> list[tuple[str, str]]:
+        seen_clients.append(client)
+        assert page_url == "https://www.ycombinator.com/companies/orbital-ci"
+        return [("Maya Chen", "Founder, CEO")]
+
+    monkeypatch.setattr(mcp_server, "build_providers", lambda cfg, src: [_FakeYCProvider()])
+    monkeypatch.setattr(mcp_server, "assert_safe_http_url", lambda url, **kw: url)
+    monkeypatch.setattr(mcp_server, "yc_founders", _fake_yc_founders)
+    disc = mcp_server.discover_startups(source="yc", limit=3)
+    assert disc["status"] == "ok" and disc["count"] == 1
+    assert disc["leads"][0]["founders"] == ["Maya Chen (Founder, CEO)"]
+    assert len(seen_clients) == 1 and seen_clients[0].is_closed
+
 
 # ── 3. Tiny-Fix Scanner (`src/tiny_fix.py`) & CLI `tiny-fix` ──────────────────
 

@@ -16,6 +16,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Literal, Optional, Sequence
 
+import httpx
+
 try:
     from mcp.server.mcpserver import MCPServer as FastMCP  # mcp >= 2.0
 except ImportError:  # pragma: no cover - fallback for mcp 1.x environments
@@ -28,6 +30,7 @@ from src.enrichment.email_finder import EmailFinder
 from src.enrichment.job_boards import JobBoardChecker
 from src.intelligence.extractor import CompanyProfile
 from src.intelligence.scraper import ScrapeError, Scraper
+from src.net_safety import UnsafeURLError, assert_safe_http_url
 from src.pdf_renderer import PdfRenderError, build_typst_payload, render_teardown_pdf
 from src.pipeline import build_providers
 from src.playbooks import (
@@ -110,35 +113,47 @@ def discover_startups(
 
     leads_out: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for provider in providers:
-        for lead in provider.iter_leads():
+    yc_http = httpx.Client(
+        timeout=min(cfg.http_timeout, 6.0),
+        follow_redirects=False,
+        headers={"User-Agent": cfg.user_agent},
+    )
+    try:
+        for provider in providers:
+            for lead in provider.iter_leads():
+                if len(leads_out) >= capped_limit:
+                    break
+                try:
+                    dom = domain_of(lead.url)
+                except ValueError:
+                    continue
+                if dom in seen or db.is_known(dom) or db.is_do_not_contact(dom):
+                    continue
+                seen.add(dom)
+                founders: list[str] = []
+                if lead.founders_url:
+                    try:
+                        assert_safe_http_url(lead.founders_url, resolve_dns=True)
+                        founders = [
+                            f"{nm} ({rl})" if rl else nm
+                            for nm, rl in yc_founders(lead.founders_url, yc_http)[:3]
+                        ]
+                    except (UnsafeURLError, ValueError, httpx.HTTPError):
+                        founders = []
+                leads_out.append(
+                    {
+                        "domain": dom,
+                        "url": lead.url,
+                        "name_hint": lead.name_hint or "",
+                        "source": lead.source,
+                        "regions": list(lead.regions or ()),
+                        "founders": founders,
+                    }
+                )
             if len(leads_out) >= capped_limit:
                 break
-            try:
-                dom = domain_of(lead.url)
-            except ValueError:
-                continue
-            if dom in seen or db.is_known(dom) or db.is_do_not_contact(dom):
-                continue
-            seen.add(dom)
-            founders: list[str] = []
-            if lead.founders_url:
-                try:
-                    founders = [f"{nm} ({rl})" if rl else nm for nm, rl in yc_founders(lead.founders_url)[:3]]
-                except Exception:
-                    founders = []
-            leads_out.append(
-                {
-                    "domain": dom,
-                    "url": lead.url,
-                    "name_hint": lead.name_hint or "",
-                    "source": lead.source,
-                    "regions": list(lead.regions or ()),
-                    "founders": founders,
-                }
-            )
-        if len(leads_out) >= capped_limit:
-            break
+    finally:
+        yc_http.close()
 
     return {"status": "ok", "count": len(leads_out), "leads": leads_out}
 
