@@ -8,12 +8,12 @@ A contributor guide to what happens during single-company research and batch run
 warmknock init --resume cv.pdf --github you
         │
         ▼
-  pypdf (/Annots URIs) + GitHub REST ──▶ profile.json (0600, allowlisted URLs & metrics)
+  pypdf (/Annots URIs) + GitHub REST ──▶ ~/.warmknock/profile.json (0600, allowlisted URLs & metrics)
 
 warmknock tiny-fix https://acme.dev
         │
         ▼
-  safe_get (/docs) + GitHub Issues (0 open PRs) + PyPI/npm pins ──▶ PATCH_BRIEF.md
+  safe_get (/docs) + GitHub Issues (0 open PRs) + PyPI/npm pins ──▶ ~/.warmknock/fixes/<slug>/PATCH_BRIEF.md
 
 warmknock research https://acme.dev --mode internship --note "..."
         │
@@ -24,7 +24,7 @@ warmknock research https://acme.dev --mode internship --note "..."
                                                   SQLite + Studio (127.0.0.1:7842) / Gmail Compose
 ```
 
-1. **Profile verification (`warmknock/onboarding.py`, `warmknock/profile.py`):** `warmknock init` extracts visible text and hidden PDF link annotations (`/Annots` -> `/A` -> `/URI`, where LaTeX `\href` targets live) via `pypdf`. It then queries GitHub REST for public non-fork repositories, README excerpts, and merged external PR counts (`/search/issues`), filters every extracted URL and numeric metric through `verify_profile_provenance`, and writes `profile.json` with `0600` permissions.
+1. **Profile verification (`warmknock/onboarding.py`, `warmknock/profile.py`):** `warmknock init` extracts visible text and hidden PDF link annotations (`/Annots` -> `/A` -> `/URI`, where LaTeX `\href` targets live) via `pypdf`. It then queries GitHub REST for public non-fork repositories, README excerpts, and merged external PR counts (`/search/issues`), filters every extracted URL and numeric metric through `verify_profile_provenance`, and writes `profile.json` (`0600` permissions on POSIX) inside the active data folder (`$WARMKNOCK_HOME`, `./` if `./profile.json` exists, or `~/.warmknock/`).
 2. **Unclaimed-issue and docs scan (`warmknock/tiny_fix.py`):** `warmknock tiny-fix` fetches the company homepage and `/docs` through `safe_get`, discovers linked GitHub orgs or repos, and checks open issues whose cross-referenced open PR count on `/search/issues` is `0`, broken `/docs` links returning HTTP `404` (ignoring anti-bot `403` responses), and outdated `pip install pkg==x.y.z` or npm version pins in READMEs compared against live PyPI/npm metadata.
 3. **Filtered live-signal collection (`warmknock/intelligence/scraper.py`, `warmknock/research.py`, `warmknock/providers.py`, `warmknock/net_safety.py`):** Every outbound HTTP request passes `assert_safe_http_url` on the initial URL and every `301`/`302` redirect hop, blocking loopback (`127.0.0.0/8`, `::1`), RFC1918 private ranges, CGNAT, and cloud metadata IPs (`169.254.169.254`). HTML parsing removes hidden prompt-injection elements (`display:none`, `visibility:hidden`, `opacity:0`, `font-size:0`, `aria-hidden="true"`, `hidden`, `<template>`, and HTML comments) before text reaches an LLM. Optional `--scraper` (`firecrawl`, `jina`) and `--search` (`tavily`, `serpapi`) adapters in `warmknock/providers.py` follow the same pre-call SSRF check, redact `api_key=` and `Bearer` tokens from logs, and fall back to zero-key HTTP, HN Algolia, and RSS when unconfigured.
 4. **Playbook gates and prose lint validation (`warmknock/playbooks.py`, `warmknock/prose_lint.py`, `warmknock/research.py`):** `--mode` selects between `internship`, `freelance-audit`, `oss-first-pr`, and `hackathon-sponsor`. `oss-first-pr` calls `validate_oss_pr_url` up front and refuses to run without an `https://github.com/<owner>/<repo>/pull/<n>` URL, appending an AI-tool disclosure line to the output. When a stealth startup has almost no public docs or repo surface, `research` skips fake bottleneck claims and produces a short 65-word builder intro.
@@ -78,8 +78,8 @@ warmknock run --limit 5
 
 | Path | Responsibility |
 | :--- | :--- |
-| `main.py` | Typer CLI (`init`, `tiny-fix`, `research`, `lint`, `prep`, `studio`, `export-site`, `run`, `target`, `add-target`, `status`, `track`, `brief`, `mark`, `export`, `followups`, `linkedin`, `sync-sheet`, `sync-streak`) |
-| `warmknock/config.py` | Pydantic `BaseSettings` loaded from `.env` |
+| `warmknock/cli.py` | Typer CLI (`init`, `doctor`, `tiny-fix`, `research`, `lint`, `prep`, `studio`, `export-site`, `run`, `target`, `add-target`, `status`, `track`, `brief`, `mark`, `export`, `followups`, `linkedin`, `sync-sheet`, `sync-streak`); `main.py` is a repo-checkout wrapper |
+| `warmknock/config.py` | `resolve_home()` (`$WARMKNOCK_HOME`, cwd with `profile.json`, or `~/.warmknock`) and Pydantic `BaseSettings` loaded from `<data folder>/.env` |
 | `warmknock/onboarding.py` | `warmknock init`: `pypdf` `/Annots` link extraction, GitHub repo/PR verification, provenance allowlist |
 | `warmknock/profile.py` | v1 and v2 `profile.json` loader, voice settings, shipped systems, proof metrics |
 | `warmknock/tiny_fix.py` | Scans target GitHub repos for `0`-PR open issues, `/docs` `404`s, and outdated PyPI/npm pins |
@@ -89,8 +89,9 @@ warmknock run --limit 5
 | `warmknock/pdf_renderer.py`, `warmknock/themes/*.typ` | Sandboxed ~80ms Typst PDF/SVG compiler and four `.typ` templates |
 | `warmknock/gdocs_client.py` | Local research Markdown writer, Typst publisher hook, and optional Google Docs styler |
 | `warmknock/studio.py`, `warmknock/compose.py` | `127.0.0.1` review server (CSRF/Host/CSP hardened), `view=cm` Gmail URLs, timezone send hints |
-| `web/`, `warmknock/static/site/`, `docs/site/` | React + TypeScript + Vite + GSAP + Lenis Studio source, packaged static bundle, and GitHub Pages export |
+| `web/`, `warmknock/static/site/`, `docs/site/` | React + TypeScript + Vite + GSAP + Lenis Studio source, packaged static bundle, and static showcase export |
 | `warmknock/mcp_server.py` | `FastMCP` stdio server (`warmknock-mcp`) |
+| `npm/` | Zero-dependency Node 18+ `npx` launcher delegating `warmknock` and `warmknock-mcp` to `uvx` (or `pipx`) at the matching PyPI version |
 | `warmknock/providers.py`, `warmknock/net_safety.py` | Optional `--scraper` / `--search` adapters and SSRF + redirect IP guards |
 | `warmknock/pipeline.py`, `warmknock/db.py`, `warmknock/trace.py` | Batch orchestration, SQLite state + migrations, per-company trace metrics |
 | `warmknock/sourcing/` | Lead providers (`yc_directory.py`, `launch_hn.py`, `hacker_news.py`, `product_hunt.py`, `job_alerts.py`) |
@@ -140,6 +141,6 @@ Keep four invariants in mind:
 - Yield company websites only, filtering out job boards, GitHub, social networks, and news hosts (`_is_company_host` in `warmknock/sourcing/hacker_news.py`).
 - Stick to public APIs and feeds; never scrape sites whose terms forbid automated access (LinkedIn, Wellfound, X).
 
-2. Register the provider in `build_providers` (`warmknock/pipeline.py`) and add its name to `--source` in `main.py`.
+2. Register the provider in `build_providers` (`warmknock/pipeline.py`) and add its name to `--source` in `warmknock/cli.py`.
 3. Add any new configuration fields to `warmknock/config.py` and `.env.example`.
 4. Test offline with `httpx.MockTransport` in `tests/`, then smoke-test locally with `warmknock run --limit 2 --dry-run --source <name>`.
