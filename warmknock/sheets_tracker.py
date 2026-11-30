@@ -26,7 +26,7 @@ from email.utils import parseaddr, parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
-from warmknock.config import app_home
+from warmknock.config import app_home, display_path
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -152,7 +152,9 @@ def resolve_cli_bin(name: str, env_var: str = "") -> str:
     agy_bin = Path.home() / ".gemini" / "antigravity" / "bin" / name
     if agy_bin.is_file():
         return str(agy_bin)
-    raise SheetsSyncError(f"{name!r} CLI binary not found in PATH or ~/.gemini/antigravity/bin/{name}")
+    env_shown = display_path(app_home() / ".env")
+    hint = f" (set {env_var} in {env_shown}, or run `warmknock export --csv tracker.csv`)" if env_var else ""
+    raise SheetsSyncError(f"{name!r} CLI binary not found in PATH{hint}")
 
 
 def normalize_role_track(raw: Optional[str], domain: str = "", text_hint: str = "") -> str:
@@ -1272,8 +1274,9 @@ def sync_google_sheet(
     gbin = gsheets_bin or resolve_cli_bin("gsheets", "GSHEETS_BIN")
     if not sid:
         if not create_if_missing:
+            env_shown = display_path(app_home() / ".env")
             raise SheetsSyncError(
-                "No Google Sheet ID configured. Set GSHEET_TRACKER_ID in .env or pass --sheet-id / --create."
+                f"No Google Sheet ID configured. Set GSHEET_TRACKER_ID in {env_shown} or pass --sheet-id / --create."
             )
         sid = create_tracker_spreadsheet(gbin, DEFAULT_SHEET_TITLE)
 

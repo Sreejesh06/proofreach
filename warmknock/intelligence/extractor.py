@@ -11,7 +11,7 @@ from typing import Any, Literal, Optional, TypeVar
 import httpx
 from pydantic import BaseModel, ValidationError, field_validator
 
-from warmknock.config import Settings
+from warmknock.config import Settings, app_home, display_path
 from warmknock.intelligence.scraper import ScrapedPage
 from warmknock.utils import strip_markdown
 
@@ -115,8 +115,9 @@ class Extractor:
 
         if client is None:
             if not api_key:
+                env_shown = display_path(app_home() / ".env")
                 raise ExtractionError(
-                    f"{env_var} is not set (LLM_PROVIDER={self.provider}; see .env.example)"
+                    f"{env_var} is not set in {env_shown} (LLM_PROVIDER={self.provider})"
                 )
             client = self._create_sdk_client(api_key)
 

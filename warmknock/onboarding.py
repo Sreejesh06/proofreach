@@ -17,8 +17,9 @@ import httpx
 import pypdf
 from pypdf.errors import PdfReadError, PyPdfError
 
+from warmknock import __version__
 from warmknock.compose import academic_email_advisory
-from warmknock.config import Settings, get_settings
+from warmknock.config import Settings, display_path, get_settings, write_private_bytes, write_private_text
 from warmknock.net_safety import UnsafeURLError, assert_safe_http_url, safe_get
 from warmknock.profile import profile_path, Profile, ShippedSystem, VoiceMode, load_profile
 from warmknock.utils import strip_markdown
@@ -72,24 +73,27 @@ def _deref(obj: object, depth: int = 0) -> object:
 
 def extract_resume_text_and_uris(pdf_path: str | Path) -> tuple[str, list[str]]:
     """Extract visible text AND hidden clickable `/Annots -> /A -> /URI` links from a resume PDF."""
-    path = Path(pdf_path)
+    path = Path(pdf_path).expanduser()
+    shown = display_path(path)
     if not path.is_file():
-        raise OnboardingError(f"Resume PDF not found at '{path}'. Check the path or pass `--github <handle>` alone.")
+        raise OnboardingError(
+            f"Resume PDF not found at '{shown}'. Check the file path or run `warmknock init --github <handle>` instead."
+        )
     if path.stat().st_size == 0:
-        raise OnboardingError(f"Resume PDF '{path}' is empty (0 bytes). Export a valid text-selectable PDF.")
+        raise OnboardingError(f"Resume PDF '{shown}' is empty (0 bytes). Export a valid text-selectable PDF.")
 
     try:
         reader = pypdf.PdfReader(str(path), strict=False)
     except (PdfReadError, PyPdfError, Exception) as exc:
         raise OnboardingError(
-            f"Could not read PDF '{path}' (file may be corrupted or encrypted): {exc}"
+            f"Could not read PDF '{shown}' (file may be corrupted or encrypted): {exc}"
         ) from exc
 
     if getattr(reader, "is_encrypted", False):
         try:
             reader.decrypt("")
         except Exception as exc:
-            raise OnboardingError(f"Resume PDF '{path}' is password-protected; export an unencrypted PDF.") from exc
+            raise OnboardingError(f"Resume PDF '{shown}' is password-protected; export an unencrypted PDF.") from exc
 
     text_chunks: list[str] = []
     seen_urls: set[str] = set()
@@ -206,7 +210,7 @@ def fetch_github_footprint(
         headers["Authorization"] = f"Bearer {tok}"
 
     owns_client = client is None
-    http = client or httpx.Client(timeout=10.0, follow_redirects=False, headers={"User-Agent": "warmknock/0.4"})
+    http = client or httpx.Client(timeout=10.0, follow_redirects=False, headers={"User-Agent": f"warmknock/{__version__}"})
     result: dict[str, Any] = {
         "login": handle,
         "name": "",
@@ -219,6 +223,7 @@ def fetch_github_footprint(
         "merged_external_prs": 0,
         "verified_urls": [f"https://github.com/{handle}"],
         "rate_limited": False,
+        "user_fetched": False,
     }
 
     try:
@@ -237,6 +242,7 @@ def fetch_github_footprint(
             return result
 
         u = user_resp.json()
+        result["user_fetched"] = True
         result["login"] = str(u.get("login") or handle)
         result["name"] = str(u.get("name") or "").strip()
         result["bio"] = str(u.get("bio") or "").strip()
@@ -447,18 +453,27 @@ def init_profile_from_resume_and_github(
     http_client: Optional[httpx.Client] = None,
 ) -> OnboardingReport:
     """Build a provenance-verified v2 `profile.json` from `--resume` and/or `--github` (0 LLM keys needed)."""
+    target_out = Path(output_path).expanduser() if output_path else profile_path()
+    target_shown = display_path(target_out)
     if resume_pdf is None and not github_user.strip():
-        raise OnboardingError("Pass at least `--resume <cv.pdf>` or `--github <handle>` to initialize your profile.")
+        raise OnboardingError(
+            f"Pass `--github <handle>`, `--resume <cv.pdf>`, or both to create {target_shown}:\n"
+            "  warmknock init --github octocat\n"
+            "  warmknock init --resume ~/Downloads/cv.pdf --github octocat"
+        )
     if voice not in ("natural", "lowercase"):
         raise OnboardingError(f"Invalid voice {voice!r}; choose 'natural' or 'lowercase'.")
 
     resume_text = ""
     pdf_urls: list[str] = []
     if resume_pdf is not None:
-        resume_text, pdf_urls = extract_resume_text_and_uris(resume_pdf)
+        try:
+            resume_text, pdf_urls = extract_resume_text_and_uris(resume_pdf)
+        except OnboardingError as exc:
+            raise OnboardingError(f"{exc} (target profile: {target_shown})") from exc
         if not resume_text and not pdf_urls and not github_user.strip():
             raise OnboardingError(
-                f"Could not extract readable text or links from '{resume_pdf}'. "
+                f"Could not extract readable text or links from '{display_path(resume_pdf)}' (target profile: {target_shown}). "
                 "Export a text-selectable PDF from LaTeX/Typst/Google Docs, or also pass `--github <handle>`."
             )
 
@@ -485,17 +500,25 @@ def init_profile_from_resume_and_github(
         "merged_external_prs": 0,
         "verified_urls": [],
         "rate_limited": False,
+        "user_fetched": False,
     }
     if inferred_gh:
         gh_data = fetch_github_footprint(inferred_gh, client=http_client)
         if gh_data.get("network_error"):
             if resume_pdf is None:
                 raise OnboardingError(
-                    f"Could not reach GitHub API for '{inferred_gh}': {gh_data['network_error']}. "
-                    "Check your network connection or pass `--resume <cv.pdf>` for offline initialization."
+                    f"Could not reach GitHub API for '{inferred_gh}' ({gh_data['network_error']}); "
+                    f"{target_shown} was not created. Check your network connection or pass `--resume <cv.pdf>`."
                 )
             log.warning("GitHub API unreachable (%s); continuing with resume signals.", gh_data["network_error"])
             gh_data["rate_limited"] = True
+        elif gh_data.get("rate_limited") and not gh_data.get("user_fetched") and resume_pdf is None:
+            raise OnboardingError(
+                f"GitHub API rate limit reached while fetching '{inferred_gh}' (nothing written to {target_shown}).\n"
+                "Authenticate with a GitHub token or provide a resume PDF:\n"
+                f"  GITHUB_TOKEN=$(gh auth token) warmknock init --github {inferred_gh}\n"
+                f"  warmknock init --resume ~/Downloads/cv.pdf --github {inferred_gh}"
+            )
 
     pdf_urls = [_strip_url_fragment(u) for u in pdf_urls if _strip_url_fragment(u)]
     allowed_urls: set[str] = set(pdf_urls) | {_strip_url_fragment(u) for u in (gh_data.get("verified_urls") or []) if u}
@@ -670,23 +693,14 @@ def init_profile_from_resume_and_github(
     )
     verified_dict["projects"] = _derive_projects_dict(verified_systems_tuple)
 
-    output_path = Path(output_path) if output_path else profile_path()
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path = target_out
     backed_up_to: Optional[Path] = None
     if backup_existing and output_path.is_file():
         bak_path = output_path.with_suffix(output_path.suffix + ".bak")
-        shutil.copy2(output_path, bak_path)
-        try:
-            os.chmod(bak_path, 0o600)
-        except OSError:
-            pass
+        write_private_bytes(bak_path, output_path.read_bytes())
         backed_up_to = bak_path
 
-    output_path.write_text(json.dumps(verified_dict, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    try:
-        os.chmod(output_path, 0o600)
-    except OSError:
-        pass
+    write_private_text(output_path, json.dumps(verified_dict, indent=2, ensure_ascii=False) + "\n")
 
     loaded = load_profile(output_path)
     return OnboardingReport(

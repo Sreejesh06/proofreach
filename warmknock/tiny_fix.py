@@ -17,7 +17,7 @@ from urllib.parse import quote_plus, urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
-from warmknock.config import Settings, get_settings
+from warmknock.config import Settings, app_home, get_settings
 from warmknock.intelligence.scraper import strip_hidden_dom
 from warmknock.net_safety import UnsafeURLError, assert_safe_http_url, safe_get
 from warmknock.profile import Profile
@@ -157,7 +157,7 @@ def scan_tiny_fixes(
     profile: Optional[Profile] = None,
     client: Optional[httpx.Client] = None,
     write_brief: bool = True,
-    output_root: Path = Path("fixes"),
+    output_root: Optional[Path] = None,
     max_links: int = 20,
 ) -> TinyFixReport:
     """Deterministically scan for unclaimed 0-PR GitHub issues, `/docs` 404 links, and stale README pins."""
@@ -398,7 +398,8 @@ def scan_tiny_fixes(
     )
 
     if write_brief:
-        root_resolved = Path(output_root).resolve()
+        base_root = Path(output_root) if output_root is not None else (app_home() / "fixes")
+        root_resolved = base_root.resolve()
         brief_dir = (root_resolved / _safe_slug(domain or raw)).resolve()
         if not brief_dir.is_relative_to(root_resolved):
             raise ValueError("Invalid output directory slug")

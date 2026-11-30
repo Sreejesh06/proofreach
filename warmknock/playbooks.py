@@ -307,7 +307,8 @@ def build_call_prep_battlecard(
     for hn in intel.hn_mentions[:1]:
         deltas.append(f"HN signal: {hn}")
     if not deltas:
-        deltas.append(f"No public GitHub commits or news bursts detected since `{sent_at[:10]}`; ask what shipped recently.")
+        since_label = sent_at[:10] if sent_at and sent_at[:4].isdigit() else sent_at
+        deltas.append(f"No public GitHub commits or news bursts detected since `{since_label}`; ask what shipped recently.")
 
     # 3. "Grill-Me" Technical Defense Matrix (grounded in candidate's own ShippedSystems)
     defense: list[str] = []

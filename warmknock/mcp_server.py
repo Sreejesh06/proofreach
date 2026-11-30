@@ -11,20 +11,23 @@ import argparse
 import csv
 import logging
 import re
+import sqlite3
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Literal, Optional, Sequence
 
 import httpx
+from pydantic import ValidationError
 
 try:
     from mcp.server.mcpserver import MCPServer as FastMCP  # mcp >= 2.0
 except ImportError:  # pragma: no cover - fallback for mcp 1.x environments
     from mcp.server.fastmcp import FastMCP  # type: ignore[no-redef]
 
+from warmknock import __version__
 from warmknock.compose import academic_email_advisory, build_gmail_compose_url, recommend_send_window
-from warmknock.config import Settings, app_home, get_settings
+from warmknock.config import Settings, app_home, display_path, get_settings
 from warmknock.db import Database
 from warmknock.enrichment.email_finder import EmailFinder
 from warmknock.enrichment.job_boards import JobBoardChecker
@@ -55,16 +58,36 @@ log = logging.getLogger(__name__)
 _EMAIL_ADDR_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 _SAFE_DOMAIN_RE = re.compile(r"^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$")
 
-mcp = FastMCP("warmknock")
+try:
+    mcp = FastMCP("warmknock", version=__version__)
+except TypeError:  # pragma: no cover - fallback for older FastMCP signatures
+    mcp = FastMCP("warmknock")
+    if hasattr(mcp, "_mcp_server") and hasattr(mcp._mcp_server, "version"):
+        mcp._mcp_server.version = __version__
+
+
+def _safe_settings() -> tuple[Optional[Settings], str]:
+    try:
+        return get_settings(), ""
+    except (ValidationError, OSError, ValueError) as exc:
+        env_shown = display_path(app_home() / ".env")
+        return None, f"Invalid configuration in {env_shown}: {exc}"
+
+
+def _load_optional_profile_with_hint() -> tuple[Optional[Profile], str]:
+    p_path = profile_path()
+    shown = display_path(p_path)
+    if p_path.is_file():
+        try:
+            return load_profile(p_path), ""
+        except ProfileError as exc:
+            return None, f"Profile error in {shown}: {exc}"
+    return None, f"No profile at {shown}; run `warmknock init --github <handle>` to ground pitches in your own repos."
 
 
 def _load_optional_profile() -> Optional[Profile]:
-    if profile_path().is_file():
-        try:
-            return load_profile(profile_path())
-        except ProfileError:
-            return None
-    return None
+    prof, _ = _load_optional_profile_with_hint()
+    return prof
 
 
 def _profile_summary_dict(prof: Optional[Profile]) -> Optional[dict[str, Any]]:
@@ -98,7 +121,9 @@ def discover_startups(
     limit: int = 5,
 ) -> dict[str, Any]:
     """Query public startup feeds, deduplicate against outreach.db, and return ranked leads."""
-    base_cfg = get_settings()
+    base_cfg, cfg_err = _safe_settings()
+    if base_cfg is None:
+        return {"status": "error", "error": cfg_err, "leads": [], "count": 0}
     cfg = base_cfg.model_copy(
         update={
             "yc_regions": regions or base_cfg.yc_regions,
@@ -106,7 +131,10 @@ def discover_startups(
             "yc_max_team_size": max(1, min(max_team_size, 250)),
         }
     )
-    db = Database(cfg.db_path)
+    try:
+        db = Database(cfg.db_path)
+    except (OSError, sqlite3.Error) as exc:
+        return {"status": "error", "error": f"Database unavailable ({display_path(cfg.db_path)}): {exc}", "leads": [], "count": 0}
     capped_limit = max(1, min(limit, 25))
     try:
         providers = build_providers(cfg, source)
@@ -154,6 +182,8 @@ def discover_startups(
                 )
             if len(leads_out) >= capped_limit:
                 break
+    except Exception as exc:
+        return {"status": "error", "error": f"Startup feed discovery failed: {exc}", "leads": leads_out, "count": len(leads_out)}
     finally:
         yc_http.close()
 
@@ -163,7 +193,9 @@ def discover_startups(
 @mcp.tool(description="Harvest SSRF-safe website text, /docs subpages, GitHub repos/issues, HN threads, open roles, and contact email for a startup URL.")
 def inspect_company_signals(url: str, scraper: str = "", search: str = "") -> dict[str, Any]:
     """Deterministically collect public technical signals and candidate profile context (0 LLM spend)."""
-    cfg = get_settings()
+    cfg, cfg_err = _safe_settings()
+    if cfg is None:
+        return {"status": "error", "error": cfg_err}
     updates: dict[str, Any] = {}
     try:
         if scraper.strip():
@@ -183,11 +215,14 @@ def inspect_company_signals(url: str, scraper: str = "", search: str = "") -> di
             page = build_scraper_adapter(cfg.scraper_provider, cfg, fallback=base_scraper).fetch_page(norm_url)
         else:
             page = base_scraper.fetch(norm_url)
-    except (ScrapeError, ValueError) as exc:
+    except (ScrapeError, ValueError, httpx.HTTPError) as exc:
         return {"status": "error", "domain": dom, "error": str(exc)}
 
-    collector = LiveIntelCollector(cfg)
-    intel = collector.collect(page.url, page.domain, page.title or dom, page=page)
+    try:
+        collector = LiveIntelCollector(cfg)
+        intel = collector.collect(page.url, page.domain, page.title or dom, page=page)
+    except Exception as exc:
+        return {"status": "error", "domain": dom, "error": f"Signal collection failed: {exc}"}
 
     open_roles: list[dict[str, str]] = []
     if page.job_boards and cfg.check_job_boards:
@@ -198,11 +233,14 @@ def inspect_company_signals(url: str, scraper: str = "", search: str = "") -> di
         except Exception:
             pass
 
-    contact_res = EmailFinder(cfg).find(page.domain, page.title or dom, None, None, page.mailtos)
-    prof = _load_optional_profile()
+    try:
+        contact_res = EmailFinder(cfg).find(page.domain, page.title or dom, None, None, page.mailtos)
+    except Exception:
+        contact_res = None
+    prof, prof_hint = _load_optional_profile_with_hint()
     window = recommend_send_window(cfg.prefer_regions, dom)
 
-    return {
+    out: dict[str, Any] = {
         "status": "ok",
         "domain": page.domain,
         "company_url": page.url,
@@ -235,12 +273,17 @@ def inspect_company_signals(url: str, scraper: str = "", search: str = "") -> di
         "send_window": window.summary,
         "profile": _profile_summary_dict(prof),
     }
+    if prof_hint:
+        out["profile_hint"] = prof_hint
+    return out
 
 
 @mcp.tool(description="Scan a startup URL or GitHub owner/repo for unclaimed 0-PR issues, broken /docs 404 links, and stale README package pins.")
 def find_tiny_fixes(url_or_repo: str, write_patch_brief: bool = False) -> dict[str, Any]:
     """Find concrete starter engineering wedges and optionally write a local PATCH_BRIEF.md."""
-    cfg = get_settings()
+    cfg, cfg_err = _safe_settings()
+    if cfg is None:
+        return {"status": "error", "error": cfg_err, "candidates": []}
     prof = _load_optional_profile()
     try:
         report = scan_tiny_fixes(
@@ -287,7 +330,9 @@ def generate_teardown_pdf(
     human_note: str = "",
 ) -> dict[str, Any]:
     """Validate `dossier` + playbook gates, render a sandboxed local Typst PDF, and persist research in SQLite."""
-    cfg = get_settings()
+    cfg, cfg_err = _safe_settings()
+    if cfg is None:
+        return {"status": "error", "error": cfg_err}
     try:
         clean_dom = domain_of(normalize_url(domain))
     except ValueError as exc:
@@ -300,7 +345,7 @@ def generate_teardown_pdf(
     except (PlaybookGateError, ValueError) as exc:
         return {"status": "rejected", "error": str(exc)}
 
-    prof = _load_optional_profile()
+    prof, prof_hint = _load_optional_profile_with_hint()
     use_lower = prof.effective_lowercase if prof else False
 
     clean_co_name = strip_markdown(company_name or "").strip() or clean_dom
@@ -350,11 +395,11 @@ def generate_teardown_pdf(
 
     chosen_theme = spec.default_theme if theme == "auto" and spec.mode != "internship" else theme
     research_dir = cfg.research_dir if cfg.research_dir.is_absolute() else app_home() / cfg.research_dir
-    research_dir.mkdir(parents=True, exist_ok=True)
     pdf_out = research_dir / "pdfs" / f"{clean_dom}-teardown.pdf"
     md_out = research_dir / f"{clean_dom}.md"
 
     try:
+        research_dir.mkdir(parents=True, exist_ok=True)
         payload = build_typst_payload(
             domain=clean_dom,
             company_url=company_url or f"https://{clean_dom}",
@@ -369,33 +414,36 @@ def generate_teardown_pdf(
             doc_subtitle=spec.doc_subtitle_template.format(track=validated_research.target_role_track.title()),
         )
         pdf_path, actual_theme, compile_ms, _ = render_teardown_pdf(payload, pdf_out, theme=chosen_theme)
-    except (ValueError, PdfRenderError) as exc:
+    except (ValueError, PdfRenderError, OSError) as exc:
         return {"status": "error", "error": str(exc)}
 
     from warmknock.gdocs_client import render_research_markdown
 
-    md_text = render_research_markdown(
-        clean_dom,
-        company_url or f"https://{clean_dom}",
-        company_obj,
-        validated_research,
-        profile=prof,
-    )
-    md_out.write_text(md_text, encoding="utf-8")
+    try:
+        md_text = render_research_markdown(
+            clean_dom,
+            company_url or f"https://{clean_dom}",
+            company_obj,
+            validated_research,
+            profile=prof,
+        )
+        md_out.write_text(md_text, encoding="utf-8")
 
-    db = Database(cfg.db_path)
-    if db.status_of(clean_dom) is None:
-        db.queue(clean_dom, company_url or f"https://{clean_dom}", "mcp")
-    db.save_research(clean_dom, "", validated_research.model_dump_json())
-    db.save_artifact_metadata(
-        clean_dom,
-        pdf_path=str(pdf_path),
-        pdf_theme=actual_theme,
-        playbook_mode=spec.mode,
-        human_note=human_note,
-    )
+        db = Database(cfg.db_path)
+        if db.status_of(clean_dom) is None:
+            db.queue(clean_dom, company_url or f"https://{clean_dom}", "mcp")
+        db.save_research(clean_dom, "", validated_research.model_dump_json())
+        db.save_artifact_metadata(
+            clean_dom,
+            pdf_path=str(pdf_path),
+            pdf_theme=actual_theme,
+            playbook_mode=spec.mode,
+            human_note=human_note,
+        )
+    except (OSError, sqlite3.Error) as exc:
+        return {"status": "error", "error": f"Failed to persist teardown artifact: {exc}"}
 
-    return {
+    res_out: dict[str, Any] = {
         "status": "ok",
         "domain": clean_dom,
         "pdf_path": str(pdf_path),
@@ -403,6 +451,9 @@ def generate_teardown_pdf(
         "theme_used": actual_theme,
         "compile_ms": compile_ms,
     }
+    if prof_hint:
+        res_out["profile_hint"] = prof_hint
+    return res_out
 
 
 @mcp.tool(description="Validate an outreach email against prose lint, word-count, and playbook gates; returns actionable feedback or stages a Gmail Compose link.")
@@ -419,7 +470,9 @@ def draft_outreach_email(
     pdf_path: str = "",
 ) -> dict[str, Any]:
     """Self-correcting prose and playbook gatekeeper + Gmail Web Compose stager (never auto-sends)."""
-    cfg = get_settings()
+    cfg, cfg_err = _safe_settings()
+    if cfg is None:
+        return {"status": "error", "valid": False, "error": cfg_err}
     try:
         clean_dom = domain_of(normalize_url(domain))
     except ValueError as exc:
@@ -434,7 +487,7 @@ def draft_outreach_email(
             "fix_hint": f"Provide a valid recipient email address instead of {to_email!r}.",
         }
 
-    prof = _load_optional_profile()
+    prof, prof_hint = _load_optional_profile_with_hint()
     use_lower = prof.effective_lowercase if prof else False
     max_words = prof.touch1_max_words if (prof and mode == "internship") else None
 
@@ -467,55 +520,58 @@ def draft_outreach_email(
             **lint,
         }
 
-    db = Database(cfg.db_path)
-    if db.is_do_not_contact(clean_dom):
-        return {
-            "status": "rejected",
-            "valid": False,
-            "violations": ["do_not_contact"],
-            "fix_hint": f"{clean_dom} is on the permanent do_not_contact list.",
-        }
-    if db.email_taken(addr) and db.status_of(clean_dom) != "drafted":
-        return {
-            "status": "rejected",
-            "valid": False,
-            "violations": ["duplicate_recipient"],
-            "fix_hint": f"Email {addr} already has an active draft in outreach.db.",
-        }
+    try:
+        db = Database(cfg.db_path)
+        if db.is_do_not_contact(clean_dom):
+            return {
+                "status": "rejected",
+                "valid": False,
+                "violations": ["do_not_contact"],
+                "fix_hint": f"{clean_dom} is on the permanent do_not_contact list.",
+            }
+        if db.email_taken(addr) and db.status_of(clean_dom) != "drafted":
+            return {
+                "status": "rejected",
+                "valid": False,
+                "violations": ["duplicate_recipient"],
+                "fix_hint": f"Email {addr} already has an active draft in outreach.db.",
+            }
 
-    since_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat(timespec="seconds")
-    if cfg.max_drafts_per_day > 0 and db.drafts_created_since(since_24h) >= cfg.max_drafts_per_day:
-        return {
-            "status": "rejected",
-            "valid": False,
-            "violations": ["daily_cap_reached"],
-            "fix_hint": f"Daily craftsmanship cap reached ({cfg.max_drafts_per_day}/day). Review today's drafts before staging more.",
-        }
+        since_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat(timespec="seconds")
+        if cfg.max_drafts_per_day > 0 and db.drafts_created_since(since_24h) >= cfg.max_drafts_per_day:
+            return {
+                "status": "rejected",
+                "valid": False,
+                "violations": ["daily_cap_reached"],
+                "fix_hint": f"Daily craftsmanship cap reached ({cfg.max_drafts_per_day}/day). Review today's drafts before staging more.",
+            }
 
-    db.mark_drafted(
-        clean_dom,
-        f"https://{clean_dom}",
-        "mcp",
-        company_name=company_name or clean_dom,
-        founder_name=founder_name or None,
-        founder_email=addr,
-        email_source="mcp (verified)",
-        draft_id=f"mcp:{clean_dom}",
-    )
-    db.save_artifact_metadata(
-        clean_dom,
-        pdf_path=pdf_path,
-        playbook_mode=get_playbook(mode).mode,
-        draft_subject=subject.strip(),
-        draft_body=processed_body,
-        human_note=human_note,
-    )
+        db.mark_drafted(
+            clean_dom,
+            f"https://{clean_dom}",
+            "mcp",
+            company_name=company_name or clean_dom,
+            founder_name=founder_name or None,
+            founder_email=addr,
+            email_source="mcp (verified)",
+            draft_id=f"mcp:{clean_dom}",
+        )
+        db.save_artifact_metadata(
+            clean_dom,
+            pdf_path=pdf_path,
+            playbook_mode=get_playbook(mode).mode,
+            draft_subject=subject.strip(),
+            draft_body=processed_body,
+            human_note=human_note,
+        )
+    except (OSError, sqlite3.Error) as exc:
+        return {"status": "error", "valid": False, "error": f"Database error ({display_path(cfg.db_path)}): {exc}"}
 
     compose_url = build_gmail_compose_url(addr, subject.strip(), processed_body)
     window = recommend_send_window(cfg.prefer_regions, clean_dom)
     edu_warn = academic_email_advisory(prof.email) if (prof and prof.email) else ""
 
-    return {
+    staged_out: dict[str, Any] = {
         "status": "staged",
         "valid": True,
         "domain": clean_dom,
@@ -526,6 +582,9 @@ def draft_outreach_email(
         "ai_disclosure": ai_disclosure,
         "academic_email_warning": edu_warn,
     }
+    if prof_hint:
+        staged_out["profile_hint"] = prof_hint
+    return staged_out
 
 
 @mcp.tool(description="Inspect outreach pipeline status, mark company stages, list due follow-ups, or export tracker CSV.")
@@ -536,8 +595,13 @@ def sync_crm(
     csv_path: str = "",
 ) -> dict[str, Any]:
     """Manage local SQLite outreach CRM state safely."""
-    cfg = get_settings()
-    db = Database(cfg.db_path)
+    cfg, cfg_err = _safe_settings()
+    if cfg is None:
+        return {"status": "error", "error": cfg_err}
+    try:
+        db = Database(cfg.db_path)
+    except (OSError, sqlite3.Error) as exc:
+        return {"status": "error", "error": f"Database unavailable ({display_path(cfg.db_path)}): {exc}"}
 
     if action == "status":
         return {
@@ -617,11 +681,14 @@ def sync_crm(
             "followed_up_at",
             "research_doc_url",
         )
-        resolved.parent.mkdir(parents=True, exist_ok=True)
-        with resolved.open("w", newline="", encoding="utf-8") as f:
-            writer = csv.writer(f)
-            writer.writerow(cols)
-            writer.writerows([_csv_safe(r[c]) for c in cols] for r in rows)
+        try:
+            resolved.parent.mkdir(parents=True, exist_ok=True)
+            with resolved.open("w", newline="", encoding="utf-8") as f:
+                writer = csv.writer(f)
+                writer.writerow(cols)
+                writer.writerows([_csv_safe(r[c]) for c in cols] for r in rows)
+        except OSError as exc:
+            return {"status": "error", "error": f"Could not write CSV export: {exc}"}
         return {"status": "ok", "csv_path": str(resolved), "rows_written": len(rows)}
 
     return {"status": "error", "error": f"Unknown CRM action {action!r}"}
@@ -665,6 +732,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         help="MCP transport protocol (default: stdio).",
     )
     args = parser.parse_args(list(argv) if argv is not None else None)
+    logging.basicConfig(stream=sys.stderr, level=logging.WARNING, force=True)
     mcp.run(transport=args.transport)
 
 

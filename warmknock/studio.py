@@ -107,7 +107,7 @@ def _resolve_repo_meta() -> tuple[str, str, str, str]:
     default_url = "https://github.com/warmknock/warmknock"
     repo_url = default_url
     repo_slug = "warmknock/warmknock"
-    ver_tag = "v0.4.0"
+    ver_tag = f"v{__version__}"
     author_name = "WarmKnock Contributors"
     try:
         raw_ver = __version__

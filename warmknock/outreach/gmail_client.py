@@ -25,6 +25,7 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
+from warmknock.config import display_path, write_private_text
 from warmknock.sourcing.job_alerts import AlertMessage
 
 log = logging.getLogger(__name__)
@@ -43,12 +44,7 @@ class GmailError(Exception):
 
 def _write_private_token(token_file: Path, content: str) -> None:
     """Persist OAuth token JSON to disk and restrict POSIX permissions to `0o600`."""
-    token_file.parent.mkdir(parents=True, exist_ok=True)
-    token_file.write_text(content, encoding="utf-8")
-    try:
-        os.chmod(token_file, 0o600)
-    except OSError:
-        pass
+    write_private_text(token_file, content)
 
 
 def header_date(value: str) -> Optional[datetime]:
@@ -179,19 +175,23 @@ class GmailDraftClient:
                 log.warning("Stored Gmail OAuth token expired or was revoked; requesting fresh authorization.")
 
         if self.headless and needs_scope_upgrade:
+            shown_tok = display_path(self.token_file)
             raise GmailError(
-                "Read-only mailbox scope requested, but token.json only grants compose access while HEADLESS is set. "
-                "Re-authorize locally once and copy the updated token.json."
+                f"Read-only mailbox scope requested, but {shown_tok} only grants compose access while HEADLESS is set. "
+                f"Re-authorize locally once and copy the updated {shown_tok}."
             )
         if self.headless:
+            shown_tok = display_path(self.token_file)
             raise GmailError(
-                "No valid Gmail OAuth token available while HEADLESS is set. "
+                f"No valid Gmail OAuth token available at {shown_tok} while HEADLESS is set. "
                 "Authorize locally first to generate token.json."
             )
         if not self.credentials_file.exists():
+            shown_creds = display_path(self.credentials_file)
             raise GmailError(
-                f"{self.credentials_file.name} not found. Pass `--compose-only` for zero-OAuth Gmail compose links, "
-                "or download a Desktop OAuth client JSON from Google Cloud Console."
+                f"{self.credentials_file.name} not found at {shown_creds}. "
+                "Pass `--compose-only` for zero-OAuth Gmail compose links, "
+                f"or save a Desktop OAuth client JSON from Google Cloud Console to {shown_creds}."
             )
         if needs_scope_upgrade:
             log.warning("Additional Gmail scopes requested; opening browser OAuth consent.")

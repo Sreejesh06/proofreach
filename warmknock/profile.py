@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any, Literal
 
-from warmknock.config import app_home
+from warmknock.config import app_home, display_path
 
 
 def profile_path() -> Path:
@@ -219,16 +219,18 @@ class Profile:
 
 def load_profile(path: Path | None = None) -> Profile:
     path = path or profile_path()
+    shown = display_path(path)
     if not path.exists():
         raise ProfileError(
-            f"{path} not found. Run `warmknock init --resume cv.pdf --github <handle>` to create it."
+            f"{shown} not found. Run `warmknock init --github <handle>` "
+            "or `warmknock init --resume cv.pdf --github <handle>` to create it."
         )
     try:
         data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
-        raise ProfileError(f"{path.name} is not valid JSON: {exc}") from exc
+        raise ProfileError(f"{shown} is not valid JSON: {exc}") from exc
     if not isinstance(data, dict):
-        raise ProfileError(f"{path.name} must contain a JSON object.")
+        raise ProfileError(f"{shown} must contain a JSON object.")
 
     # Normalize optional `resume_path` alias into `resume` before checking unknown keys
     if "resume_path" in data:

@@ -30,6 +30,64 @@ def resolve_home() -> tuple[Path, str]:
 def app_home() -> Path:
     return resolve_home()[0]
 
+
+def display_path(path: Path | str) -> str:
+    """Format `path` with `~` when inside the user's home directory."""
+    p = Path(path)
+    sep = "\\" if os.name == "nt" else "/"
+    for candidate_p, candidate_home in ((p, Path.home()),):
+        try:
+            if candidate_p == candidate_home:
+                return "~"
+            rel = candidate_p.relative_to(candidate_home)
+            return f"~{sep}{rel}"
+        except ValueError:
+            pass
+    try:
+        home_resolved = Path.home().resolve()
+        p_resolved = p.resolve()
+        if p_resolved == home_resolved:
+            return "~"
+        rel = p_resolved.relative_to(home_resolved)
+        return f"~{sep}{rel}"
+    except (OSError, ValueError):
+        return str(p)
+
+
+def ensure_private_app_dir(directory: Path | None = None) -> Path:
+    """Ensure `directory` (default: `app_home()`) exists; restrict non-cwd app homes to `0o700`."""
+    home_dir, reason = resolve_home()
+    target = Path(directory) if directory is not None else home_dir
+    is_dedicated_home = target == home_dir and reason != "profile.json in the current folder"
+    target.mkdir(parents=True, mode=0o700 if is_dedicated_home else 0o777, exist_ok=True)
+    if is_dedicated_home:
+        try:
+            os.chmod(target, 0o700)
+        except OSError:
+            pass
+    return target
+
+
+def write_private_bytes(path: Path, data: bytes) -> None:
+    """Atomically create/truncate `path` with `0o600` mode (no default-umask window) and write `data`."""
+    target = Path(path)
+    if target.parent == app_home():
+        ensure_private_app_dir(target.parent)
+    else:
+        target.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(data)
+    try:
+        os.chmod(target, 0o600)
+    except OSError:
+        pass
+
+
+def write_private_text(path: Path, content: str) -> None:
+    """Create/truncate `path` with `0o600` permissions and write UTF-8 `content`."""
+    write_private_bytes(path, content.encode("utf-8"))
+
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"

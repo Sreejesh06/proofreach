@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from warmknock.config import Settings, app_home
+from warmknock.config import Settings, app_home, write_private_text
 from warmknock.intelligence.extractor import CompanyProfile
 from warmknock.pdf_renderer import build_typst_payload, render_teardown_pdf, select_theme
 from warmknock.profile import profile_path, Profile, ProfileError, load_profile
@@ -854,11 +854,7 @@ def _create_via_docs_api(token_file: Path, title: str, markdown: str) -> tuple[s
         creds = Credentials.from_authorized_user_file(str(token_file), granted)
         if creds.expired and creds.refresh_token:
             creds.refresh(Request())
-            token_file.write_text(creds.to_json(), encoding="utf-8")
-            try:
-                os.chmod(token_file, 0o600)
-            except OSError:
-                pass
+            write_private_text(token_file, creds.to_json())
         service = build("docs", "v1", credentials=creds, cache_discovery=False)
         doc = service.documents().create(body={"title": title}).execute()
         doc_id = doc["documentId"]

@@ -175,7 +175,7 @@ class Pipeline:
 
         self.profile = load_profile()
         if lowercase:
-            self.profile = self.profile.model_copy(update={"voice": "lowercase", "lowercase_style": True})
+            self.profile = replace(self.profile, voice="lowercase", lowercase=True)
 
         self.scraper = Scraper(settings)
         self.extractor = Extractor(settings)
