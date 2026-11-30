@@ -29,9 +29,8 @@ jobs:
           cache: pip
       - name: Install package and test dependencies
         run: |
-          python -m pip install --upgrade pip "setuptools>=68" wheel
-          pip install -r requirements.txt
-          pip install --no-build-isolation -e .
+          python -m pip install --upgrade pip
+          pip install --group dev -e .
       - name: Verify console entrypoints
         run: |
           warmknock --help >/dev/null
@@ -48,11 +47,39 @@ jobs:
       - name: Run full offline test suite
         run: pytest -q
 
+  # What users install: the built wheel, run from an empty folder with an empty home, plus the npx launcher
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - run: uv build
+      - name: Check wheel and sdist metadata for PyPI
+        run: uvx twine check --strict dist/*.whl dist/*.tar.gz
+      - name: Run the wheel like a new user
+        run: |
+          wheel="$(ls "$PWD"/dist/*.whl)"
+          export HOME="$(mktemp -d)"
+          cd "$(mktemp -d)"
+          uvx --from "$wheel" warmknock --version
+          uvx --from "$wheel" warmknock --help >/dev/null
+          uvx --from "$wheel" warmknock-mcp --help >/dev/null
+          uvx --from "$wheel" warmknock export-site --output-dir site >/dev/null
+          test -f site/index.html
+      - name: Test and pack the npx launcher
+        working-directory: npm
+        run: |
+          npm test
+          npm pack --dry-run
+
   web-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
           cache: npm

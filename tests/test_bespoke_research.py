@@ -10,22 +10,24 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-from src.config import ROOT, Settings
-from src.db import Database
-from src.enrichment.email_finder import EmailResult
-from src.gdocs_client import publish_research_doc, render_research_markdown
-from src.intelligence.extractor import CompanyProfile, Extractor
-from src.intelligence.scraper import ScrapedPage
-from src.outreach.generator import generate_email, generate_followup, generate_linkedin
-from src.pipeline import Pipeline
-from src.profile import load_profile
-from src.research import (
+from warmknock.config import Settings
+from warmknock.db import Database
+from warmknock.enrichment.email_finder import EmailResult
+from warmknock.gdocs_client import publish_research_doc, render_research_markdown
+from warmknock.intelligence.extractor import CompanyProfile, Extractor
+from warmknock.intelligence.scraper import ScrapedPage
+from warmknock.outreach.generator import generate_email, generate_followup, generate_linkedin
+from warmknock.pipeline import Pipeline
+from warmknock.profile import load_profile
+from warmknock.research import (
     CompanyResearch,
     LiveIntelCollector,
     find_filler_violations,
     has_uppercase_outside_urls,
     to_lowercase_preserving_urls,
 )
+
+ROOT = Path(__file__).resolve().parent.parent  # repository root
 
 
 SAMPLE_RESEARCH = {

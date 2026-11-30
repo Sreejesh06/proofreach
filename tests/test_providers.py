@@ -1,4 +1,4 @@
-"""Unit & integration tests for ecosystem scraper & search adapters (`src/providers.py`)."""
+"""Unit & integration tests for ecosystem scraper & search adapters (`warmknock/providers.py`)."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ import logging
 import httpx
 import pytest
 
-from src.config import Settings
-from src.intelligence.scraper import ScrapeError, ScrapedPage
-from src.providers import (
+from warmknock.config import Settings
+from warmknock.intelligence.scraper import ScrapeError, ScrapedPage
+from warmknock.providers import (
     FIRECRAWL_SCRAPE_URL,
     JINA_READER_PREFIX,
     SERPAPI_SEARCH_URL,
@@ -22,7 +22,7 @@ from src.providers import (
     validate_scraper_provider,
     validate_search_provider,
 )
-from src.research import LiveIntelCollector
+from warmknock.research import LiveIntelCollector
 
 
 def test_default_providers_make_zero_network_calls():

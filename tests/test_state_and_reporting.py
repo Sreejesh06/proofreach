@@ -9,19 +9,19 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from src.briefs import CompanyBrief, ReplyBrief, deliver_replies
-from src.config import ROOT, Settings
-from src.db import Database, _ensure_columns
-from src.digest import build_digest
-from src.followups import draft_followups
-from src.notify import DISCORD_LIMIT, TELEGRAM_LIMIT, build_summary, configured, send_summary
-from src.outreach.generator import EmailDraft, LinkedInText
-from src.pipeline import Result, interleave, ranked_interleave
-from src.profile import load_profile
-from src.sourcing.base import Lead
-from src.trace import Trace, name_in_text
-from src.tracker import is_human_reply, update_stages
-from src.utils import (
+from warmknock.briefs import CompanyBrief, ReplyBrief, deliver_replies
+from warmknock.config import Settings, app_home
+from warmknock.db import Database, _ensure_columns
+from warmknock.digest import build_digest
+from warmknock.followups import draft_followups
+from warmknock.notify import DISCORD_LIMIT, TELEGRAM_LIMIT, build_summary, configured, send_summary
+from warmknock.outreach.generator import EmailDraft, LinkedInText
+from warmknock.pipeline import Result, interleave, ranked_interleave
+from warmknock.profile import load_profile
+from warmknock.sourcing.base import Lead
+from warmknock.trace import Trace, name_in_text
+from warmknock.tracker import is_human_reply, update_stages
+from warmknock.utils import (
     display_name,
     domain_of,
     is_company_host,
@@ -31,6 +31,8 @@ from src.utils import (
     registered_domain,
     strip_markdown,
 )
+
+ROOT = Path(__file__).resolve().parent.parent  # repository root
 
 
 def test_utils_domain_and_text_helpers() -> None:
@@ -55,7 +57,7 @@ def test_utils_domain_and_text_helpers() -> None:
 
 def test_settings_resolves_relative_paths() -> None:
     cfg = Settings(db_path=Path("custom.db"), research_dir=Path("/tmp/abs-research"))
-    assert cfg.db_path == ROOT / "custom.db"
+    assert cfg.db_path == app_home() / "custom.db"
     assert cfg.research_dir == Path("/tmp/abs-research")
 
 

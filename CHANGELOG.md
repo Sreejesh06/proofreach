@@ -2,6 +2,16 @@
 
 All notable changes to `warmknock` are documented in this file.
 
+## [0.5.0] - 2026-11-30
+
+### Added
+- **PyPI and npm distribution (`pyproject.toml`, `npm/`, `.github/workflows/release.yml`, `docs/RELEASING.md`):** `uvx warmknock`, `npx warmknock`, `uv tool install warmknock`, and `pipx install warmknock` run the CLI; `uvx --from warmknock warmknock-mcp` or `npx -y --package warmknock warmknock-mcp` start the MCP server. The npm package is a zero-dependency Node 18+ launcher with cross-platform Windows and POSIX runner probing and byte-clean `stdio` forwarding to `uvx` or `pipx` at the matching PyPI release. Tagged `v*` releases verify `twine check --strict` and publish to PyPI and npm via OIDC trusted publishing.
+- **Setup diagnostics and CLI startup (`warmknock doctor`, `warmknock --version`):** Added `warmknock doctor` (and `warmknock doctor --json`) to check the active data folder, `profile.json`, LLM API key, local Typst compiler, SQLite writability, and optional Google OAuth files, alongside `warmknock --version`, deferred heavy imports for fast `--help` and `--version` startup, MCP `serverInfo.version` reporting, and automatic `.env` creation from the packaged template on `warmknock init`.
+
+### Changed
+- **User data folder and permissions (`warmknock/config.py`):** `profile.json`, `.env`, OAuth tokens, `outreach.db`, `research/`, and `fixes/` resolve to `$WARMKNOCK_HOME`, the current directory when `./profile.json` exists there, or `~/.warmknock/` (`%USERPROFILE%\.warmknock` on Windows) with `0700` directory and atomic `0600` file permissions on POSIX instead of writing next to installed code. `export-site --output-dir` and `export --csv` stay relative to the current directory.
+- **Package layout (`warmknock/`):** Moved the Python package from `src/` to `warmknock/` with `warmknock/cli.py` as the CLI module (`python main.py` still works from a checkout), standardized builds on Hatchling with offline wheel and sdist audit tests, removed `requirements.txt`, and updated `README.md` links and images to absolute URLs for PyPI and npm rendering.
+
 ## [0.4.0] - 2026-11-29
 
 ### Added

@@ -53,7 +53,7 @@ _BLOCKED_BIGRAM_DIGESTS: frozenset[str] = frozenset(
     }
 )
 
-# Author handle digest enforced to stay absent from runtime `src/` and `main.py`.
+# Author handle digest enforced to stay absent from runtime `warmknock/` and `main.py`.
 _SOURCE_IDENTITY_DIGEST = "3ec708aa444c3da8"
 
 _TOKEN_RE = re.compile(r"@?[a-z0-9][a-z0-9_-]*")
@@ -161,8 +161,8 @@ def check_repository(root: Path, *, check_commits: bool = False) -> list[str]:
         rel = fpath.relative_to(root).as_posix()
         rel_lower = rel.lower()
 
-        if rel in (".env", "credentials.json", "token.json", "profile.json"):
-            violations.append(f"{rel}: private configuration/credential file must not be tracked")
+        if rel in (".env", "credentials.json", "token.json", "profile.json", "profile.json.bak", "npm/LICENSE"):
+            violations.append(f"{rel}: private configuration/credential or transient pack file must not be tracked")
             continue
         if rel_lower.endswith(_DISALLOWED_FILE_SUFFIXES):
             violations.append(f"{rel}: binary/database/video artifact ({Path(rel).suffix}) must not be tracked")
@@ -181,7 +181,7 @@ def check_repository(root: Path, *, check_commits: bool = False) -> list[str]:
         except UnicodeDecodeError:
             continue
 
-        is_runtime_source = rel == "main.py" or rel.startswith("src/")
+        is_runtime_source = rel == "main.py" or rel.startswith("warmknock/")
         violations.extend(
             scan_text_for_violations(content, label=rel, check_source_identity=is_runtime_source)
         )

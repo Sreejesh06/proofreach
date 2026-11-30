@@ -16,7 +16,7 @@ Local research, SQLite pipeline state, ~80ms Typst PDF compilation, and Gmail dr
 
 ## Security and caching headers (`_headers`)
 
-[`web/public/_headers`](../web/public/_headers) is copied into `src/static/site/_headers` during `npm --prefix web run sync-site` and exported to `docs/site/_headers` by `warmknock export-site`:
+[`web/public/_headers`](../web/public/_headers) is copied into `warmknock/static/site/_headers` during `npm --prefix web run sync-site` and exported to `docs/site/_headers` by `warmknock export-site`:
 
 - **Strict `Content-Security-Policy`:** `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`. All fonts (`Instrument Serif`, `Atkinson Hyperlegible Next`, `Atkinson Hyperlegible Mono`) and brand/mascot assets are self-hosted with zero third-party requests.
 - **Clickjacking and MIME hardening:** Sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and an explicit `Permissions-Policy` disabling camera, microphone, geolocation, payment, and USB APIs.
