@@ -1,4 +1,4 @@
-"""Tests for `src/prose_lint.py`, `warmknock lint` CLI, `lint_draft` MCP tool, and ReDoS bounds."""
+"""Tests for `warmknock/prose_lint.py`, `warmknock lint` CLI, `lint_draft` MCP tool, and ReDoS bounds."""
 
 from __future__ import annotations
 
@@ -11,12 +11,13 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-import main as cli_main
-from src import mcp_server
-from src.config import ROOT
-from src.playbooks import validate_playbook_draft
-from src.prose_lint import CLIENT_LINT_RULES, detect_prose_issues, format_prose_report
-from src.research import RESEARCH_SYSTEM_PROMPT
+from warmknock import cli as cli_main
+from warmknock import mcp_server
+from warmknock.playbooks import validate_playbook_draft
+from warmknock.prose_lint import CLIENT_LINT_RULES, detect_prose_issues, format_prose_report
+from warmknock.research import RESEARCH_SYSTEM_PROMPT
+
+ROOT = Path(__file__).resolve().parent.parent  # repository root
 
 
 @pytest.mark.parametrize(
@@ -53,6 +54,7 @@ from src.research import RESEARCH_SYSTEM_PROMPT
         ("Tested your SDK today — saw a retry race on Python 3.13.", "em_dash_overuse"),
     ],
 )
+
 def test_detect_prose_issues_catches_each_named_pattern(sample: str, expected_pattern: str):
     issues = detect_prose_issues(sample, context="short")
     patterns = {f.pattern for f in issues}

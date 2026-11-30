@@ -69,13 +69,24 @@ Or add it to `.cursor/mcp.json` / `mcp_config.json`:
 }
 ```
 
+With Node.js instead, use `"command": "npx", "args": ["-y", "--package", "warmknock", "warmknock-mcp"]`
+(it still needs [uv](https://docs.astral.sh/uv/) or pipx installed, and pins the matching PyPI release).
+
 ### (C) Standalone CLI and localhost studio
 
-Install the CLI with `uv` (or `pipx install warmknock`) and generate `profile.json` from your resume PDF and GitHub handle:
+Generate `profile.json` from your resume PDF and GitHub handle. Pick any launcher; they all run the same CLI:
 
-```bash
-uv tool install warmknock && warmknock init --resume cv.pdf --github you
-```
+| You have | Run | Notes |
+| :--- | :--- | :--- |
+| [uv](https://docs.astral.sh/uv/) | `uvx warmknock init --resume cv.pdf --github you` | nothing to install; latest release each time |
+| Node.js | `npx warmknock init --resume cv.pdf --github you` | needs uv or pipx; pinned to the npm version |
+| uv, used daily | `uv tool install warmknock && warmknock init --resume cv.pdf --github you` | upgrade with `uv tool upgrade warmknock` |
+| pipx | `pipx install warmknock && warmknock init --resume cv.pdf --github you` | |
+
+Your files live in `~/.warmknock/` (`profile.json`, `.env` with `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`, the
+database, and generated PDFs), never inside the installed package. `init` creates `.env` there from the template on
+first run. Set `WARMKNOCK_HOME=/some/folder` to use another folder; running inside a folder that contains a
+`profile.json` uses that folder, so a source checkout keeps working as before.
 
 Scan a target startup, compile a 1-page brief, and review the draft locally before opening Gmail:
 
@@ -101,8 +112,8 @@ warmknock studio
 1. **Profile allowlist (`warmknock init`):** Extracts visible text and hidden LaTeX `/Annots` `/URI` links from `cv.pdf` via `pypdf`, queries GitHub REST for your public repositories, READMEs, and merged external pull requests, and writes an allowlist of verified URLs and metrics to `profile.json` (`chmod 0600`). Claims or URLs absent from your resume and GitHub history are stripped.
 2. **Unclaimed-issue and docs scan (`warmknock tiny-fix`):** Pulls `<25`-person teams from YC (`yc-oss`), Launch HN, Ask HN (*Who is Hiring?*), Product Hunt, and forwarded job-alert emails (LinkedIn, Naukri, Internshala). `tiny-fix` checks linked GitHub repos for open issues with `0` cross-referenced open PRs, broken `/docs` `404` links, and stale PyPI/npm install pins.
 3. **SSRF-guarded scraping and stealth fallback:** Blocks private, loopback, link-local, and cloud-metadata IPs (`169.254.169.254`) on every HTTP hop and strips hidden HTML/CSS prompt-injection nodes (`display:none`, `visibility:hidden`, `opacity:0`, `aria-hidden="true"`, `<template>`, comments). When a stealth startup has almost no public docs or repos, `warmknock` skips guesswork and drafts a short 65-word builder intro.
-4. **80ms sandboxed Typst PDF (`src/pdf_renderer.py`):** Passes structured JSON via `typst.compile(..., sys_inputs={"payload": ...}, root=<empty_tmp_dir>)` into one of four `.typ` templates offline. Untrusted strings containing `#`, `$`, or `#include` are decoded strictly as JSON data with zero host filesystem read paths.
-5. **Prose lint, Studio review, and CRM tracking:** Built-in `warmknock lint` checks drafts across 19 prose and formatting rules before staging. `warmknock studio` serves the pre-compiled React, TypeScript, GSAP, and Lenis interface from `src/static/site/` (source in [`web/`](web)) on `127.0.0.1:7842` without needing Node at runtime, guarded by `Host`, `Origin`, CSRF, and nonce CSP headers to preview Typst PDFs, edit copy, open Gmail Web Compose (`mail.google.com/mail/?view=cm`), and sync stages to SQLite, Google Sheets (`sync-sheet`), or Streak (`sync-streak`).
+4. **80ms sandboxed Typst PDF (`warmknock/pdf_renderer.py`):** Passes structured JSON via `typst.compile(..., sys_inputs={"payload": ...}, root=<empty_tmp_dir>)` into one of four `.typ` templates offline. Untrusted strings containing `#`, `$`, or `#include` are decoded strictly as JSON data with zero host filesystem read paths.
+5. **Prose lint, Studio review, and CRM tracking:** Built-in `warmknock lint` checks drafts across 19 prose and formatting rules before staging. `warmknock studio` serves the pre-compiled React, TypeScript, GSAP, and Lenis interface from `warmknock/static/site/` (source in [`web/`](web)) on `127.0.0.1:7842` without needing Node at runtime, guarded by `Host`, `Origin`, CSRF, and nonce CSP headers to preview Typst PDFs, edit copy, open Gmail Web Compose (`mail.google.com/mail/?view=cm`), and sync stages to SQLite, Google Sheets (`sync-sheet`), or Streak (`sync-streak`).
 
 ---
 
@@ -203,7 +214,7 @@ See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) and [`.github/workflows/deploy-cl
 
 ## Sponsors and ecosystem adapters
 
-`warmknock` is MIT-licensed, local-first, and free to run. Sponsors support ongoing maintenance, test suites, and optional `--scraper` and `--search` provider adapters in [`src/providers.py`](src/providers.py) while keeping zero-key HTTP, HN Algolia, and RSS defaults built in. See [`docs/SPONSORING.md`](docs/SPONSORING.md), [`.github/FUNDING.yml`](.github/FUNDING.yml), or [GitHub Sponsors](https://github.com/sponsors/Sreejesh06).
+`warmknock` is MIT-licensed, local-first, and free to run. Sponsors support ongoing maintenance, test suites, and optional `--scraper` and `--search` provider adapters in [`warmknock/providers.py`](warmknock/providers.py) while keeping zero-key HTTP, HN Algolia, and RSS defaults built in. See [`docs/SPONSORING.md`](docs/SPONSORING.md), [`.github/FUNDING.yml`](.github/FUNDING.yml), or [GitHub Sponsors](https://github.com/sponsors/Sreejesh06).
 
 ---
 
@@ -213,8 +224,9 @@ See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) and [`.github/workflows/deploy-cl
 git clone https://github.com/Sreejesh06/warmknock.git
 cd warmknock
 uv venv && source .venv/bin/activate
-uv pip install -e ".[dev]"
+uv pip install -e . --group dev
 pytest -q
+(cd npm && npm test)                 # the npx launcher
 
 # Optional: typecheck and rebuild the React + TypeScript + Vite Studio UI (Node 22+)
 cd web && npm ci && npm run build

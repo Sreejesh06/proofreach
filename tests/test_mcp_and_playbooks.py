@@ -12,12 +12,12 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-import main as cli_main
-from src import mcp_server
-from src.config import ROOT, Settings
-from src.db import Database
-from src.net_safety import UnsafeURLError
-from src.playbooks import (
+from warmknock import cli as cli_main
+from warmknock import mcp_server
+from warmknock.config import Settings
+from warmknock.db import Database
+from warmknock.net_safety import UnsafeURLError
+from warmknock.playbooks import (
     PLAYBOOK_MODES,
     PlaybookGateError,
     apply_playbook_postprocess,
@@ -26,9 +26,11 @@ from src.playbooks import (
     validate_oss_pr_url,
     validate_playbook_draft,
 )
-from src.sourcing.job_alerts import AlertJob, AlertMessage, jobs_in, parse_internshala
-from src.studio import create_studio_server
-from src.tiny_fix import scan_tiny_fixes
+from warmknock.sourcing.job_alerts import AlertJob, AlertMessage, jobs_in, parse_internshala
+from warmknock.studio import create_studio_server
+from warmknock.tiny_fix import scan_tiny_fixes
+
+ROOT = Path(__file__).resolve().parent.parent  # repository root
 
 
 # ── 1. Agent Skill (`SKILL.md`) Spec & Frontmatter Verification ───────────────
@@ -52,12 +54,13 @@ def test_agent_skill_frontmatter_and_single_canonical_path():
     assert isinstance(meta["metadata"]["version"], str)
 
 
-# ── 2. MCP Server (`src/mcp_server.py`) Registration & In-Process Tool Execution
+# ── 2. MCP Server (`warmknock/mcp_server.py`) Registration & In-Process Tool Execution
 
 
 def test_mcp_server_registers_six_tools_and_executes_self_correcting_workflow(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
+
     tools = asyncio.run(mcp_server.mcp.list_tools())
     tool_names = {t.name for t in tools}
     assert {
@@ -169,7 +172,7 @@ def test_mcp_server_registers_six_tools_and_executes_self_correcting_workflow(
     assert bad_csv["status"] == "error"
 
     # `discover_startups` passes shared httpx.Client to yc_founders(url, client) cleanly
-    from src.sourcing.base import Lead
+    from warmknock.sourcing.base import Lead
 
     class _FakeYCProvider:
         def iter_leads(self):
@@ -197,7 +200,7 @@ def test_mcp_server_registers_six_tools_and_executes_self_correcting_workflow(
     assert len(seen_clients) == 1 and seen_clients[0].is_closed
 
 
-# ── 3. Tiny-Fix Scanner (`src/tiny_fix.py`) & CLI `tiny-fix` ──────────────────
+# ── 3. Tiny-Fix Scanner (`warmknock/tiny_fix.py`) & CLI `tiny-fix` ──────────────────
 
 
 def test_tiny_fix_scanner_filters_claimed_prs_catches_404_and_stale_pins(tmp_path: Path):
@@ -412,7 +415,7 @@ def test_internshala_alert_parser_and_prep_battlecard(tmp_path: Path):
     assert "add settlement retry metric" in card.markdown
 
 
-# ── 5. Localhost Studio (`src/studio.py`) Loopback, Host, CSRF, XSS & PDF ─────
+# ── 5. Localhost Studio (`warmknock/studio.py`) Loopback, Host, CSRF, XSS & PDF ─────
 
 
 def test_studio_loopback_binding_csrf_host_rebinding_xss_and_pdf_preview(tmp_path: Path):

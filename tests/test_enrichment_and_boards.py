@@ -10,13 +10,13 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from src.config import Settings
-from src.enrichment import email_finder
-from src.enrichment.company_facts import CompanyFacts, CompanyFactsClient
-from src.enrichment.email_finder import EmailFinder, EmailResult, is_role_inbox
-from src.enrichment.job_boards import Board, BoardCheck, JobBoardChecker, Role, board_urls_in, find_boards
-from src.intelligence.extractor import CompanyProfile, ExtractionError, Extractor, clearly_not_software
-from src.intelligence.scraper import ScrapeError, ScrapedPage, Scraper, _excerpt, _parse
+from warmknock.config import Settings
+from warmknock.enrichment import email_finder
+from warmknock.enrichment.company_facts import CompanyFacts, CompanyFactsClient
+from warmknock.enrichment.email_finder import EmailFinder, EmailResult, is_role_inbox
+from warmknock.enrichment.job_boards import Board, BoardCheck, JobBoardChecker, Role, board_urls_in, find_boards
+from warmknock.intelligence.extractor import CompanyProfile, ExtractionError, Extractor, clearly_not_software
+from warmknock.intelligence.scraper import ScrapeError, ScrapedPage, Scraper, _excerpt, _parse
 
 BOARD_FIXTURES = Path(__file__).parent / "fixtures" / "job_boards"
 

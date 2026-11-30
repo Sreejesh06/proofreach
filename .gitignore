@@ -36,3 +36,6 @@ skills-lock.json
 .cloudflare/
 .dev.vars
 .dev.vars.*
+
+# copied from the repo root by npm pack / npm publish
+npm/LICENSE

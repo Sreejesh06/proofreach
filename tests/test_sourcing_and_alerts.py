@@ -9,10 +9,10 @@ from typing import Iterator
 
 import httpx
 
-from src.config import Settings
-from src.sourcing.base import BaseSourcingProvider, Lead, parse_preferences, region_rank
-from src.sourcing.hacker_news import HackerNewsProvider, parse_job_comment
-from src.sourcing.job_alerts import (
+from warmknock.config import Settings
+from warmknock.sourcing.base import BaseSourcingProvider, Lead, parse_preferences, region_rank
+from warmknock.sourcing.hacker_news import HackerNewsProvider, parse_job_comment
+from warmknock.sourcing.job_alerts import (
     AlertJob,
     AlertMessage,
     gmail_query,
@@ -22,9 +22,9 @@ from src.sourcing.job_alerts import (
     parse_linkedin,
     parse_naukri,
 )
-from src.sourcing.launch_hn import LaunchHNProvider, parse_launch
-from src.sourcing.product_hunt import ProductHuntProvider
-from src.sourcing.yc_directory import YCDirectoryProvider, parse_regions, select_companies, yc_founders
+from warmknock.sourcing.launch_hn import LaunchHNProvider, parse_launch
+from warmknock.sourcing.product_hunt import ProductHuntProvider
+from warmknock.sourcing.yc_directory import YCDirectoryProvider, parse_regions, select_companies, yc_founders
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "job_alerts"
 

@@ -1,16 +1,28 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
 
 [project]
 name = "warmknock"
-version = "0.4.0"
+dynamic = ["version"]
 description = "Warm, proof-first engineering briefs & draft-only startup outreach engine."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "Sreejesh S" }]
 keywords = ["outreach", "startups", "typst", "mcp", "cli", "open-source", "developer-tools"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Communications :: Email",
+]
 dependencies = [
     "typer>=0.12",
     "rich>=13.7",
@@ -20,7 +32,7 @@ dependencies = [
     "dnspython>=2.6",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
-    "google-genai>=1.0,<3",
+    "google-genai>=1.0,<3",  # 3.0 switched the default API to v1, where our model name 404s
     "anthropic>=0.40",
     "google-auth>=2.30",
     "google-auth-oauthlib>=1.2",
@@ -28,12 +40,6 @@ dependencies = [
     "typst>=0.12",
     "pypdf>=5.0",
     "mcp>=1.2",
-]
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=8.0",
-    "pyyaml>=6.0",
 ]
 
 [project.urls]
@@ -44,26 +50,23 @@ Changelog = "https://github.com/Sreejesh06/warmknock/blob/main/CHANGELOG.md"
 Sponsor = "https://github.com/sponsors/Sreejesh06"
 
 [project.scripts]
-warmknock = "main:app"
-warmknock-mcp = "src.mcp_server:main"
+warmknock = "warmknock.cli:main"
+warmknock-mcp = "warmknock.mcp_server:main"
 
-[tool.setuptools]
-py-modules = ["main"]
+[dependency-groups]
+dev = ["pytest>=8.0", "pyyaml>=6.0"]
 
-[tool.setuptools.packages.find]
-include = ["src*"]
+[tool.hatch.version]
+path = "warmknock/__init__.py"
 
-[tool.setuptools.package-data]
-src = [
-    "themes/*.typ",
-    "static/site/*",
-    "static/site/**/*",
-    "static/site/assets/*",
-    "static/site/fonts/*",
-    "static/site/logos/*",
-    "static/site/mascot/*",
-    "static/site/backdrops/*",
-]
+[tool.hatch.build.targets.wheel]
+packages = ["warmknock"]
+
+[tool.hatch.build.targets.wheel.force-include]
+".env.example" = "warmknock/templates/env.example"
+
+[tool.hatch.build.targets.sdist]
+include = ["/warmknock", "/README.md", "/LICENSE", "/CHANGELOG.md", "/.env.example", "/pyproject.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

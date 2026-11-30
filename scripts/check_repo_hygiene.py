@@ -53,7 +53,7 @@ _BLOCKED_BIGRAM_DIGESTS: frozenset[str] = frozenset(
     }
 )
 
-# Author handle digest enforced to stay absent from runtime `src/` and `main.py`.
+# Author handle digest enforced to stay absent from runtime `warmknock/` and `main.py`.
 _SOURCE_IDENTITY_DIGEST = "3ec708aa444c3da8"
 
 _TOKEN_RE = re.compile(r"@?[a-z0-9][a-z0-9_-]*")
@@ -181,7 +181,7 @@ def check_repository(root: Path, *, check_commits: bool = False) -> list[str]:
         except UnicodeDecodeError:
             continue
 
-        is_runtime_source = rel == "main.py" or rel.startswith("src/")
+        is_runtime_source = rel == "main.py" or rel.startswith("warmknock/")
         violations.extend(
             scan_text_for_violations(content, label=rel, check_source_identity=is_runtime_source)
         )

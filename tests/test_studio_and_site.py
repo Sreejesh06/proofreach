@@ -15,11 +15,11 @@ import yaml
 from bs4 import BeautifulSoup
 from typer.testing import CliRunner
 
-import main as cli_main
-from src.config import ROOT, Settings
-from src.db import Database
-from src.pdf_renderer import THEMES, render_teardown_pdf, select_theme
-from src.studio import (
+from warmknock import cli as cli_main
+from warmknock.config import Settings
+from warmknock.db import Database
+from warmknock.pdf_renderer import THEMES, render_teardown_pdf, select_theme
+from warmknock.studio import (
     ALLOWED_FONT_FILES,
     SITE_DIR,
     STATIC_FONTS_DIR,
@@ -33,6 +33,8 @@ DISALLOWED_HARSH_BLACK_RE = re.compile(
 DISALLOWED_GREEN_RE = re.compile(
     r"#1e5b47|#2f7a45|#22b074|#137333|#16a34a|#10b981|#34d399|#8fe3b3", re.I
 )
+
+ROOT = Path(__file__).resolve().parent.parent  # repository root
 
 EXPECTED_BRAND_LOGOS = {
     "claude.svg",
@@ -70,13 +72,11 @@ EXPECTED_BACKDROP_WEBP = {
 def test_pyproject_ci_and_packaged_site_assets():
     data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert data["project"]["name"] == "warmknock"
-    assert data["project"]["version"] == "0.4.0"
-    assert data["project"]["scripts"]["warmknock"] == "main:app"
-    assert data["project"]["scripts"]["warmknock-mcp"] == "src.mcp_server:main"
-
-    pkg_data = data["tool"]["setuptools"]["package-data"]["src"]
-    assert "themes/*.typ" in pkg_data
-    assert any(p.startswith("static/site/") for p in pkg_data)
+    assert data["project"]["scripts"]["warmknock"] == "warmknock.cli:main"
+    assert data["project"]["scripts"]["warmknock-mcp"] == "warmknock.mcp_server:main"
+    # hatchling ships every file inside the package, so themes and the site bundle need no package-data list
+    assert data["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"] == ["warmknock"]
+    assert (ROOT / "warmknock" / "themes").is_dir() and (SITE_DIR / "index.html").is_file()
 
     ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
     assert "verify" in ci["jobs"]
@@ -145,7 +145,7 @@ def test_four_typst_themes_compile_cleanly_with_warm_palette_and_sandbox(tmp_pat
     assert auto_a in THEMES
 
     for theme_name in THEMES:
-        typ_src = (ROOT / "src" / "themes" / f"{theme_name}.typ").read_text(encoding="utf-8")
+        typ_src = (ROOT / "warmknock" / "themes" / f"{theme_name}.typ").read_text(encoding="utf-8")
         assert DISALLOWED_HARSH_BLACK_RE.findall(typ_src) == []
         assert DISALLOWED_GREEN_RE.findall(typ_src) == []
 
@@ -178,7 +178,7 @@ def test_four_typst_themes_compile_cleanly_with_warm_palette_and_sandbox(tmp_pat
 
 
 def test_warm_palette_scroll_choreography_and_zero_crud_tabs(tmp_path: Path):
-    studio_src = (ROOT / "src" / "studio.py").read_text(encoding="utf-8")
+    studio_src = (ROOT / "warmknock" / "studio.py").read_text(encoding="utf-8")
     assert DISALLOWED_HARSH_BLACK_RE.findall(studio_src) == []
     assert DISALLOWED_GREEN_RE.findall(studio_src) == []
 
@@ -438,7 +438,7 @@ def test_cli_export_site_command(tmp_path: Path):
 
 
 def test_cloudflare_static_assets_config_headers_and_workflow(tmp_path: Path):
-    from src.prose_lint import detect_prose_issues
+    from warmknock.prose_lint import detect_prose_issues
 
     wrangler_path = ROOT / "wrangler.jsonc"
     assert wrangler_path.is_file()

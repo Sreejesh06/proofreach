@@ -4,8 +4,8 @@ import json
 import os
 from pathlib import Path
 
-from src.config import Settings
-from src.gdocs_client import (
+from warmknock.config import Settings
+from warmknock.gdocs_client import (
     BG_CALLOUT_AMBER,
     BG_CALLOUT_BLUE,
     BG_META,
@@ -24,9 +24,9 @@ from src.gdocs_client import (
     publish_research_doc,
     restyle_existing_gdoc,
 )
-from src.intelligence.extractor import CompanyProfile
-from src.profile import Profile, ShippedSystem
-from src.research import CompanyResearch, LiveIntel
+from warmknock.intelligence.extractor import CompanyProfile
+from warmknock.profile import Profile, ShippedSystem
+from warmknock.research import CompanyResearch, LiveIntel
 
 
 def _sample_profile() -> Profile:

@@ -1,0 +1,79 @@
+# Publishes a tagged release to PyPI, then npm. The tag must match warmknock/__init__.py and npm/package.json:
+#   git tag v0.5.0 && git push origin v0.5.0
+#
+# One-time setup, no API tokens stored in this repo:
+#   PyPI: pypi.org/manage/account/publishing -> add a pending publisher
+#         (project warmknock, owner Sreejesh06, repo warmknock, workflow release.yml, environment pypi).
+#   npm:  the first version is published by hand (`cd npm && npm publish`), because npm only offers a
+#         trusted publisher for a package that exists. Then: npmjs.com -> warmknock -> Settings ->
+#         Trusted publisher (GitHub Actions, Sreejesh06/warmknock, release.yml, environment npm).
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Tag, Python and npm versions must match
+        run: |
+          py="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' warmknock/__init__.py)"
+          js="$(node -p "require('./npm/package.json').version")"
+          echo "tag=${GITHUB_REF_NAME} python=${py} npm=${js}"
+          test "v${py}" = "${GITHUB_REF_NAME}" && test "${py}" = "${js}"
+      - run: |
+          python -m pip install --upgrade pip
+          pip install --group dev -e .
+          pytest -q
+      - run: uv build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write  # trusted publishing: PyPI checks this workflow's identity instead of a token
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  npm:
+    needs: pypi  # npx pins the matching PyPI version, so that version has to exist first
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write  # trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@latest  # trusted publishing needs npm 11.5.1 or newer
+      - run: npm test
+        working-directory: npm
+      - name: Publish (skipped for the first release and for versions already on npm)
+        working-directory: npm
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if ! npm view warmknock name >/dev/null 2>&1; then
+            echo "::notice::warmknock is not on npm yet: publish ${version} by hand once (cd npm && npm publish --access public), then add the trusted publisher."
+          elif npm view "warmknock@${version}" version >/dev/null 2>&1; then
+            echo "::notice::warmknock@${version} is already on npm."
+          else
+            npm publish --access public --provenance
+          fi

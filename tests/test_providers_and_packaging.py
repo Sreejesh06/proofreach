@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import json
 import tomllib
 from pathlib import Path
 
 import yaml
 from typer.testing import CliRunner
 
-import main as cli_main
-from src.config import ROOT
+from warmknock import cli as cli_main
+
+ROOT = Path(__file__).resolve().parent.parent  # repository root
 
 
 def _github_heading_slug(heading_text: str) -> str:
@@ -32,17 +34,25 @@ def test_pyproject_entrypoints_and_setuptools_packaging():
     pyproject = ROOT / "pyproject.toml"
     data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
 
-    assert data["build-system"]["build-backend"] == "setuptools.build_meta"
+    assert data["build-system"]["build-backend"] == "hatchling.build"
     assert data["project"]["name"] == "warmknock"
-    assert data["project"]["version"] == "0.4.0"
+    assert data["project"]["dynamic"] == ["version"]  # single source: warmknock/__init__.py
 
     scripts = data["project"]["scripts"]
-    assert scripts["warmknock"] == "main:app"
-    assert scripts["warmknock-mcp"] == "src.mcp_server:main"
+    assert scripts["warmknock"] == "warmknock.cli:main"
+    assert scripts["warmknock-mcp"] == "warmknock.mcp_server:main"
 
-    assert data["tool"]["setuptools"]["py-modules"] == ["main"]
-    assert "src*" in data["tool"]["setuptools"]["packages"]["find"]["include"]
-    assert "themes/*.typ" in data["tool"]["setuptools"]["package-data"]["src"]
+    wheel = data["tool"]["hatch"]["build"]["targets"]["wheel"]
+    assert wheel["packages"] == ["warmknock"]  # never a top-level `src` or `main` in site-packages
+    assert wheel["force-include"][".env.example"] == "warmknock/templates/env.example"
+
+
+def test_npm_launcher_version_matches_the_python_package():
+    """npx warmknock@X runs `warmknock==X` from PyPI, so the two versions must always be equal."""
+    from warmknock import __version__
+
+    package_json = ROOT / "npm" / "package.json"
+    assert json.loads(package_json.read_text(encoding="utf-8"))["version"] == __version__
 
 
 def test_ci_workflow_and_funding_yaml_valid():

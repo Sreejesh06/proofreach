@@ -1,4 +1,4 @@
-"""Unit tests for Google Sheets Master Tracker (`src/sheets_tracker.py`), Streak CRM (`src/streak_sync.py`), and CLI."""
+"""Unit tests for Google Sheets Master Tracker (`warmknock/sheets_tracker.py`), Streak CRM (`warmknock/streak_sync.py`), and CLI."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ import httpx
 import pytest
 from typer.testing import CliRunner
 
-import main as cli_main
-from src.db import Database
-from src.sheets_tracker import (
+from warmknock import cli as cli_main
+from warmknock.db import Database
+from warmknock.sheets_tracker import (
     DASHBOARD_TAB,
     PIPELINE_HEADERS,
     PIPELINE_TAB,
@@ -28,7 +28,7 @@ from src.sheets_tracker import (
     normalize_role_track,
     sync_google_sheet,
 )
-from src.streak_sync import (
+from warmknock.streak_sync import (
     STREAK_CSV_COLUMNS,
     STREAK_MCP_URL,
     StreakClient,
@@ -282,7 +282,7 @@ def test_sync_google_sheet_with_mocked_cli(tmp_path: Path, monkeypatch: pytest.M
             return "OK"
         return "OK"
 
-    monkeypatch.setattr("src.sheets_tracker._run_gsheets", fake_run_gsheets)
+    monkeypatch.setattr("warmknock.sheets_tracker._run_gsheets", fake_run_gsheets)
 
     res = sync_google_sheet(db_path, "SHEET_123", gsheets_bin="/usr/bin/gsheets")
     assert res.spreadsheet_id == "SHEET_123"

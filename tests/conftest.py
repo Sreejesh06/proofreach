@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.config import Settings, get_settings
+from warmknock.config import Settings, get_settings
 
 
 @pytest.fixture(autouse=True)

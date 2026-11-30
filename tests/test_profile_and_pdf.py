@@ -18,28 +18,30 @@ import pypdf
 import pytest
 from typer.testing import CliRunner
 
-import main as cli_main
-from src.compose import academic_email_advisory, build_gmail_compose_url, recommend_send_window
-from src.config import ROOT, Settings
-from src.db import Database
-from src.enrichment.email_finder import EmailResult
-from src.gdocs_client import build_research_doc_batch_ops, publish_research_doc, render_research_markdown
-from src.intelligence.extractor import CompanyProfile
-from src.intelligence.scraper import ScrapeError, ScrapedPage, Scraper, _parse
-from src.net_safety import UnsafeURLError, assert_safe_http_url, is_safe_public_ip, safe_get
-from src.onboarding import (
+from warmknock import cli as cli_main
+from warmknock.compose import academic_email_advisory, build_gmail_compose_url, recommend_send_window
+from warmknock.config import Settings
+from warmknock.db import Database
+from warmknock.enrichment.email_finder import EmailResult
+from warmknock.gdocs_client import build_research_doc_batch_ops, publish_research_doc, render_research_markdown
+from warmknock.intelligence.extractor import CompanyProfile
+from warmknock.intelligence.scraper import ScrapeError, ScrapedPage, Scraper, _parse
+from warmknock.net_safety import UnsafeURLError, assert_safe_http_url, is_safe_public_ip, safe_get
+from warmknock.onboarding import (
     OnboardingError,
     extract_resume_text_and_uris,
     init_profile_from_resume_and_github,
     verify_profile_provenance,
 )
-from src.outreach import gmail_client
-from src.outreach.generator import generate_email
-from src.pdf_renderer import THEMES, build_typst_payload, render_teardown_pdf, select_theme
-from src.pipeline import Pipeline
-from src.profile import Profile, ShippedSystem, load_profile
-from src.research import CompanyResearch, LiveIntelCollector
-from src.sheets_tracker import DEFAULT_SHEET_TITLE, build_dashboard_rows
+from warmknock.outreach import gmail_client
+from warmknock.outreach.generator import generate_email
+from warmknock.pdf_renderer import THEMES, build_typst_payload, render_teardown_pdf, select_theme
+from warmknock.pipeline import Pipeline
+from warmknock.profile import Profile, ShippedSystem, load_profile
+from warmknock.research import CompanyResearch, LiveIntelCollector
+from warmknock.sheets_tracker import DEFAULT_SHEET_TITLE, build_dashboard_rows
+
+ROOT = Path(__file__).resolve().parent.parent  # repository root
 
 
 def _sample_company() -> CompanyProfile:
@@ -614,7 +616,7 @@ def test_pipeline_enforces_daily_draft_cap(tmp_path: Path):
 
 
 def test_onboarding_readme_markdown_csharp_and_url_fragments_never_crash_generator(tmp_path: Path):
-    from src.outreach.generator import generate_followup, generate_linkedin
+    from warmknock.outreach.generator import generate_followup, generate_linkedin
 
     def gh_handler(req: httpx.Request) -> httpx.Response:
         if req.url.path == "/users/csharpdev":
@@ -660,8 +662,8 @@ def test_onboarding_readme_markdown_csharp_and_url_fragments_never_crash_generat
 
 
 def test_load_profile_rejects_whitespace_nonstr_and_coerces_json_nulls(tmp_path: Path):
-    from src.profile import ProfileError
-    from src.research import _candidate_dossier
+    from warmknock.profile import ProfileError
+    from warmknock.research import _candidate_dossier
 
     base = json.loads((ROOT / "profile.example.json").read_text(encoding="utf-8"))
 

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "sync-site": "rm -rf ../src/static/site && cp -R dist ../src/static/site",
+    "sync-site": "rm -rf ../warmknock/static/site && cp -R dist ../warmknock/static/site",
     "preview": "vite preview",
     "cf:dev": "wrangler dev --config ../wrangler.jsonc --ip 127.0.0.1 --port 8788",
     "cf:dry-run": "wrangler deploy --config ../wrangler.jsonc --dry-run",

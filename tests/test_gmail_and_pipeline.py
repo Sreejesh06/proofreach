@@ -13,15 +13,15 @@ from typing import Any
 
 import pytest
 
-import src.outreach.gmail_client as gmail_client
-from src.config import Settings
-from src.db import Database
-from src.enrichment.email_finder import EmailResult
-from src.enrichment.job_boards import Board, BoardCheck, Role
-from src.intelligence.extractor import CompanyProfile
-from src.intelligence.scraper import ScrapeError, ScrapedPage
-from src.outreach.generator import generate_email, generate_followup, generate_linkedin
-from src.outreach.gmail_client import (
+import warmknock.outreach.gmail_client as gmail_client
+from warmknock.config import Settings
+from warmknock.db import Database
+from warmknock.enrichment.email_finder import EmailResult
+from warmknock.enrichment.job_boards import Board, BoardCheck, Role
+from warmknock.intelligence.extractor import CompanyProfile
+from warmknock.intelligence.scraper import ScrapeError, ScrapedPage
+from warmknock.outreach.generator import generate_email, generate_followup, generate_linkedin
+from warmknock.outreach.gmail_client import (
     MAX_DRAFTS_PER_DAY,
     READ_SCOPE,
     GmailDraftClient,
@@ -32,8 +32,8 @@ from src.outreach.gmail_client import (
     html_of,
     token_can_read,
 )
-from src.pipeline import Pipeline
-from src.profile import Profile
+from warmknock.pipeline import Pipeline
+from warmknock.profile import Profile
 
 
 def _synthetic_profile(*, lowercase: bool = False, email_style: str = "short") -> Profile:
@@ -207,7 +207,7 @@ def test_pipeline_stages_drafts_dedupes_and_handles_transient_errors(
         db_path=tmp_path / "outreach.db",
         research_dir=tmp_path / "research",
     )
-    monkeypatch.setattr("src.pipeline.load_profile", lambda: _synthetic_profile(lowercase=False, email_style="short"))
+    monkeypatch.setattr("warmknock.pipeline.load_profile", lambda: _synthetic_profile(lowercase=False, email_style="short"))
 
     staged_calls: list[tuple[str, str, str]] = []
     pipe = Pipeline(cfg, db, compose_only=True)

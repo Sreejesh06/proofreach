@@ -1,0 +1,27 @@
+{
+  "name": "warmknock",
+  "version": "0.5.0",
+  "description": "Warm, proof-first engineering briefs and draft-only startup outreach. Runs the Python CLI and MCP server through uv.",
+  "keywords": ["outreach", "startups", "mcp", "cli", "typst", "internships"],
+  "homepage": "https://github.com/Sreejesh06/warmknock#readme",
+  "bugs": "https://github.com/Sreejesh06/warmknock/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sreejesh06/warmknock.git",
+    "directory": "npm"
+  },
+  "license": "MIT",
+  "author": "Sreejesh S",
+  "bin": {
+    "warmknock": "bin/warmknock.js",
+    "warmknock-mcp": "bin/warmknock-mcp.js"
+  },
+  "files": ["bin/", "lib/"],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "prepack": "node -e \"require('fs').copyFileSync('../LICENSE','LICENSE')\"",
+    "test": "node --test test/launcher.test.js"
+  }
+}

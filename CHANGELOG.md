@@ -2,6 +2,16 @@
 
 All notable changes to `warmknock` are documented in this file.
 
+## [0.5.0] - 2026-11-30
+
+### Added
+- **PyPI and npm distribution (`pyproject.toml`, `npm/`, `.github/workflows/release.yml`):** `uvx warmknock`, `npx warmknock`, `uv tool install warmknock`, and `pipx install warmknock` run the CLI; `uvx --from warmknock warmknock-mcp` or `npx -y --package warmknock warmknock-mcp` start the MCP server. The npm package is a zero-dependency launcher that runs the matching PyPI release through `uvx` or `pipx`. Tagged releases publish to PyPI, then npm, through trusted publishing.
+- **`--version` flag**, and `init` now creates `.env` in the data folder from the shipped template on first run.
+
+### Changed
+- **User data folder (`warmknock/config.py`):** `profile.json`, `.env`, tokens, the database, `research/` and `fixes/` live in `~/.warmknock/`, in `$WARMKNOCK_HOME`, or in the current folder when it holds a `profile.json`, instead of next to the installed code. `export-site --output-dir` is relative to the current folder.
+- **Package layout:** the Python package is `warmknock` (was `src`) and the CLI module is `warmknock/cli.py`; builds use hatchling and `pyproject.toml` is the single dependency list (`requirements.txt` removed). `python main.py` still works from a checkout.
+
 ## [0.4.0] - 2026-11-29
 
 ### Added
