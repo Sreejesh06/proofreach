@@ -8,7 +8,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 type Draft = "cold" | "proof";
 type Tone = "bad" | "good" | "check";
-type Pose = "scan" | "stamp" | "deliver";
+type Pose = "scan" | "knock" | "deliver" | "stamp";
 
 interface Beat {
   chapter: 0 | 1 | 2;
@@ -23,95 +23,70 @@ interface Beat {
   body: string;
 }
 
-const CHAPTERS = ["The usual email", "The rewrite", "The send check"] as const;
+const CHAPTERS = ["The usual email", "The rewrite", "Draft & reply"] as const;
 
 const BEATS: Beat[] = [
   {
     chapter: 0,
     draft: "cold",
-    anchors: ["cold-to"],
+    anchors: ["cold-to", "cold-subject"],
     tone: "bad",
     pose: "scan",
     kicker: "✕ Gets archived",
-    title: "Sent to a shared inbox.",
-    body: "founders@ gets hundreds of these a week. Nobody in particular owns the reply.",
+    title: "Generic subject & group inbox",
+    body: "founders@turso.tech gets hundreds of vague inquiries a week. Nobody owns the reply, and the subject looks mass-mailed.",
   },
   {
     chapter: 0,
     draft: "cold",
-    anchors: ["cold-subject", "cold-hi"],
+    anchors: ["cold-ask", "cold-flattery"],
     tone: "bad",
     pose: "scan",
     kicker: "✕ Gets archived",
-    title: "Could go to any startup.",
-    body: "No product, no person, no problem. It reads like a template because it is one.",
-  },
-  {
-    chapter: 0,
-    draft: "cold",
-    anchors: ["cold-resume", "cold-roadmap"],
-    tone: "bad",
-    pose: "scan",
-    kicker: "✕ Gets archived",
-    title: "Hands the founder homework.",
-    body: "Read my résumé, then explain your own roadmap. Two chores before any reason to care.",
+    title: 'Empty flattery & "pick your brain" ask',
+    body: 'Opening with "hope this finds you well" and asking for an unscheduled coffee chat puts all the work on the founder.',
   },
   {
     chapter: 1,
     draft: "proof",
-    anchors: ["proof-subject", "proof-to"],
+    anchors: ["proof-issue", "proof-to", "proof-subject"],
     tone: "good",
-    pose: "stamp",
+    pose: "knock",
     kicker: "✓ Gets read",
-    title: "Same founder, rewritten.",
-    body: "Addressed to the person who owns the code, with the actual bottleneck in the subject line.",
+    title: "Named founder + open 0-PR issue (#819)",
+    body: "Sent directly to glauber@turso.tech and cites libSQL #819, an open replication bottleneck with zero competing pull requests.",
   },
   {
     chapter: 1,
     draft: "proof",
-    anchors: ["proof-issue"],
+    anchors: ["proof-build", "proof-note", "proof-call"],
     tone: "good",
-    pose: "stamp",
+    pose: "deliver",
     kicker: "✓ Gets read",
-    title: "Names a real issue in their repo.",
-    body: "Issue 819, measured from Bengaluru. It shows you ran their code, not just read their homepage.",
-  },
-  {
-    chapter: 1,
-    draft: "proof",
-    anchors: ["proof-build"],
-    tone: "good",
-    pose: "stamp",
-    kicker: "✓ Gets read",
-    title: "Shows work you already did.",
-    body: "A Rust prototype that cuts cold sync from 1.9s to 610ms. A number they can check in five minutes.",
-  },
-  {
-    chapter: 1,
-    draft: "proof",
-    anchors: ["proof-note", "proof-call"],
-    tone: "good",
-    pose: "stamp",
-    kicker: "✓ Gets read",
-    title: "One small ask.",
-    body: "A one-page note and a 15-minute call. Easy to say yes to, and still under 90 words.",
+    title: "Measured prototype + 1-page PDF brief",
+    body: "Brings a concrete Rust WAL benchmark (1.9s to 610ms) alongside an attached 1-page PDF note and an easy 15-minute ask.",
   },
   {
     chapter: 2,
     draft: "proof",
     check: true,
     anchors: ["check-head"],
-    tone: "check",
-    pose: "deliver",
-    kicker: "✓ Before it sends",
-    title: "Checked before it leaves.",
-    body: "Every draft is scanned for template phrases, word count, and proof. This one passes in 0.2ms.",
+    tone: "good",
+    pose: "stamp",
+    kicker: "✓ Staged & replied",
+    title: "Saved to Gmail Drafts · Founder replied in 4h",
+    body: "0 filler cliches · 76 words · 2 repo citations. Saved to Gmail Drafts for your manual review. Outcome: Glauber replied in 4h.",
   },
 ];
 
-const BEAT_SECONDS = 6.2;
+/** Pinned scroll per tip, as a fraction of the viewport height. */
+const SCROLL_PER_TIP = 0.48;
+/** First tip of the rewritten draft. */
+const PROOF_START = BEATS.findIndex((b) => b.draft === "proof");
+/** The rewrite wipes in over the last 45% of the scroll before PROOF_START. */
+const WIPE_SPAN = 0.45;
 /** Choreography of one tip (seconds from the beat change). */
-const LAUNCH_AT = 0.16; // after the anticipation crouch
+const LAUNCH_AT = 0.16;
 const TRAVEL_SECONDS = 0.62;
 const LAND_AT = LAUNCH_AT + TRAVEL_SECONDS;
 const ARROW_DELAY = 0.8;
@@ -119,8 +94,9 @@ const REACT_AT = 1.3;
 
 const POSE_SRC: Record<Pose, string> = {
   scan: "./mascot/mascot-scan",
-  stamp: "./mascot/mascot-stamp",
+  knock: "./mascot/mascot-knock",
   deliver: "./mascot/mascot-deliver",
+  stamp: "./mascot/mascot-stamp",
 };
 
 interface ArrowGeometry {
@@ -131,7 +107,16 @@ interface ArrowGeometry {
   width: number;
   height: number;
   /** Raw points, kept so the line can "boil" without moving its tip. */
-  pts: { bx: number; by: number; c1x: number; c1y: number; c2x: number; c2y: number; ex: number; ey: number };
+  pts: {
+    bx: number;
+    by: number;
+    c1x: number;
+    c1y: number;
+    c2x: number;
+    c2y: number;
+    ex: number;
+    ey: number;
+  };
 }
 
 /** Deterministic pseudo-random in [-1, 1] for a frame and point index. */
@@ -194,28 +179,35 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
   const arrowHeadRef = useRef<SVGPathElement | null>(null);
   const burstRef = useRef<SVGGElement | null>(null);
   const countRef = useRef<HTMLSpanElement | null>(null);
+  const coldBodyRef = useRef<HTMLDivElement | null>(null);
+  const proofBodyRef = useRef<HTMLDivElement | null>(null);
+  const wipeLineRef = useRef<HTMLDivElement | null>(null);
+  const numeralRef = useRef<HTMLDivElement | null>(null);
+  const numeralWrapRef = useRef<HTMLDivElement | null>(null);
+  const leanRef = useRef<HTMLDivElement | null>(null);
+  const arrowsWrapRef = useRef<HTMLDivElement | null>(null);
   const travelTl = useRef<gsap.core.Timeline | null>(null);
-  const prevDraft = useRef<Draft | null>(null);
   const firstLayout = useRef(true);
-  const introPlayed = useRef(false);
 
   const { reducedMotion, freezeSeconds } = useMotion();
   const [initialBeat] = useState(readInitialBeat);
 
   const [beat, setBeat] = useState(initialBeat ?? 0);
-  const [paused, setPaused] = useState(initialBeat !== null);
-  const [hoverPaused, setHoverPaused] = useState(false);
   const [inView, setInView] = useState(false);
   const [narrow, setNarrow] = useState(false);
   const [arrow, setArrow] = useState<ArrowGeometry | null>(null);
 
   const current = BEATS[beat];
   const markTone: "bad" | "good" = current.draft === "cold" ? "bad" : "good";
-  const seen = BEATS.slice(0, beat)
-    .filter((b) => b.draft === current.draft)
-    .flatMap((b) => b.anchors);
-  const autoplay = !reducedMotion && freezeSeconds === null;
-  const running = autoplay && !paused && !hoverPaused && inView;
+  const seenFor = (draft: Draft) =>
+    BEATS.slice(0, beat)
+      .filter((b) => b.draft === draft)
+      .flatMap((b) => b.anchors);
+  const seenCold = seenFor("cold");
+  const seenProof = seenFor("proof");
+  /** Scroll drives the lesson. Off for reduced motion, ?t= freeze and ?beat= pinning. */
+  const scrollDriven = !reducedMotion && freezeSeconds === null && initialBeat === null;
+  const running = !reducedMotion && freezeSeconds === null && inView;
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -238,35 +230,151 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  // Gentle rise of the whole lesson as it scrolls in (translate only, so
-  // stage-relative measurements stay exact).
+  /**
+   * Rewrite wipe, 0 -> 1. The proof draft is revealed from the top while the
+   * cold draft is clipped away below the same edge, so the two never overlap.
+   * clip-path doesn't change layout or client rects, so arrow maths is safe.
+   */
+  const applyWipe = useCallback((w: number) => {
+    const cold = coldBodyRef.current;
+    const proof = proofBodyRef.current;
+    if (!cold || !proof) return;
+    const pct = w * 100;
+    cold.style.clipPath = `inset(${pct.toFixed(2)}% 0 0 0)`;
+    proof.style.clipPath = `inset(0 0 ${(100 - pct).toFixed(2)}% 0)`;
+    const line = wipeLineRef.current;
+    if (line) {
+      gsap.set(line, { y: w * proof.offsetHeight, autoAlpha: w > 0.002 && w < 0.998 ? 1 : 0 });
+    }
+    const count = countRef.current;
+    if (count) count.textContent = `${Math.round(118 - 42 * w)} words`;
+  }, []);
+
+  // Without scroll driving (reduced motion, ?beat= pins), the wipe follows the tip.
+  useEffect(() => {
+    if (!scrollDriven) applyWipe(beat >= PROOF_START ? 1 : 0);
+  }, [beat, scrollDriven, applyWipe]);
+
+  /**
+   * Pinned Before & After scroll story (refreshPriority: 5 between Architecture 10 and Footer 0):
+   * 1. Approach (scrub): the email opens from a soft clip, Ember focuses in.
+   * 2. Pin (story): scroll position picks one of 5 beats and scrubs the rewrite wipe.
+   * 3. Depth (scrub): oversized chapter number drifts slower than the content.
+   */
   useEffect(() => {
     const stage = stageRef.current;
-    if (!stage || reducedMotion || freezeSeconds !== null) return;
+    if (!stage || !scrollDriven) return;
+    const n = BEATS.length;
+    const pinStart = narrow ? "top 64px" : "center 54%";
+    const pinDistance = () => Math.round(window.innerHeight * SCROLL_PER_TIP * n);
+    const wipeAt = (raw: number) =>
+      gsap.utils.clamp(0, 1, (raw - (PROOF_START - WIPE_SPAN)) / WIPE_SPAN);
+
     const ctx = gsap.context(() => {
+      gsap
+        .timeline({
+          scrollTrigger: {
+            trigger: stage,
+            start: "top bottom",
+            end: pinStart,
+            scrub: 1,
+            refreshPriority: 5,
+            invalidateOnRefresh: true,
+          },
+        })
+        .fromTo(
+          cardRef.current,
+          { clipPath: "inset(7% 6% 12% 6% round 30px)" },
+          { clipPath: "inset(0% 0% 0% 0% round 20px)", ease: "none" },
+          0
+        )
+        .fromTo(
+          gutterRef.current,
+          { autoAlpha: 0, filter: "blur(6px)" },
+          { autoAlpha: 1, filter: "blur(0px)", ease: "none" },
+          0.3
+        )
+        .fromTo(arrowsWrapRef.current, { autoAlpha: 0 }, { autoAlpha: 1, ease: "none" }, 0.55)
+        .fromTo(numeralWrapRef.current, { autoAlpha: 0 }, { autoAlpha: 1, ease: "none" }, 0);
+
       gsap.fromTo(
-        stage,
-        { y: 48 },
+        numeralRef.current,
+        { yPercent: 28 },
         {
-          y: 0,
+          yPercent: -22,
           ease: "none",
           scrollTrigger: {
             trigger: stage,
-            start: "top 95%",
-            end: "top 50%",
-            scrub: 0.5,
+            start: "top bottom",
+            end: () => `+=${window.innerHeight + pinDistance()}`,
+            scrub: 1.2,
+            refreshPriority: 5,
             invalidateOnRefresh: true,
           },
         }
       );
+
+      const story = ScrollTrigger.create({
+        trigger: stage,
+        start: pinStart,
+        end: () => `+=${pinDistance()}`,
+        pin: true,
+        pinSpacing: true,
+        anticipatePin: 1,
+        refreshPriority: 5,
+        invalidateOnRefresh: true,
+        onUpdate: (self) => {
+          const raw = self.progress * n;
+          const next = Math.min(n - 1, Math.floor(raw));
+          setBeat((prev) => (prev === next ? prev : next));
+          const bar = progressRef.current;
+          if (bar) gsap.set(bar, { scaleX: Math.min(1, raw - next) });
+          applyWipe(wipeAt(raw));
+        },
+      });
+      applyWipe(wipeAt(story.progress * n));
     }, sectionRef);
     return () => ctx.revert();
+  }, [scrollDriven, narrow, applyWipe]);
+
+  // Pointer depth: Ember drifts subtly with the cursor, the numeral against it.
+  useEffect(() => {
+    const section = sectionRef.current;
+    const lean = leanRef.current;
+    const numeral = numeralWrapRef.current;
+    if (!section || !lean || !numeral || reducedMotion || freezeSeconds !== null) return;
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    const opts = { duration: 0.8, ease: "power3.out" };
+    const leanX = gsap.quickTo(lean, "x", opts);
+    const leanY = gsap.quickTo(lean, "y", opts);
+    const numX = gsap.quickTo(numeral, "x", opts);
+    const numY = gsap.quickTo(numeral, "y", opts);
+    const onMove = (e: PointerEvent) => {
+      const r = section.getBoundingClientRect();
+      const x = e.clientX - (r.left + r.width / 2);
+      const y = e.clientY - window.innerHeight / 2;
+      leanX(x * 0.012);
+      leanY(y * 0.012);
+      numX(x * -0.03);
+      numY(y * -0.03);
+    };
+    const onLeave = () => {
+      leanX(0);
+      leanY(0);
+      numX(0);
+      numY(0);
+    };
+    section.addEventListener("pointermove", onMove);
+    section.addEventListener("pointerleave", onLeave);
+    return () => {
+      section.removeEventListener("pointermove", onMove);
+      section.removeEventListener("pointerleave", onLeave);
+    };
   }, [reducedMotion, freezeSeconds]);
 
   /**
    * Moves Ember next to the phrase being explained and computes the arrow
-   * from the speech bubble to that line. Uses offset* for the guide (it is
-   * mid-tween while we measure) and client rects for the text target.
+   * from the speech bubble to that line.
    */
   const layoutGuide = useCallback(
     (animate: boolean) => {
@@ -298,8 +406,6 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
 
       const isCheck = BEATS[beat].check === true;
 
-      // Focus band: a soft full-width strip behind the target line(s), so the
-      // arrow always lands on something even when the phrase sits mid-line.
       const band = bandRef.current;
       if (band) {
         const rects = Array.from(target.getClientRects());
@@ -321,7 +427,6 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
       const ex = isCheck ? lineRect.right - s.left + 10 : c.right - s.left - 10;
       const ey = lineRect.top + lineRect.height / 2 - s.top;
 
-      // Bubble sits slightly below its line so the arrow arcs up into it.
       const originOffset = bubble.offsetTop + 34;
       const gutterTop = g.top - s.top;
       const maxTop = Math.max(0, g.height - guide.offsetHeight);
@@ -348,24 +453,29 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
 
       const ember = emberRef.current;
       if (animate && !reducedMotion && !firstLayout.current && ember) {
-        // One tip = a tiny performance:
-        // crouch (anticipation) -> hop on an arc with stretch -> land squash
-        // -> bubble swings and settles (follow-through) -> reaction.
         travelTl.current?.kill();
         const tl = gsap.timeline();
         travelTl.current = tl;
-        tl.to(ember, { scaleX: 1.14, scaleY: 0.84, y: 6, rotation: 0, duration: LAUNCH_AT, ease: "power2.in" }, 0)
+        tl.to(
+          ember,
+          { scaleX: 1.14, scaleY: 0.84, y: 6, rotation: 0, duration: LAUNCH_AT, ease: "power2.in" },
+          0
+        )
           .to(guide, { y: top, duration: TRAVEL_SECONDS, ease: "power2.inOut" }, LAUNCH_AT)
           .to(ember, { scaleX: 0.9, scaleY: 1.12, duration: 0.16, ease: "power2.out" }, LAUNCH_AT)
           .to(ember, { y: -26, duration: TRAVEL_SECONDS / 2, ease: "sine.out" }, LAUNCH_AT)
-          .to(ember, { y: 0, duration: TRAVEL_SECONDS / 2, ease: "sine.in" }, LAUNCH_AT + TRAVEL_SECONDS / 2)
+          .to(
+            ember,
+            { y: 0, duration: TRAVEL_SECONDS / 2, ease: "sine.in" },
+            LAUNCH_AT + TRAVEL_SECONDS / 2
+          )
           .to(ember, { scaleX: 1, scaleY: 1, duration: 0.2, ease: "sine.inOut" }, LAUNCH_AT + 0.16)
           .to(ember, { scaleX: 1.16, scaleY: 0.86, duration: 0.08, ease: "power2.out" }, LAND_AT)
-          .to(ember, { scaleX: 1, scaleY: 1, duration: 0.6, ease: "elastic.out(1, 0.4)" }, LAND_AT + 0.08)
+          .to(ember, { scaleX: 1, scaleY: 1, duration: 0.7, ease: "elastic.out(1, 0.6)" }, LAND_AT + 0.08)
           .fromTo(
             bubble,
-            { rotation: 2.5 },
-            { rotation: -1.2, duration: 1, ease: "elastic.out(1, 0.35)" },
+            { rotation: 2.2 },
+            { rotation: -1.2, duration: 1.1, ease: "power4.out" },
             LAND_AT - 0.04
           );
         addReaction(tl, ember, BEATS[beat].tone, REACT_AT);
@@ -409,19 +519,17 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
     const headEl = arrowHeadRef.current;
     if (!path || !headEl) return;
     if (reducedMotion || freezeSeconds !== null) {
-      gsap.set(path, { strokeDashoffset: 0 });
+      gsap.set(path, { strokeDashoffset: 0, autoAlpha: 1 });
       gsap.set(headEl, { autoAlpha: 1 });
       return;
     }
     const tl = gsap.timeline({ delay: ARROW_DELAY });
-    gsap.set(path, { strokeDashoffset: 1 });
+    gsap.set(path, { strokeDashoffset: 1, autoAlpha: 0 });
     gsap.set(headEl, { autoAlpha: 0 });
-    tl.to(path, { strokeDashoffset: 0, duration: 0.55, ease: "power2.out" }).to(
-      headEl,
-      { autoAlpha: 1, duration: 0.15, ease: "power1.out" },
-      "-=0.12"
-    );
-    // Burst at the tip when a good point lands.
+    tl.set(path, { autoAlpha: 1 })
+      .to(path, { strokeDashoffset: 0, duration: 0.7, ease: "expo.out" })
+      .to(headEl, { autoAlpha: 1, duration: 0.15, ease: "power1.out" }, "-=0.12");
+
     const burst = burstRef.current;
     if (burst && arrow && arrow.tone !== "bad") {
       const { ex, ey } = arrow.pts;
@@ -429,7 +537,7 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
       tl.fromTo(
         burst,
         { autoAlpha: 1, scale: 0.4, svgOrigin: `${ex} ${ey}` },
-        { scale: 1.25, duration: 0.45, ease: "power3.out" },
+        { scale: 1.25, duration: 0.45, ease: "power3.out", immediateRender: false },
         "-=0.05"
       ).to(burst, { autoAlpha: 0, duration: 0.25, ease: "power1.in" }, "-=0.2");
     } else if (burst) {
@@ -441,8 +549,7 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [arrow?.key, reducedMotion, freezeSeconds]);
 
-  // Line boil: once drawn, the arrow re-draws ~8x a second with 1.5px of
-  // jitter on its middle, like a hand-drawn frame. The tip never moves.
+  // Line boil: subtle hand-drawn frame jitter while keeping the tip locked.
   useEffect(() => {
     const path = arrowPathRef.current;
     if (!path || !arrow || !running) return;
@@ -463,87 +570,17 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
     };
   }, [arrow, running]);
 
-  // Count-up (down, here): the word count runs 118 -> 76 when the rewrite starts.
-  useEffect(() => {
-    const el = countRef.current;
-    const from = prevDraft.current;
-    prevDraft.current = current.draft;
-    if (!el) return;
-    const target = current.draft === "cold" ? 118 : 76;
-    if (from !== "cold" || current.draft !== "proof" || reducedMotion || freezeSeconds !== null) {
-      el.textContent = `${target} words`;
-      return;
-    }
-    const counter = { v: 118 };
-    el.textContent = "118 words";
-    const tween = gsap.to(counter, {
-      v: target,
-      duration: 1.1,
-      delay: 0.2,
-      ease: "power3.out",
-      onUpdate: () => {
-        el.textContent = `${Math.round(counter.v)} words`;
-      },
-    });
-    return () => {
-      tween.kill();
-      el.textContent = `${target} words`;
-    };
-  }, [current.draft, reducedMotion, freezeSeconds]);
-
-  // Pop-in: the first time the section is seen, Ember drops in and lands.
-  useEffect(() => {
-    const ember = emberRef.current;
-    if (!ember || !inView || introPlayed.current) return;
-    introPlayed.current = true;
-    if (reducedMotion || freezeSeconds !== null) return;
-    gsap
-      .timeline()
-      .fromTo(
-        ember,
-        { y: -60, scaleX: 0.88, scaleY: 1.16, autoAlpha: 0 },
-        { y: 0, autoAlpha: 1, duration: 0.42, ease: "power2.in" }
-      )
-      .to(ember, { scaleX: 1.18, scaleY: 0.84, duration: 0.08, ease: "power2.out" })
-      .to(ember, { scaleX: 1, scaleY: 1, duration: 0.7, ease: "elastic.out(1, 0.35)" });
-  }, [inView, reducedMotion, freezeSeconds]);
-
-  // Autoplay: the progress bar inside the bubble is the playhead.
-  useEffect(() => {
-    const bar = progressRef.current;
-    if (!bar) return;
-    gsap.killTweensOf(bar);
-    // Paused / hovered / offscreen: freeze the bar where it is. Resuming gives
-    // the current tip a fresh full read time.
-    if (!running) return;
-    const tween = gsap.fromTo(
-      bar,
-      { scaleX: 0 },
-      {
-        scaleX: 1,
-        duration: BEAT_SECONDS,
-        ease: "none",
-        onComplete: () => setBeat((prev) => (prev + 1) % BEATS.length),
-      }
-    );
-    return () => {
-      tween.kill();
-    };
-  }, [beat, running, autoplay]);
-
+  // Used when scroll does not drive the lesson (reduced motion, QA pins).
   const goTo = (next: number) => {
-    setPaused(true);
     setBeat(((next % BEATS.length) + BEATS.length) % BEATS.length);
   };
-
-  const chapterStart = (chapter: number) => BEATS.findIndex((b) => b.chapter === chapter);
 
   return (
     <section
       id="anatomy"
       ref={sectionRef}
       className="wk-anatomy-section"
-      aria-label="Ember explains a cold email, line by line"
+      aria-label="Before and after cold email comparison"
     >
       <div className="wk-container">
         <div className="wk-lesson-head">
@@ -557,66 +594,45 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
               }}
             >
               <span className="wk-eyebrow-dot" />
-              Draft anatomy
+              Before &amp; After
             </span>
             <SplitHeadline
               as="h2"
-              refreshPriority={0}
+              refreshPriority={5}
               className="wk-section-title"
-              ariaLabel="See spray-and-pray turn into a 76-word note."
+              ariaLabel="Turn a generic cold email into a 76-word note."
             >
               <SplitLine>
-                See spray-and-pray turn into a <em>76-word note.</em>
+                Turn a generic cold email into a <em>76-word note.</em>
               </SplitLine>
             </SplitHeadline>
             <p className="wk-section-sub">
-              Ember reads a typical cold email line by line, points at what gets it archived, then
-              walks through the rewrite.
+              Keep scrolling. See why a typical internship email gets archived, and how citing one
+              open GitHub issue earns a founder reply.
             </p>
           </div>
 
           <div className="wk-lesson-controls">
-            <div className="wk-lesson-chapters" role="tablist" aria-label="Lesson chapters">
-              {CHAPTERS.map((label, i) => (
-                <button
-                  key={label}
-                  type="button"
-                  role="tab"
-                  aria-selected={current.chapter === i}
-                  className={`wk-lesson-chapter${current.chapter === i ? " is-active" : ""}`}
-                  onClick={() => goTo(chapterStart(i))}
-                >
-                  <span className="wk-lesson-chapter-num">{i + 1}</span>
-                  {label}
-                </button>
-              ))}
-            </div>
             <div className="wk-lesson-nav">
-              <button
-                type="button"
-                className="wk-pause-btn"
-                onClick={() => goTo(beat - 1)}
-                aria-label="Previous tip"
-              >
-                ←
-              </button>
-              <button
-                type="button"
-                className="wk-pause-btn"
-                onClick={() => goTo(beat + 1)}
-                aria-label="Next tip"
-              >
-                →
-              </button>
-              {autoplay && (
-                <button
-                  type="button"
-                  className="wk-pause-btn"
-                  onClick={() => setPaused((p) => !p)}
-                  aria-pressed={paused}
-                >
-                  {paused ? "▶ Play" : "❚❚ Pause"}
-                </button>
+              {!scrollDriven && (
+                <>
+                  <button
+                    type="button"
+                    className="wk-pause-btn"
+                    onClick={() => goTo(beat - 1)}
+                    aria-label="Previous step"
+                  >
+                    ←
+                  </button>
+                  <button
+                    type="button"
+                    className="wk-pause-btn"
+                    onClick={() => goTo(beat + 1)}
+                    aria-label="Next step"
+                  >
+                    →
+                  </button>
+                </>
               )}
               {onOpenDraftCheck && (
                 <button
@@ -634,70 +650,79 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
         <div
           ref={stageRef}
           className={`wk-lesson-stage${current.check ? " has-check" : ""}${running ? "" : " is-still"}`}
-          onMouseEnter={() => setHoverPaused(true)}
-          onMouseLeave={() => setHoverPaused(false)}
         >
+          {/* Depth layer: oversized chapter number, slower than the content */}
+          <div ref={numeralWrapRef} className="wk-lesson-numeral" aria-hidden="true">
+            <div ref={numeralRef} className="wk-lesson-numeral-drift">
+              <span key={current.chapter} className="wk-lesson-numeral-digit">
+                0{current.chapter + 1}
+              </span>
+            </div>
+          </div>
+
           {/* The email being taught */}
           <div className="wk-lesson-cardwrap">
             <span className={`wk-lesson-tag is-${markTone}`}>
-              {current.draft === "cold" ? "✕ The usual email" : "✓ Rewritten with WarmKnock"}
+              {current.draft === "cold"
+                ? "✕ Spray-and-pray email"
+                : "✓ WarmKnock draft · Turso #819"}
             </span>
 
-            <div ref={cardRef} className="wk-lesson-card wk-gmail-body">
+            <div ref={cardRef} className="wk-lesson-card">
               <div ref={bandRef} className={`wk-lesson-band is-${markTone}`} aria-hidden="true" />
+
               <div className="wk-lesson-card-bar">
-                <span>New message</span>
+                <span>New Message</span>
                 <span ref={countRef} className={`wk-lesson-count is-${markTone}`} />
               </div>
 
-              {current.draft === "cold" ? (
-                <div key="cold" className="wk-lesson-card-body">
+              <div className="wk-lesson-bodies">
+                <div ref={coldBodyRef} className="wk-lesson-card-body is-cold">
                   <div className="wk-lesson-meta">
                     <div>
                       <strong>To</strong>
-                      <Mark id="cold-to" tone="bad" on={current.anchors} seen={seen}>
+                      <Mark id="cold-to" tone="bad" on={current.anchors} seen={seenCold}>
                         founders@turso.tech
                       </Mark>
                     </div>
                     <div>
                       <strong>Subject</strong>
-                      <Mark id="cold-subject" tone="bad" on={current.anchors} seen={seen}>
+                      <Mark id="cold-subject" tone="bad" on={current.anchors} seen={seenCold}>
                         Summer 2026 Software Engineering Internship Inquiry
                       </Mark>
                     </div>
                   </div>
                   <p>
-                    <Mark id="cold-hi" tone="bad" on={current.anchors} seen={seen}>
-                      Hi team,
+                    Hi team,{" "}
+                    <Mark id="cold-flattery" tone="bad" on={current.anchors} seen={seenCold}>
+                      I hope this email finds you well!
                     </Mark>
                   </p>
                   <p>
                     Saw your recent announcement and wanted to ask about summer engineering openings
                     on your team. I have built full-stack applications with Python, TypeScript, and
-                    SQL across several university courses and{" "}
-                    <Mark id="cold-resume" tone="bad" on={current.anchors} seen={seen}>
-                      attached my generic two-page resume for any open roles.
-                    </Mark>
+                    SQL across several university courses and attached my generic two-page resume
+                    for any open roles.
                   </p>
                   <p>
-                    Let me know if you have 20 minutes this week{" "}
-                    <Mark id="cold-roadmap" tone="bad" on={current.anchors} seen={seen}>
-                      to tell me more about your roadmap.
+                    Would love to grab an unscheduled coffee chat this week to{" "}
+                    <Mark id="cold-ask" tone="bad" on={current.anchors} seen={seenCold}>
+                      pick your brain about your roadmap.
                     </Mark>
                   </p>
                 </div>
-              ) : (
-                <div key="proof" className="wk-lesson-card-body">
+
+                <div ref={proofBodyRef} className="wk-lesson-card-body is-proof">
                   <div className="wk-lesson-meta">
                     <div>
                       <strong>To</strong>
-                      <Mark id="proof-to" tone="good" on={current.anchors} seen={seen}>
+                      <Mark id="proof-to" tone="good" on={current.anchors} seen={seenProof}>
                         glauber@turso.tech
                       </Mark>
                     </div>
                     <div>
                       <strong>Subject</strong>
-                      <Mark id="proof-subject" tone="good" on={current.anchors} seen={seen}>
+                      <Mark id="proof-subject" tone="good" on={current.anchors} seen={seenProof}>
                         Turso WAL frame batching on high-RTT links
                       </Mark>
                     </div>
@@ -705,44 +730,48 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
                   <p>Hi Glauber,</p>
                   <p>
                     Benchmarked{" "}
-                    <Mark id="proof-issue" tone="good" on={current.anchors} seen={seen}>
-                      libSQL embedded replica sync (issue 819)
+                    <Mark id="proof-issue" tone="good" on={current.anchors} seen={seenProof}>
+                      libSQL embedded replica sync (issue #819)
                     </Mark>{" "}
                     from Bengaluru to us-east today and noticed frame acknowledgements serialize
                     every 64 pages over 120ms RTT links. Built a{" "}
-                    <Mark id="proof-build" tone="good" on={current.anchors} seen={seen}>
+                    <Mark id="proof-build" tone="good" on={current.anchors} seen={seenProof}>
                       Rust WAL shipping prototype that pipelines 4 batches and cuts cold sync time
                       from 1.9s to 610ms.
                     </Mark>
                   </p>
                   <p>
                     Put together a{" "}
-                    <Mark id="proof-note" tone="good" on={current.anchors} seen={seen}>
-                      1-page Typst note with the flamegraph
+                    <Mark id="proof-note" tone="good" on={current.anchors} seen={seenProof}>
+                      1-page PDF brief with the flamegraph
                     </Mark>{" "}
                     for a systems intern role.{" "}
-                    <Mark id="proof-call" tone="good" on={current.anchors} seen={seen}>
+                    <Mark id="proof-call" tone="good" on={current.anchors} seen={seenProof}>
                       Open to a 15-min call next week?
                     </Mark>
                   </p>
                   <p>Alex</p>
                 </div>
-              )}
+
+                <div className="wk-lesson-wipe-track" aria-hidden="true">
+                  <div ref={wipeLineRef} className="wk-lesson-wipe-line" />
+                </div>
+              </div>
             </div>
 
             {current.check && (
-              <div className="wk-lesson-check" aria-label="Send check results">
+              <div className="wk-lesson-check" aria-label="Local draft verification and outcome">
                 <div className="wk-lesson-check-head">
-                  <span>Send check</span>
+                  <span>Draft check</span>
                   <span data-anchor="check-head" className="wk-lesson-check-pass">
-                    0 warnings
+                    Gmail Draft
                   </span>
                 </div>
                 {[
-                  ["Words", "76 of 90"],
-                  ["Names their code", "issue 819"],
-                  ["Proof with numbers", "1.9s → 610ms"],
-                  ["Template phrases", "none found"],
+                  ["Style", "0 filler cliches"],
+                  ["Length", "76 words"],
+                  ["Proof", "2 repo citations"],
+                  ["Outcome", "Glauber replied in 4h"],
                 ].map(([label, value], i) => (
                   <div
                     key={label}
@@ -756,43 +785,45 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
                     <strong>{value}</strong>
                   </div>
                 ))}
-                <div className="wk-lesson-check-foot">Linear-time scan · 0.2ms</div>
+                <div className="wk-lesson-check-foot">Checked locally before drafting</div>
               </div>
             )}
           </div>
 
-          {/* Ember, the guide */}
+          {/* Ember's column */}
           <div ref={gutterRef} className="wk-lesson-gutter">
             <div ref={guideRef} className="wk-lesson-guide">
               <div
                 ref={bubbleRef}
                 className={`wk-lesson-bubble is-${current.tone}`}
-                aria-live={paused ? "polite" : "off"}
+                aria-live="polite"
               >
                 <div key={beat} className="wk-lesson-bubble-copy">
                   <span className="wk-lesson-kicker">{current.kicker}</span>
                   <p className="wk-lesson-title" aria-label={current.title}>
                     {current.title.split(" ").map((word, i) => (
-                      <span
-                        key={i}
-                        className="wk-lesson-word"
-                        aria-hidden="true"
-                        style={{ "--w": i } as React.CSSProperties}
-                      >
-                        {word}{" "}
-                      </span>
+                      <React.Fragment key={i}>
+                        <span className="wk-lesson-word-mask" aria-hidden="true">
+                          <span
+                            className="wk-lesson-word"
+                            style={{ "--w": i } as React.CSSProperties}
+                          >
+                            {word}
+                          </span>
+                        </span>{" "}
+                      </React.Fragment>
                     ))}
                   </p>
                   <p className="wk-lesson-body">{current.body}</p>
                 </div>
                 <div className="wk-lesson-bubble-foot">
                   <span>
-                    Tip {beat + 1} of {BEATS.length}
+                    {beat + 1}/{BEATS.length} · {CHAPTERS[current.chapter]}
                   </span>
                   <span
                     className="wk-lesson-progress"
                     aria-hidden="true"
-                    style={autoplay ? undefined : { visibility: "hidden" }}
+                    style={scrollDriven ? undefined : { visibility: "hidden" }}
                   >
                     <span ref={progressRef} />
                   </span>
@@ -800,61 +831,69 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
               </div>
 
               <div className="wk-lesson-ember-float">
-                <div ref={emberRef} className="wk-lesson-ember">
-                  <div className="wk-lesson-breathe">
-                  <picture key={current.pose} className="wk-lesson-pose">
-                    <source srcSet={`${POSE_SRC[current.pose]}.webp`} type="image/webp" />
-                    <img
-                      src={`${POSE_SRC[current.pose]}.png`}
-                      alt="Ember, the WarmKnock mascot"
-                      width={512}
-                      height={512}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </picture>
+                <div ref={leanRef} className="wk-lesson-lean" data-velocity-item="2.4">
+                  <div ref={emberRef} className="wk-lesson-ember">
+                    <div className="wk-lesson-breathe">
+                      <picture key={current.pose} className="wk-lesson-pose">
+                        <source srcSet={`${POSE_SRC[current.pose]}.webp`} type="image/webp" />
+                        <img
+                          src={`${POSE_SRC[current.pose]}.png`}
+                          alt="Ember, the WarmKnock mascot"
+                          width={512}
+                          height={512}
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </picture>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {arrow && (
-            <svg
-              className="wk-lesson-arrows"
-              width={arrow.width}
-              height={arrow.height}
-              viewBox={`0 0 ${arrow.width} ${arrow.height}`}
-              aria-hidden="true"
-            >
-              <path
-                ref={arrowPathRef}
-                className={`wk-lesson-arrow is-${arrow.tone}`}
-                d={arrow.d}
-                pathLength={1}
-              />
-              <path
-                ref={arrowHeadRef}
-                className={`wk-lesson-arrow is-${arrow.tone}`}
-                d={arrow.head}
-              />
-              <g ref={burstRef} className={`wk-lesson-burst is-${arrow.tone}`} style={{ opacity: 0 }}>
-                {Array.from({ length: 7 }, (_, i) => {
-                  const a = (i / 7) * Math.PI * 2 - Math.PI / 2;
-                  const { ex, ey } = arrow.pts;
-                  return (
-                    <line
-                      key={i}
-                      x1={ex + Math.cos(a) * 11}
-                      y1={ey + Math.sin(a) * 11}
-                      x2={ex + Math.cos(a) * 19}
-                      y2={ey + Math.sin(a) * 19}
-                    />
-                  );
-                })}
-              </g>
-            </svg>
-          )}
+          <div ref={arrowsWrapRef} className="wk-lesson-arrows-wrap">
+            {arrow && (
+              <svg
+                className="wk-lesson-arrows"
+                width={arrow.width}
+                height={arrow.height}
+                viewBox={`0 0 ${arrow.width} ${arrow.height}`}
+                aria-hidden="true"
+              >
+                <path
+                  ref={arrowPathRef}
+                  className={`wk-lesson-arrow is-${arrow.tone}`}
+                  d={arrow.d}
+                  pathLength={1}
+                />
+                <path
+                  ref={arrowHeadRef}
+                  className={`wk-lesson-arrow is-${arrow.tone}`}
+                  d={arrow.head}
+                />
+                <g
+                  ref={burstRef}
+                  className={`wk-lesson-burst is-${arrow.tone}`}
+                  style={{ opacity: 0 }}
+                >
+                  {Array.from({ length: 7 }, (_, i) => {
+                    const a = (i / 7) * Math.PI * 2 - Math.PI / 2;
+                    const { ex, ey } = arrow.pts;
+                    return (
+                      <line
+                        key={i}
+                        x1={ex + Math.cos(a) * 11}
+                        y1={ey + Math.sin(a) * 11}
+                        x2={ex + Math.cos(a) * 19}
+                        y2={ey + Math.sin(a) * 19}
+                      />
+                    );
+                  })}
+                </g>
+              </svg>
+            )}
+          </div>
         </div>
       </div>
     </section>
