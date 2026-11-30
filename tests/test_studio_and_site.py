@@ -80,6 +80,7 @@ def test_pyproject_ci_and_packaged_site_assets():
 
     ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
     assert "verify" in ci["jobs"]
+    assert "package" in ci["jobs"]
     assert "web-build" in ci["jobs"]
 
     assert (ROOT / "web" / "package.json").is_file()

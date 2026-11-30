@@ -4,8 +4,8 @@
 # One-time setup, no API tokens stored in this repo:
 #   PyPI: pypi.org/manage/account/publishing -> add a pending publisher
 #         (project warmknock, owner Sreejesh06, repo warmknock, workflow release.yml, environment pypi).
-#   npm:  the first version is published by hand (`cd npm && npm publish`), because npm only offers a
-#         trusted publisher for a package that exists. Then: npmjs.com -> warmknock -> Settings ->
+#   npm:  the first version is published by hand (`cd npm && npm publish --access public`), because npm only
+#         offers a trusted publisher for a package that exists. Then: npmjs.com -> warmknock -> Settings ->
 #         Trusted publisher (GitHub Actions, Sreejesh06/warmknock, release.yml, environment npm).
 name: release
 on:
@@ -21,27 +21,41 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.13"
+          cache: pip
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Tag, Python and npm versions must match
         run: |
-          py="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' warmknock/__init__.py)"
-          js="$(node -p "require('./npm/package.json').version")"
+          py="$(python -c 'import pathlib, re; m = re.search(r"^__version__\s*=\s*\"([^\"]+)\"", pathlib.Path("warmknock/__init__.py").read_text(), re.M); assert m; print(m.group(1))')"
+          js="$(python -c 'import json, pathlib; print(json.loads(pathlib.Path("npm/package.json").read_text())["version"])')"
           echo "tag=${GITHUB_REF_NAME} python=${py} npm=${js}"
-          test "v${py}" = "${GITHUB_REF_NAME}" && test "${py}" = "${js}"
-      - run: |
+          if [ "v${py}" != "${GITHUB_REF_NAME}" ] || [ "${py}" != "${js}" ]; then
+            echo "::error::Version mismatch: tag=${GITHUB_REF_NAME}, warmknock/__init__.py=${py}, npm/package.json=${js}"
+            exit 1
+          fi
+      - name: Install, check hygiene, and run offline test suite
+        run: |
           python -m pip install --upgrade pip
           pip install --group dev -e .
+          python scripts/check_repo_hygiene.py
           pytest -q
-      - run: uv build
+      - name: Build and verify PyPI distributions
+        run: |
+          uv build
+          uvx twine check --strict dist/*.whl dist/*.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
-          path: dist/
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
 
   pypi:
     needs: build
     runs-on: ubuntu-latest
-    environment: pypi
+    environment:
+      name: pypi
+      url: https://pypi.org/p/warmknock
     permissions:
       id-token: write  # trusted publishing: PyPI checks this workflow's identity instead of a token
     steps:
@@ -54,26 +68,40 @@ jobs:
   npm:
     needs: pypi  # npx pins the matching PyPI version, so that version has to exist first
     runs-on: ubuntu-latest
-    environment: npm
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/warmknock
     permissions:
-      id-token: write  # trusted publishing and provenance
+      contents: read
+      id-token: write  # trusted publishing (provenance attestations are generated automatically)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Omit registry-url so setup-node does not inject a dummy NODE_AUTH_TOKEN into .npmrc that overrides OIDC
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
-          registry-url: https://registry.npmjs.org
-      - run: npm install -g npm@latest  # trusted publishing needs npm 11.5.1 or newer
+      - name: Ensure npm >= 11.5.1 for OIDC trusted publishing
+        run: |
+          npm install -g npm@latest
+          npm --version
       - run: npm test
         working-directory: npm
       - name: Publish (skipped for the first release and for versions already on npm)
         working-directory: npm
         run: |
           version="$(node -p "require('./package.json').version")"
-          if ! npm view warmknock name >/dev/null 2>&1; then
+          if pkg_out="$(npm view warmknock name 2>&1)"; then
+            if ver_out="$(npm view "warmknock@${version}" version 2>&1)"; then
+              echo "::notice::warmknock@${version} is already on npm."
+            elif printf '%s\n' "${ver_out}" | grep -Eq 'E404|404 Not Found|No match found for version'; then
+              npm publish --access public
+            else
+              printf '%s\n' "${ver_out}" >&2
+              exit 1
+            fi
+          elif printf '%s\n' "${pkg_out}" | grep -Eq 'E404|404 Not Found'; then
             echo "::notice::warmknock is not on npm yet: publish ${version} by hand once (cd npm && npm publish --access public), then add the trusted publisher."
-          elif npm view "warmknock@${version}" version >/dev/null 2>&1; then
-            echo "::notice::warmknock@${version} is already on npm."
           else
-            npm publish --access public --provenance
+            printf '%s\n' "${pkg_out}" >&2
+            exit 1
           fi

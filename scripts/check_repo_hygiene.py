@@ -161,8 +161,8 @@ def check_repository(root: Path, *, check_commits: bool = False) -> list[str]:
         rel = fpath.relative_to(root).as_posix()
         rel_lower = rel.lower()
 
-        if rel in (".env", "credentials.json", "token.json", "profile.json"):
-            violations.append(f"{rel}: private configuration/credential file must not be tracked")
+        if rel in (".env", "credentials.json", "token.json", "profile.json", "profile.json.bak", "npm/LICENSE"):
+            violations.append(f"{rel}: private configuration/credential or transient pack file must not be tracked")
             continue
         if rel_lower.endswith(_DISALLOWED_FILE_SUFFIXES):
             violations.append(f"{rel}: binary/database/video artifact ({Path(rel).suffix}) must not be tracked")
