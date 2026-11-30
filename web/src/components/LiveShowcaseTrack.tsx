@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { Magnetic } from "../motion/primitives";
+import { MotionCopyButton } from "./MotionCopyButton";
 import { useMotion } from "../motion/MotionContext";
 import { PdfThemeId } from "../lib/studioApi";
 
@@ -195,12 +195,12 @@ export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
   const pinWrapRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const horizFillRef = useRef<HTMLDivElement | null>(null);
+  const terminalBoxRef = useRef<HTMLDivElement | null>(null);
   const { reducedMotion, freezeSeconds } = useMotion();
 
   const [scrolledIdx, setScrolledIdx] = useState<number>(0);
   const [actIdx, setActIdx] = useState<number>(0);
   const [cmdMode, setCmdMode] = useState<number>(0);
-  const [copiedCmd, setCopiedCmd] = useState<boolean>(false);
 
   const commands = useMemo(
     () => [
@@ -271,12 +271,6 @@ export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
   const cleanSelected = selectedDomain.trim().toLowerCase();
   const currentAct = STAGE_REEL[actIdx];
   const currentCmd = commands[cmdMode];
-
-  const handleCopy = () => {
-    navigator.clipboard?.writeText(currentCmd.cmd).catch(() => {});
-    setCopiedCmd(true);
-    setTimeout(() => setCopiedCmd(false), 1400);
-  };
 
   return (
     <section
@@ -507,13 +501,21 @@ export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
                   ))}
                 </div>
 
-                <div className="wk-sc-terminal-box">
-                  <code className="wk-cmd-code">$ {currentCmd.cmd}</code>
-                  <Magnetic strength={0.16} cursorLabel="Copy">
-                    <button type="button" className="wk-copy-keycap" onClick={handleCopy}>
-                      <span>{copiedCmd ? "✓ Copied" : "Copy"}</span>
-                    </button>
-                  </Magnetic>
+                <div
+                  ref={terminalBoxRef}
+                  className="wk-sc-terminal-box wk-showcase-cmd-bar wk-cmd-shimmer-host"
+                >
+                  <span className="wk-cmd-shimmer-beam" data-shimmer-beam aria-hidden="true" />
+                  <code className="wk-cmd-code" data-shimmer-code>
+                    $ {currentCmd.cmd}
+                  </code>
+                  <MotionCopyButton
+                    text={currentCmd.cmd}
+                    variant="mocha"
+                    size="sm"
+                    shimmerTargetRef={terminalBoxRef}
+                    ariaLabel="Copy install command"
+                  />
                 </div>
               </div>
 

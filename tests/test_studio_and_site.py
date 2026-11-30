@@ -213,8 +213,10 @@ def test_warm_palette_scroll_choreography_and_zero_crud_tabs(tmp_path: Path):
                 ".wk-footer-monument",
             ):
                 assert token in css_text, f"Missing expected design/choreography token {token!r} in {css_file}"
-            for removed_selector in (".wk-triage-grid", ".wk-kanban-grid", ".wk-studio-wrap"):
+            for removed_selector in (".wk-triage-grid", ".wk-kanban-grid", ".wk-studio-wrap", ".wk-cursor"):
                 assert removed_selector not in css_text
+            for added_selector in (".wk-gh-repo-actions", ".wk-motion-copy-btn", ".wk-workbench-dialog"):
+                assert added_selector in css_text
             assert re.search(r"prefers-reduced-motion:\s*reduce", css_text) is not None
 
         for js_file in (bundle_root / "assets").glob("*.js"):
@@ -261,7 +263,7 @@ def test_studio_routes_assets_traversal_csp_csrf_pdf_and_lint(tmp_path: Path):
                     "style-src 'self' 'unsafe-inline'",
                     "font-src 'self'",
                     "img-src 'self' data:",
-                    "connect-src 'self'",
+                    "connect-src 'self' https://ungh.cc https://img.shields.io https://api.github.com",
                     "frame-src 'self'",
                     "base-uri 'self'",
                     "form-action 'self'",
@@ -501,6 +503,7 @@ def test_cloudflare_static_assets_config_headers_and_workflow(tmp_path: Path):
         "script-src 'self'",
         "font-src 'self'",
         "img-src 'self' data:",
+        "connect-src 'self' https://ungh.cc https://img.shields.io https://api.github.com",
         "frame-ancestors 'none'",
         "X-Content-Type-Options: nosniff",
         "X-Frame-Options: DENY",

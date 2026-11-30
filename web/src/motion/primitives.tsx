@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useMotion } from "./MotionContext";
@@ -132,10 +132,9 @@ export const SplitLine: React.FC<{ children: React.ReactNode }> = ({ children })
  */
 export const Magnetic: React.FC<{
   strength?: number;
-  cursorLabel?: string;
   className?: string;
   children: React.ReactNode;
-}> = ({ strength = 0.18, cursorLabel, className, children }) => {
+}> = ({ strength = 0.18, className, children }) => {
   const ref = useRef<HTMLDivElement | null>(null);
   const { reducedMotion } = useMotion();
 
@@ -167,12 +166,7 @@ export const Magnetic: React.FC<{
   }, [reducedMotion, strength]);
 
   return (
-    <div
-      ref={ref}
-      className={className}
-      style={{ display: "inline-flex" }}
-      {...(cursorLabel ? { "data-cursor-label": cursorLabel } : {})}
-    >
+    <div ref={ref} className={className} style={{ display: "inline-flex" }}>
       {children}
     </div>
   );
@@ -229,54 +223,6 @@ export const MouseDepthStage: React.FC<{
   return (
     <div ref={ref} className={className}>
       {children}
-    </div>
-  );
-};
-
-/**
- * Warm terracotta/cream custom cursor pill hidden automatically on touch devices and reduced motion.
- */
-export const WarmCursor: React.FC = () => {
-  const cursorRef = useRef<HTMLDivElement | null>(null);
-  const [label, setLabel] = useState("");
-  const [visible, setVisible] = useState(false);
-  const { reducedMotion } = useMotion();
-
-  useEffect(() => {
-    const cursor = cursorRef.current;
-    if (!cursor || reducedMotion || window.matchMedia("(pointer: coarse)").matches) return;
-
-    const xTo = gsap.quickTo(cursor, "x", { duration: 0.28, ease: "power3.out" });
-    const yTo = gsap.quickTo(cursor, "y", { duration: 0.28, ease: "power3.out" });
-
-    const onMove = (e: PointerEvent) => {
-      if (!visible) setVisible(true);
-      xTo(e.clientX);
-      yTo(e.clientY);
-      const target = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-cursor-label]");
-      const nextLabel = target?.dataset.cursorLabel || "";
-      setLabel((prev) => (prev === nextLabel ? prev : nextLabel));
-    };
-
-    const onLeaveWindow = () => setVisible(false);
-
-    window.addEventListener("pointermove", onMove, { passive: true });
-    document.addEventListener("mouseleave", onLeaveWindow);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      document.removeEventListener("mouseleave", onLeaveWindow);
-    };
-  }, [reducedMotion, visible]);
-
-  return (
-    <div
-      ref={cursorRef}
-      data-cursor
-      aria-hidden="true"
-      className={`wk-cursor ${visible ? "is-visible" : ""} ${label ? "has-label" : ""}`}
-    >
-      <span className="wk-cursor-dot" />
-      {label ? <span className="wk-cursor-label">{label}</span> : null}
     </div>
   );
 };

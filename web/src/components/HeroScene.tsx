@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { HeroSquircles } from "./HeroSquircles";
+import { MotionCopyButton } from "./MotionCopyButton";
 import { Magnetic, MouseDepthStage, SplitHeadline, SplitLine } from "../motion/primitives";
 import { useMotion } from "../motion/MotionContext";
 
@@ -36,19 +37,13 @@ export const HeroScene: React.FC<HeroSceneProps> = ({
   const heroRef = useRef<HTMLElement | null>(null);
   const mascotWrapRef = useRef<HTMLDivElement | null>(null);
   const brushRef = useRef<SVGPathElement | null>(null);
+  const installPillRef = useRef<HTMLDivElement | null>(null);
   const { reducedMotion, freezeSeconds } = useMotion();
 
   const [installMode, setInstallMode] = useState<"skill" | "cli">("skill");
-  const [copiedInstall, setCopiedInstall] = useState<boolean>(false);
 
   const installCommand =
     installMode === "skill" ? `npx skills add ${repoSlug}` : "uv tool install warmknock";
-
-  const handleCopyInstall = () => {
-    navigator.clipboard?.writeText(installCommand).catch(() => {});
-    setCopiedInstall(true);
-    setTimeout(() => setCopiedInstall(false), 1400);
-  };
 
   // Ambient Ember breathing + periodic 2-tap plush warm knock
   useEffect(() => {
@@ -208,7 +203,7 @@ export const HeroScene: React.FC<HeroSceneProps> = ({
 
           // Vertical-only lift on mobile so 390px viewport stays at 0px horizontal overflow
           if (!isDesktop && mobileArc) {
-            tl.to(mobileArc, { y: -22, autoAlpha: 0.65, duration: 1 }, 0);
+            tl.to(mobileArc, { y: -16, duration: 1 }, 0);
           }
 
           if (emberBridge) {
@@ -216,7 +211,7 @@ export const HeroScene: React.FC<HeroSceneProps> = ({
           }
 
           if (heroCopy) {
-            tl.to(heroCopy, { y: isDesktop ? -32 : -16, autoAlpha: 0.34, duration: 0.7 }, 0.3);
+            tl.to(heroCopy, { y: isDesktop ? -18 : -10, duration: 0.7 }, 0.3);
           }
         }
       );
@@ -357,7 +352,7 @@ export const HeroScene: React.FC<HeroSceneProps> = ({
                   onChange={(e) => onSelectDomain(e.target.value)}
                   placeholder="turso.tech"
                 />
-                <Magnetic strength={0.16} cursorLabel="Inspect">
+                <Magnetic strength={0.16}>
                   <button type="submit" className="wk-cta-3d">
                     <span>Inspect brief</span>
                     <span aria-hidden="true">↓</span>
@@ -390,7 +385,11 @@ export const HeroScene: React.FC<HeroSceneProps> = ({
             </div>
 
             <div className="wk-hero-install-row">
-              <div className="wk-hero-install-pill">
+              <div
+                ref={installPillRef}
+                className="wk-hero-install-pill wk-cmd-shimmer-host"
+              >
+                <span className="wk-cmd-shimmer-beam" data-shimmer-beam aria-hidden="true" />
                 <div className="wk-hero-install-modes" role="group" aria-label="Install method">
                   <button
                     type="button"
@@ -407,15 +406,16 @@ export const HeroScene: React.FC<HeroSceneProps> = ({
                     CLI
                   </button>
                 </div>
-                <code className="wk-hero-install-code">$ {installCommand}</code>
-                <button
-                  type="button"
-                  className="wk-hero-copy-btn"
-                  onClick={handleCopyInstall}
-                  aria-label="Copy install command"
-                >
-                  {copiedInstall ? "✓ Copied" : "Copy"}
-                </button>
+                <code className="wk-hero-install-code" data-shimmer-code>
+                  $ {installCommand}
+                </code>
+                <MotionCopyButton
+                  text={installCommand}
+                  variant="amber"
+                  size="sm"
+                  shimmerTargetRef={installPillRef}
+                  ariaLabel="Copy install command"
+                />
               </div>
 
               <div className="wk-hero-spec-facts">
