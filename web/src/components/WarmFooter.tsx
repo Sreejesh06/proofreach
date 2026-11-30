@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { Magnetic } from "../motion/primitives";
 import { useMotion } from "../motion/MotionContext";
+import { GitHubRepoActions } from "./GitHubRepoActions";
+import { MotionCopyButton } from "./MotionCopyButton";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -17,10 +18,9 @@ export const WarmFooter: React.FC<WarmFooterProps> = ({
 }) => {
   const footerRef = useRef<HTMLElement | null>(null);
   const wordmarkRef = useRef<HTMLDivElement | null>(null);
+  const footerCmdRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const { scrollToTarget, reducedMotion, freezeSeconds } = useMotion();
-
-  const [copiedFooterCmd, setCopiedFooterCmd] = useState<boolean>(false);
 
   useEffect(() => {
     const footer = footerRef.current;
@@ -30,7 +30,7 @@ export const WarmFooter: React.FC<WarmFooterProps> = ({
     const ctx = gsap.context(() => {
       gsap.fromTo(
         wordmark,
-        { y: 38, scale: 0.95, autoAlpha: 0.55 },
+        { y: 38, scale: 0.95, autoAlpha: 0.72 },
         {
           y: 0,
           scale: 1,
@@ -75,12 +75,6 @@ export const WarmFooter: React.FC<WarmFooterProps> = ({
     });
   };
 
-  const handleCopyCli = () => {
-    navigator.clipboard?.writeText("uv tool install warmknock").catch(() => {});
-    setCopiedFooterCmd(true);
-    setTimeout(() => setCopiedFooterCmd(false), 1400);
-  };
-
   return (
     <footer
       id="footer"
@@ -92,7 +86,7 @@ export const WarmFooter: React.FC<WarmFooterProps> = ({
       <div className="wk-footer-lantern" aria-hidden="true" />
 
       <div className="wk-container">
-        {/* Top Open-Source Install & Star CTA Row */}
+        {/* Top Open-Source Install, Star & Sponsor CTA Row */}
         <div className="wk-footer-cta-bar">
           <div className="wk-footer-cta-left">
             <span className="wk-mascot-glow">
@@ -118,22 +112,22 @@ export const WarmFooter: React.FC<WarmFooterProps> = ({
           </div>
 
           <div className="wk-footer-cta-actions">
-            <button type="button" className="wk-footer-copy-pill" onClick={handleCopyCli}>
-              <code>$ uv tool install warmknock</code>
-              <span>{copiedFooterCmd ? "✓ Copied" : "Copy"}</span>
-            </button>
+            <div
+              ref={footerCmdRef}
+              className="wk-footer-copy-pill wk-cmd-shimmer-host"
+            >
+              <span className="wk-cmd-shimmer-beam" data-shimmer-beam aria-hidden="true" />
+              <code data-shimmer-code>$ uv tool install warmknock</code>
+              <MotionCopyButton
+                text="uv tool install warmknock"
+                variant="mocha"
+                size="sm"
+                shimmerTargetRef={footerCmdRef}
+                ariaLabel="Copy CLI install command"
+              />
+            </div>
 
-            <Magnetic strength={0.2} cursorLabel="GitHub">
-              <a
-                href={`https://github.com/${repoSlug}`}
-                target="_blank"
-                rel="noreferrer"
-                className="wk-footer-star-btn"
-              >
-                <span>Star on GitHub</span>
-                <span aria-hidden="true">↗</span>
-              </a>
-            </Magnetic>
+            <GitHubRepoActions repoSlug={repoSlug} variant="footer" />
           </div>
         </div>
 

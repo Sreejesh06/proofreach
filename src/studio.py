@@ -532,7 +532,7 @@ class _StudioHandler(BaseHTTPRequestHandler):
         self.send_header(
             "Content-Security-Policy",
             f"default-src 'none'; script-src {script_policy}; style-src 'self' 'unsafe-inline'; "
-            "font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; "
+            "font-src 'self'; img-src 'self' data:; connect-src 'self' https://ungh.cc https://img.shields.io https://api.github.com; frame-src 'self'; "
             "object-src 'self'; base-uri 'self'; form-action 'self'",
         )
         self.send_header("X-Frame-Options", "SAMEORIGIN")

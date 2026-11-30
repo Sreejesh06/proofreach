@@ -5,9 +5,9 @@ import {
   resolveRepoSlug,
 } from "./lib/studioApi";
 import { MotionProvider, useMotion } from "./motion/MotionContext";
-import { ScrollProgressBar, WarmCursor } from "./motion/primitives";
+import { ScrollProgressBar } from "./motion/primitives";
 import { Navbar } from "./components/Navbar";
-import { SpotlightPalette } from "./components/SpotlightPalette";
+import { WarmKnockWorkbench, WorkbenchTab } from "./components/WarmKnockWorkbench";
 import { HeroScene } from "./components/HeroScene";
 import { WhyWarmKnockStory } from "./components/WhyWarmKnockStory";
 import { LiveShowcaseTrack } from "./components/LiveShowcaseTrack";
@@ -22,7 +22,8 @@ const ShowcaseMain: React.FC<{
   onSelectDomain: (domain: string) => void;
   repoSlug: string;
   liveStudio: boolean;
-}> = ({ selectedDomain, onSelectDomain, repoSlug, liveStudio }) => {
+  onOpenDraftCheck: () => void;
+}> = ({ selectedDomain, onSelectDomain, repoSlug, liveStudio, onOpenDraftCheck }) => {
   const { scrollToTarget } = useMotion();
 
   return (
@@ -42,7 +43,7 @@ const ShowcaseMain: React.FC<{
       />
       <MonumentalZoomCurtain />
       <ArchitectureStaircase />
-      <DraftAnatomyReel />
+      <DraftAnatomyReel onOpenDraftCheck={onOpenDraftCheck} />
       <FaqSection />
     </main>
   );
@@ -53,7 +54,8 @@ export const App: React.FC = () => {
   const [authorName, setAuthorName] = useState<string>(() => resolveAuthorName());
   const [liveStudio, setLiveStudio] = useState<boolean>(false);
   const [selectedDomain, setSelectedDomain] = useState<string>("turso.tech");
-  const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
+  const [workbenchOpen, setWorkbenchOpen] = useState<boolean>(false);
+  const [workbenchTab, setWorkbenchTab] = useState<WorkbenchTab>("lint");
 
   useEffect(() => {
     loadStudioBootstrap().then((boot) => {
@@ -70,23 +72,28 @@ export const App: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setPaletteOpen((prev) => !prev);
+        setWorkbenchTab("lint");
+        setWorkbenchOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  const openWorkbench = (tab: WorkbenchTab = "lint") => {
+    setWorkbenchTab(tab);
+    setWorkbenchOpen(true);
+  };
+
   return (
     <MotionProvider>
       <ScrollProgressBar />
-      <WarmCursor />
-      <Navbar onOpenPalette={() => setPaletteOpen(true)} repoSlug={repoSlug} />
+      <Navbar onOpenWorkbench={() => openWorkbench("lint")} repoSlug={repoSlug} />
 
-      <SpotlightPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        onSelectTargetDomain={setSelectedDomain}
+      <WarmKnockWorkbench
+        open={workbenchOpen}
+        initialTab={workbenchTab}
+        onClose={() => setWorkbenchOpen(false)}
         repoSlug={repoSlug}
       />
 
@@ -95,6 +102,7 @@ export const App: React.FC = () => {
         onSelectDomain={setSelectedDomain}
         repoSlug={repoSlug}
         liveStudio={liveStudio}
+        onOpenDraftCheck={() => openWorkbench("lint")}
       />
 
       <WarmFooter repoSlug={repoSlug} authorName={authorName} />
