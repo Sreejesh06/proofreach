@@ -6,7 +6,15 @@ import { MotionCopyButton } from "./MotionCopyButton";
 export type WorkbenchTab = "lint" | "setup";
 
 type SamplePresetId = "spray" | "proof" | "custom";
-type AgentSetupId = "claude" | "cursor" | "antigravity" | "codex" | "cli";
+type AgentSetupId =
+  | "claude"
+  | "cursor"
+  | "gemini"
+  | "windsurf"
+  | "codex"
+  | "vscode"
+  | "antigravity"
+  | "cli";
 
 interface SamplePreset {
   id: Exclude<SamplePresetId, "custom">;
@@ -53,6 +61,7 @@ const SAMPLE_PRESETS: Record<Exclude<SamplePresetId, "custom">, SamplePreset> = 
 interface AgentSetupSpec {
   id: AgentSetupId;
   label: string;
+  logo?: string;
   fileBadge: string;
   code: string;
   note: string;
@@ -107,6 +116,7 @@ export const WarmKnockWorkbench: React.FC<WarmKnockWorkbenchProps> = ({
       {
         id: "claude",
         label: "Claude Code",
+        logo: "./logos/claude.svg",
         fileBadge: "Terminal · Skill + 7-Tool MCP",
         code: [
           `npx skills add ${cleanSlug}`,
@@ -117,6 +127,7 @@ export const WarmKnockWorkbench: React.FC<WarmKnockWorkbenchProps> = ({
       {
         id: "cursor",
         label: "Cursor",
+        logo: "./logos/cursor.svg",
         fileBadge: ".cursor/mcp.json",
         code: JSON.stringify(
           {
@@ -133,8 +144,70 @@ export const WarmKnockWorkbench: React.FC<WarmKnockWorkbenchProps> = ({
         note: "Exposes research_target, lint_draft, compile_brief_pdf, and stage_gmail_draft to Cursor Composer.",
       },
       {
+        id: "gemini",
+        label: "Gemini CLI",
+        logo: "./logos/gemini.svg",
+        fileBadge: "~/.gemini/settings.json",
+        code: [
+          `npx skills add ${cleanSlug}`,
+          "gemini mcp add warmknock uvx -- --from warmknock warmknock-mcp",
+        ].join("\n"),
+        note: "Works directly inside Gemini CLI using your existing Google login with $0 extra keys.",
+      },
+      {
+        id: "windsurf",
+        label: "Windsurf",
+        logo: "./logos/windsurf.svg",
+        fileBadge: "~/.codeium/windsurf/mcp_config.json",
+        code: JSON.stringify(
+          {
+            mcpServers: {
+              warmknock: {
+                command: "uvx",
+                args: ["--from", "warmknock", "warmknock-mcp"],
+              },
+            },
+          },
+          null,
+          2
+        ),
+        note: "Connects Cascade in Windsurf to local GitHub triage, Typst PDF compilation, and Gmail Drafts.",
+      },
+      {
+        id: "codex",
+        label: "Codex",
+        logo: "./logos/openai.svg",
+        fileBadge: "Terminal · Codex CLI",
+        code: [
+          `npx skills add ${cleanSlug}`,
+          "codex mcp add warmknock -- uvx --from warmknock warmknock-mcp",
+        ].join("\n"),
+        note: "Connects WarmKnock over local stdio with SSRF-guarded fetches and SQLite WAL deduplication.",
+      },
+      {
+        id: "vscode",
+        label: "VS Code & Copilot",
+        logo: "./logos/vscode.svg",
+        fileBadge: ".vscode/mcp.json",
+        code: JSON.stringify(
+          {
+            servers: {
+              warmknock: {
+                type: "stdio",
+                command: "uvx",
+                args: ["--from", "warmknock", "warmknock-mcp"],
+              },
+            },
+          },
+          null,
+          2
+        ),
+        note: "Works in VS Code Agent Mode with GitHub Copilot, Cline, and Roo Code.",
+      },
+      {
         id: "antigravity",
         label: "Antigravity",
+        logo: "./logos/gemini.svg",
         fileBadge: "~/.gemini/config/mcp_config.json",
         code: JSON.stringify(
           {
@@ -149,16 +222,6 @@ export const WarmKnockWorkbench: React.FC<WarmKnockWorkbenchProps> = ({
           2
         ),
         note: `Pair with npx skills add ${cleanSlug} so your agent loads the outreach playbook automatically.`,
-      },
-      {
-        id: "codex",
-        label: "Codex",
-        fileBadge: "Terminal · Codex CLI",
-        code: [
-          `npx skills add ${cleanSlug}`,
-          "codex mcp add warmknock -- uvx --from warmknock warmknock-mcp",
-        ].join("\n"),
-        note: "Connects WarmKnock over local stdio with SSRF-guarded fetches and SQLite WAL deduplication.",
       },
       {
         id: "cli",
@@ -477,7 +540,16 @@ export const WarmKnockWorkbench: React.FC<WarmKnockWorkbenchProps> = ({
                     className={`wk-preset-chip ${agentId === spec.id ? "is-active" : ""}`}
                     onClick={() => setAgentId(spec.id)}
                   >
-                    {spec.label}
+                    {spec.logo ? (
+                      <img
+                        src={spec.logo}
+                        alt=""
+                        width={14}
+                        height={14}
+                        style={{ objectFit: "contain", flexShrink: 0 }}
+                      />
+                    ) : null}
+                    <span>{spec.label}</span>
                   </button>
                 ))}
               </div>
