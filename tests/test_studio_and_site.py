@@ -39,18 +39,24 @@ ROOT = Path(__file__).resolve().parent.parent  # repository root
 EXPECTED_BRAND_LOGOS = {
     "claude.svg",
     "cloudflare.svg",
+    "copilot.svg",
     "cursor.svg",
     "gdocs.svg",
+    "gemini.svg",
     "github.svg",
     "gmail.svg",
     "linear.svg",
     "notion.svg",
+    "openai.svg",
     "posthog.svg",
     "raycast.svg",
     "stripe.svg",
     "turso.svg",
     "vercel.svg",
+    "vscode.svg",
+    "windsurf.svg",
     "ycombinator.svg",
+    "zed.svg",
 }
 
 EXPECTED_MASCOT_WEBP = {
@@ -101,11 +107,11 @@ def test_pyproject_ci_and_packaged_site_assets():
             assert "Atkinson Hyperlegible" in text
             assert "Instrument Serif" in text
 
-    # 2. Verify 14 brand SVG logos
+    # 2. Verify 20 brand SVG logos
     logos_dir = SITE_DIR / "logos"
     actual_logos = {p.name for p in logos_dir.glob("*.svg")}
     assert actual_logos == EXPECTED_BRAND_LOGOS
-    assert len(actual_logos) == 14
+    assert len(actual_logos) == 20
     for logo_name in EXPECTED_BRAND_LOGOS:
         svg_text = (logos_dir / logo_name).read_text(encoding="utf-8")
         assert "<svg" in svg_text
