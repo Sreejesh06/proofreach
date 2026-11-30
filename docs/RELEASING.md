@@ -46,25 +46,28 @@ python main.py lint README.md
 python main.py lint CHANGELOG.md
 ```
 
-Confirm `git status` shows no untracked personal files (`profile.json`, `.env`, `*.db`, `profile.json.bak`), push the branch, open the pull request into `main`, wait for CI to pass, and merge:
+Confirm `origin` points to `Sreejesh06/warmknock`, verify `git status` shows no untracked personal files (`profile.json`, `.env`, `*.db`, `profile.json.bak`), push the branch, open the pull request into `main`, wait for CI to pass, and merge:
 
 ```bash
+git remote set-url origin https://github.com/Sreejesh06/warmknock.git
 git status
 git push -u origin release/pypi-npm
-gh pr create --base main --head release/pypi-npm \
+gh pr create --repo Sreejesh06/warmknock --base main --head release/pypi-npm \
   --title "package warmknock 0.5.0 for pypi and npm" \
   --body "Publishable Python wheel/sdist, user data in ~/.warmknock, and zero-dependency npm launcher for v0.5.0."
-gh pr checks --watch
-gh pr merge --squash --delete-branch
-git switch main && git pull --ff-only origin main
+gh pr checks --repo Sreejesh06/warmknock --watch
+gh pr merge --repo Sreejesh06/warmknock --squash
+git fetch origin main
 ```
 
-### 4. Tag `v0.5.0` and push ONLY that single tag
+Using `git fetch origin main` (without `git switch main` or `--delete-branch`) avoids local checkout conflicts when `main` is checked out in another git worktree.
+
+### 4. Tag `v0.5.0` on `origin/main` and push ONLY that single tag
 
 > [!CAUTION]
 > **Never run `git push --tags`.** Older local clones may contain stale unpushed tags (such as `v1.0.0`, `v1.1.0`, `v1.2.0`) that do not match `warmknock/__init__.py` and would trigger broken release builds or pollute GitHub Releases. Always push one explicit tag by name.
 
-Optionally delete any stale local-only tags first, then tag `main` and push `v0.5.0`:
+Optionally delete any stale local-only tags (or any premature `v0.5.0` tag pushed before `main` merged and before PyPI published), then tag `origin/main` directly and push `v0.5.0`:
 
 ```bash
 # Inspect local vs remote tags; remove stale local-only v1.x tags if present
@@ -72,15 +75,19 @@ git tag -l
 git ls-remote --tags origin
 git tag -d v1.0.0 v1.1.0 v1.2.0 2>/dev/null || true
 
-# Tag main and push ONLY v0.5.0
-git tag v0.5.0 && git push origin v0.5.0
+# Only if v0.5.0 was tagged prematurely before PR merge (and never published to PyPI):
+# git push origin :refs/tags/v0.5.0 && git tag -d v0.5.0
+
+# Fetch merged main, tag origin/main directly, and push ONLY v0.5.0
+git fetch origin main
+git tag v0.5.0 origin/main && git push origin v0.5.0
 ```
 
 ### 5. Watch the `release.yml` workflow publish to PyPI
 
 ```bash
-gh run list --workflow=release.yml --limit 3
-gh run watch
+gh run list --repo Sreejesh06/warmknock --workflow=release.yml --limit 3
+gh run watch --repo Sreejesh06/warmknock
 ```
 
 On this first `v0.5.0` run:
@@ -138,7 +145,7 @@ rm -rf "$TMP_HOME" "$TMP_CWD"
 Optionally create the GitHub Release page from the `0.5.0` changelog entry:
 
 ```bash
-gh release create v0.5.0 --title "v0.5.0" --notes-file <(awk '/^## \[0\.5\.0\]/{flag=1; next} /^## \[/{flag=0} flag' CHANGELOG.md)
+gh release create v0.5.0 --repo Sreejesh06/warmknock --title "v0.5.0" --notes-file <(awk '/^## \[0\.5\.0\]/{flag=1; next} /^## \[/{flag=0} flag' CHANGELOG.md)
 ```
 
 ---
@@ -162,18 +169,18 @@ Once PyPI and npm Trusted Publishers are active, no local `twine` or `npm publis
    python main.py lint CHANGELOG.md
    python main.py lint README.md
    ```
-4. **Land on `main` via PR** and pull `main` locally:
+4. **Land on `main` via PR** and fetch `origin/main` (safe even if `main` is checked out in another worktree):
    ```bash
-   git switch main && git pull --ff-only origin main
+   git fetch origin main
    ```
-5. **Tag and push that single tag** (never `git push --tags`):
+5. **Tag `origin/main` and push that single tag** (never `git push --tags`):
    ```bash
-   git tag vX.Y.Z && git push origin vX.Y.Z
-   gh run watch
+   git tag vX.Y.Z origin/main && git push origin vX.Y.Z
+   gh run watch --repo Sreejesh06/warmknock
    ```
 6. **Smoke-test the live release** and publish GitHub Release notes:
    ```bash
-   uvx --refresh warmknock --version
-   npx -y warmknock@latest --version
-   gh release create vX.Y.Z --title "vX.Y.Z" --notes-file <(awk '/^## \[X\.Y\.Z\]/{flag=1; next} /^## \[/{flag=0} flag' CHANGELOG.md)
+   UV_CACHE_DIR="$HOME/.cache/uv" uvx --refresh warmknock --version
+   UV_CACHE_DIR="$HOME/.cache/uv" npx -y warmknock@latest --version
+   gh release create vX.Y.Z --repo Sreejesh06/warmknock --title "vX.Y.Z" --notes-file <(awk '/^## \[X\.Y\.Z\]/{flag=1; next} /^## \[/{flag=0} flag' CHANGELOG.md)
    ```

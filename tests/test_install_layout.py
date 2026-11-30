@@ -147,12 +147,13 @@ def test_init_no_flags_bad_resume_github_only_and_rate_limit(isolated: Path, mon
     assert ".warmknock/profile.json" in out_none
     assert "warmknock init --github" in out_none
 
-    # 2. Bad resume path -> names bad path AND target ~/.warmknock/profile.json
-    r_bad = runner.invoke(cli.app, ["init", "--resume", str(isolated / "missing_cv.pdf")])
-    out_bad = _plain(r_bad.output)
-    assert r_bad.exit_code == 1
-    assert "missing_cv.pdf" in out_bad
-    assert ".warmknock/profile.json" in out_bad
+    # 2. Bad resume path -> names bad path AND target ~/.warmknock/profile.json (including 77-char /tmp path length)
+    for bad_pdf in (isolated / "missing_cv.pdf", Path("/tmp") / ("x" * 57) / "missing_cv.pdf"):
+        r_bad = runner.invoke(cli.app, ["init", "--resume", str(bad_pdf)])
+        out_bad = _plain(r_bad.output)
+        assert r_bad.exit_code == 1
+        assert "missing_cv.pdf" in out_bad
+        assert ".warmknock/profile.json" in out_bad
 
     # 3. GitHub-only when /users/<handle> is rate-limited (403) -> clean OnboardingError, no bogus profile written
     rl_client = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(403, json={"message": "rate limit"})))
