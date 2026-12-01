@@ -7,10 +7,9 @@ import {
 import { MotionProvider, useMotion } from "./motion/MotionContext";
 import { ScrollProgressBar } from "./motion/primitives";
 import { Navbar } from "./components/Navbar";
-import { WarmKnockWorkbench, WorkbenchTab } from "./components/WarmKnockWorkbench";
 import { HeroScene } from "./components/HeroScene";
 import { WhyWarmKnockStory } from "./components/WhyWarmKnockStory";
-import { LiveShowcaseTrack } from "./components/LiveShowcaseTrack";
+import { BuilderGoalId, LiveShowcaseTrack } from "./components/LiveShowcaseTrack";
 import { MonumentalZoomCurtain } from "./components/MonumentalZoomCurtain";
 import { ArchitectureStaircase } from "./components/ArchitectureStaircase";
 import { DraftAnatomyReel } from "./components/DraftAnatomyReel";
@@ -20,10 +19,18 @@ import { WarmFooter } from "./components/WarmFooter";
 const ShowcaseMain: React.FC<{
   selectedDomain: string;
   onSelectDomain: (domain: string) => void;
+  selectedGoal: BuilderGoalId;
+  onSelectGoal: (goal: BuilderGoalId) => void;
   repoSlug: string;
   liveStudio: boolean;
-  onOpenDraftCheck: () => void;
-}> = ({ selectedDomain, onSelectDomain, repoSlug, liveStudio, onOpenDraftCheck }) => {
+}> = ({
+  selectedDomain,
+  onSelectDomain,
+  selectedGoal,
+  onSelectGoal,
+  repoSlug,
+  liveStudio,
+}) => {
   const { scrollToTarget } = useMotion();
 
   return (
@@ -31,19 +38,24 @@ const ShowcaseMain: React.FC<{
       <HeroScene
         selectedDomain={selectedDomain}
         onSelectDomain={onSelectDomain}
+        selectedGoal={selectedGoal}
+        onSelectGoal={(goal) => {
+          onSelectGoal(goal);
+        }}
         onInspectBrief={() => scrollToTarget("#showcase")}
         repoSlug={repoSlug}
       />
       <WhyWarmKnockStory />
       <LiveShowcaseTrack
         selectedDomain={selectedDomain}
-        onSelectDomain={onSelectDomain}
+        selectedGoal={selectedGoal}
+        onSelectGoal={onSelectGoal}
         repoSlug={repoSlug}
         liveStudio={liveStudio}
       />
       <MonumentalZoomCurtain />
       <ArchitectureStaircase />
-      <DraftAnatomyReel onOpenDraftCheck={onOpenDraftCheck} />
+      <DraftAnatomyReel />
       <FaqSection />
     </main>
   );
@@ -53,9 +65,8 @@ export const App: React.FC = () => {
   const [repoSlug, setRepoSlug] = useState<string>(() => resolveRepoSlug());
   const [authorName, setAuthorName] = useState<string>(() => resolveAuthorName());
   const [liveStudio, setLiveStudio] = useState<boolean>(false);
-  const [selectedDomain, setSelectedDomain] = useState<string>("turso.tech");
-  const [workbenchOpen, setWorkbenchOpen] = useState<boolean>(false);
-  const [workbenchTab, setWorkbenchTab] = useState<WorkbenchTab>("lint");
+  const [selectedDomain, setSelectedDomain] = useState<string>("");
+  const [selectedGoal, setSelectedGoal] = useState<BuilderGoalId>("roles");
 
   useEffect(() => {
     loadStudioBootstrap().then((boot) => {
@@ -68,41 +79,18 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setWorkbenchTab("lint");
-        setWorkbenchOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  const openWorkbench = (tab: WorkbenchTab = "lint") => {
-    setWorkbenchTab(tab);
-    setWorkbenchOpen(true);
-  };
-
   return (
     <MotionProvider>
       <ScrollProgressBar />
-      <Navbar onOpenWorkbench={() => openWorkbench("lint")} repoSlug={repoSlug} />
-
-      <WarmKnockWorkbench
-        open={workbenchOpen}
-        initialTab={workbenchTab}
-        onClose={() => setWorkbenchOpen(false)}
-        repoSlug={repoSlug}
-      />
+      <Navbar repoSlug={repoSlug} />
 
       <ShowcaseMain
         selectedDomain={selectedDomain}
         onSelectDomain={setSelectedDomain}
+        selectedGoal={selectedGoal}
+        onSelectGoal={setSelectedGoal}
         repoSlug={repoSlug}
         liveStudio={liveStudio}
-        onOpenDraftCheck={() => openWorkbench("lint")}
       />
 
       <WarmFooter repoSlug={repoSlug} authorName={authorName} />

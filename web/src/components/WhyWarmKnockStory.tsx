@@ -255,11 +255,11 @@ export const WhyWarmKnockStory: React.FC = () => {
                 <div className="wk-match-pair">
                   <div className="wk-match-row">
                     <span className="wk-match-badge">Open Repo Signal</span>
-                    <code>libsql#819 · 0 open PRs · WAL batching over 120ms RTT</code>
+                    <code>kestrel-hq/core#142 · 0 open PRs · duplicate webhook retry on 502</code>
                   </div>
                   <div className="wk-match-row">
                     <span className="wk-match-badge is-slate">CV Proof Allowlist</span>
-                    <code>Rust 4-batch WAL relay · 1.9s → 610ms benchmark repro</code>
+                    <code>Idempotent retry queue · 0 duplicate deliveries under timeout test</code>
                   </div>
                 </div>
               </div>
@@ -272,8 +272,8 @@ export const WhyWarmKnockStory: React.FC = () => {
                   <div className="wk-reply-sender">
                     <div className="wk-reply-avatar">
                       <img
-                        src="./logos/turso.svg"
-                        alt="Turso"
+                        src="./logos/ycombinator.svg"
+                        alt="Seed founder"
                         width={24}
                         height={24}
                         loading="lazy"
@@ -282,7 +282,7 @@ export const WhyWarmKnockStory: React.FC = () => {
                     </div>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: 15, color: "var(--wk-ink)" }}>
-                        Glauber Costa · Founder
+                        Kiran Rao · Co-founder &amp; CTO
                       </div>
                       <div
                         style={{
@@ -291,7 +291,7 @@ export const WhyWarmKnockStory: React.FC = () => {
                           color: "var(--wk-ink-muted)",
                         }}
                       >
-                        Re: Turso WAL frame batching on high-RTT links
+                        Re: Kestrel duplicate webhook callback on 502 retry (#142)
                       </div>
                     </div>
                   </div>
@@ -300,9 +300,9 @@ export const WhyWarmKnockStory: React.FC = () => {
                 </div>
 
                 <p className="wk-reply-quote">
-                  &ldquo;Read your 1-page note and checked the 4-batch WAL flamegraph against issue
-                  819. Super clean repro. Are you free Thursday at 11am EST to walk our storage
-                  team through your Rust benchmark script?&rdquo;
+                  &ldquo;Read your 1-page note and ran your local reproduction against issue 142.
+                  Super clean catch. Are you free Thursday at 11am EST to walk our backend team
+                  through your idempotency key fix?&rdquo;
                 </p>
 
                 <div className="wk-reply-attachment-bar">
@@ -311,7 +311,7 @@ export const WhyWarmKnockStory: React.FC = () => {
                       ✦
                     </span>
                     <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-                      turso-linear_minimal.pdf · 46 KB · 78ms local Typst
+                      kestrel-brief.pdf · 46 KB · 78ms local Typst
                     </span>
                   </div>
 

@@ -10,13 +10,54 @@ interface StarCacheEntry {
   listeners: Set<() => void>;
 }
 
+interface StarFetchResult {
+  stars: number;
+  authoritative: boolean;
+}
+
+interface OptimisticStarRecord {
+  baseline: number;
+  clickedAt: number;
+}
+
+const LIVE_POLL_INTERVAL_MS = 30_000;
+const FOCUS_THROTTLE_MS = 1_500;
+const OPTIMISTIC_GRACE_MS = 45_000;
+const FETCH_TIMEOUT_MS = 4_500;
+
 const STAR_STORE = new Map<string, StarCacheEntry>();
+
+function readCachedRemoteStars(slug: string): number | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(`wk-stars-cache-${slug}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { stars?: unknown };
+    return typeof parsed?.stars === "number" && Number.isFinite(parsed.stars) && parsed.stars >= 0
+      ? Math.floor(parsed.stars)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedRemoteStars(slug: string, stars: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      `wk-stars-cache-${slug}`,
+      JSON.stringify({ stars: Math.max(0, Math.floor(stars)), ts: Date.now() })
+    );
+  } catch {
+    // Ignore storage quota or private-browsing restrictions
+  }
+}
 
 function getOrCreateEntry(slug: string): StarCacheEntry {
   let entry = STAR_STORE.get(slug);
   if (!entry) {
     entry = {
-      remoteStars: null,
+      remoteStars: readCachedRemoteStars(slug),
       lastFetchedAt: 0,
       inflight: null,
       listeners: new Set(),
@@ -45,50 +86,67 @@ function parseShieldsCount(raw: unknown): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
-async function queryStarCountCascade(slug: string): Promise<number | null> {
-  // 1. Primary: ungh.cc edge-cached GitHub proxy (immune to GitHub 60/hr IP rate limit)
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = FETCH_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const r1 = await fetch(`https://ungh.cc/repos/${slug}`, { cache: "no-store" });
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function queryStarCountCascade(slug: string): Promise<StarFetchResult | null> {
+  // 1. Primary: Direct GitHub REST API for real-time stargazers_count (~120ms, zero proxy lag)
+  try {
+    const r1 = await fetchWithTimeout(`https://api.github.com/repos/${slug}`, {
+      cache: "no-store",
+      headers: { Accept: "application/vnd.github+json" },
+    });
     if (r1.ok) {
-      const d1 = (await r1.json()) as { repo?: { stars?: unknown } };
-      const stars = d1?.repo?.stars;
-      if (typeof stars === "number" && Number.isFinite(stars) && stars >= 0) {
-        return Math.floor(stars);
+      const d1 = (await r1.json()) as { stargazers_count?: unknown };
+      if (
+        typeof d1?.stargazers_count === "number" &&
+        Number.isFinite(d1.stargazers_count) &&
+        d1.stargazers_count >= 0
+      ) {
+        return { stars: Math.floor(d1.stargazers_count), authoritative: true };
       }
     }
   } catch {
-    // Fall through to shields.io
+    // Fall through to secondary badge endpoints if offline or rate-limited
   }
 
-  // 2. Secondary: Shields.io JSON badge endpoint
+  // 2. Secondary fallback (if GitHub 60/hr unauthenticated IP quota is exhausted): Shields.io JSON
   try {
-    const r2 = await fetch(`https://img.shields.io/github/stars/${slug}.json`, {
+    const r2 = await fetchWithTimeout(`https://img.shields.io/github/stars/${slug}.json`, {
       cache: "no-store",
     });
     if (r2.ok) {
       const d2 = (await r2.json()) as { value?: unknown };
       const parsed = parseShieldsCount(d2?.value);
       if (parsed !== null) {
-        return parsed;
+        return { stars: parsed, authoritative: false };
       }
     }
   } catch {
-    // Fall through to GitHub REST API
+    // Fall through to ungh.cc
   }
 
-  // 3. Tertiary: Direct GitHub REST API
+  // 3. Tertiary fallback: ungh.cc cached proxy
   try {
-    const r3 = await fetch(`https://api.github.com/repos/${slug}`, {
-      headers: { Accept: "application/vnd.github+json" },
+    const r3 = await fetchWithTimeout(`https://ungh.cc/repos/${slug}`, {
+      cache: "no-store",
     });
     if (r3.ok) {
-      const d3 = (await r3.json()) as { stargazers_count?: unknown };
-      if (
-        typeof d3?.stargazers_count === "number" &&
-        Number.isFinite(d3.stargazers_count) &&
-        d3.stargazers_count >= 0
-      ) {
-        return Math.floor(d3.stargazers_count);
+      const d3 = (await r3.json()) as { repo?: { stars?: unknown } };
+      const stars = d3?.repo?.stars;
+      if (typeof stars === "number" && Number.isFinite(stars) && stars >= 0) {
+        return { stars: Math.floor(stars), authoritative: false };
       }
     }
   } catch {
@@ -98,19 +156,82 @@ async function queryStarCountCascade(slug: string): Promise<number | null> {
   return null;
 }
 
+function readOptimisticStar(slug: string): OptimisticStarRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    // Clean up legacy permanent key from older builds if present so real counts are never skewed
+    if (window.localStorage.getItem(`wk-starred-${slug}`) !== null) {
+      window.localStorage.removeItem(`wk-starred-${slug}`);
+    }
+    const raw = window.localStorage.getItem(`wk-star-opt-${slug}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { baseline?: unknown; clickedAt?: unknown };
+    if (
+      typeof parsed?.baseline === "number" &&
+      Number.isFinite(parsed.baseline) &&
+      parsed.baseline >= 0 &&
+      typeof parsed?.clickedAt === "number" &&
+      Number.isFinite(parsed.clickedAt)
+    ) {
+      if (Date.now() - parsed.clickedAt <= OPTIMISTIC_GRACE_MS) {
+        return { baseline: Math.floor(parsed.baseline), clickedAt: parsed.clickedAt };
+      }
+      window.localStorage.removeItem(`wk-star-opt-${slug}`);
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeOptimisticStar(slug: string, baseline: number): OptimisticStarRecord {
+  const record: OptimisticStarRecord = {
+    baseline: Math.max(0, Math.floor(baseline)),
+    clickedAt: Date.now(),
+  };
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(`wk-star-opt-${slug}`, JSON.stringify(record));
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }
+  return record;
+}
+
+function clearOptimisticStar(slug: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(`wk-star-opt-${slug}`);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function fetchSharedStars(slug: string, force = false): Promise<number | null> {
   const entry = getOrCreateEntry(slug);
   const now = Date.now();
   if (entry.inflight) return entry.inflight;
-  if (!force && entry.remoteStars !== null && now - entry.lastFetchedAt < 5000) {
+  if (!force && entry.remoteStars !== null && now - entry.lastFetchedAt < FOCUS_THROTTLE_MS) {
     return Promise.resolve(entry.remoteStars);
   }
 
-  entry.inflight = queryStarCountCascade(slug).then((count) => {
+  entry.inflight = queryStarCountCascade(slug).then((res) => {
     entry.inflight = null;
     entry.lastFetchedAt = Date.now();
-    if (count !== null && count !== entry.remoteStars) {
-      entry.remoteStars = count;
+    if (res !== null) {
+      // Authoritative GitHub API updates exact real-time count; non-authoritative fallbacks never roll backwards
+      const nextStars = res.authoritative
+        ? res.stars
+        : Math.max(res.stars, entry.remoteStars ?? 0);
+
+      const opt = readOptimisticStar(slug);
+      if (opt && res.authoritative && nextStars > opt.baseline) {
+        clearOptimisticStar(slug);
+      }
+
+      writeCachedRemoteStars(slug, nextStars);
+      entry.remoteStars = nextStars;
       notifyStarListeners(entry);
     }
     return entry.remoteStars;
@@ -119,43 +240,20 @@ function fetchSharedStars(slug: string, force = false): Promise<number | null> {
   return entry.inflight;
 }
 
-function readLocalStarredBaseline(slug: string): number | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(`wk-starred-${slug}`);
-    if (raw === null) return null;
-    if (raw === "true") return -1;
-    const parsed = parseInt(raw, 10);
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : -1;
-  } catch {
-    return null;
-  }
-}
-
-function writeLocalStarredBaseline(slug: string, baseline: number): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(`wk-starred-${slug}`, String(Math.max(0, baseline)));
-  } catch {
-    // Ignore storage quota / privacy mode errors
-  }
-}
-
 function computeDisplayedStars(
   remoteStars: number | null,
-  localBaseline: number | null
+  optimistic: OptimisticStarRecord | null
 ): number | null {
-  if (remoteStars === null && localBaseline === null) return null;
+  if (remoteStars === null && optimistic === null) return null;
   const baseRemote = remoteStars ?? 0;
-  if (localBaseline === null) return baseRemote;
-  if (localBaseline === -1) {
-    return Math.max(baseRemote + 1, baseRemote);
+  if (!optimistic) return baseRemote;
+  if (Date.now() - optimistic.clickedAt > OPTIMISTIC_GRACE_MS) {
+    return baseRemote;
   }
-  // Once upstream catches up past the pre-click baseline, use real upstream count without double-counting +1
-  if (remoteStars !== null && remoteStars > localBaseline) {
+  if (remoteStars !== null && remoteStars > optimistic.baseline) {
     return remoteStars;
   }
-  return Math.max(baseRemote + 1, localBaseline + 1, baseRemote);
+  return Math.max(baseRemote + 1, optimistic.baseline + 1);
 }
 
 const STAR_SPARKS = [
@@ -189,52 +287,70 @@ export const GitHubRepoActions: React.FC<GitHubRepoActionsProps> = ({
   const [remoteStars, setRemoteStars] = useState<number | null>(
     () => getOrCreateEntry(cleanSlug).remoteStars
   );
-  const [localBaseline, setLocalBaseline] = useState<number | null>(() =>
-    readLocalStarredBaseline(cleanSlug)
+  const [optimisticStar, setOptimisticStar] = useState<OptimisticStarRecord | null>(() =>
+    readOptimisticStar(cleanSlug)
+  );
+  const [recentlyClicked, setRecentlyClicked] = useState<boolean>(
+    () => readOptimisticStar(cleanSlug) !== null
   );
 
   const starSlotRef = useRef<HTMLSpanElement | null>(null);
   const countLinkRef = useRef<HTMLAnchorElement | null>(null);
   const prevDigitRef = useRef<HTMLSpanElement | null>(null);
   const currDigitRef = useRef<HTMLSpanElement | null>(null);
-  const lastFocusFetchRef = useRef<number>(Date.now());
+  const lastFocusFetchRef = useRef<number>(0);
+  const followupTimersRef = useRef<number[]>([]);
 
-  const displayedStars = computeDisplayedStars(remoteStars, localBaseline);
+  const displayedStars = computeDisplayedStars(remoteStars, optimisticStar);
   const prevDisplayedRef = useRef<number | null>(displayedStars);
   const [rollingPrev, setRollingPrev] = useState<number | null>(null);
 
   useEffect(() => {
     setMounted(true);
+    return () => {
+      followupTimersRef.current.forEach((id) => window.clearTimeout(id));
+      followupTimersRef.current = [];
+    };
   }, []);
 
   useEffect(() => {
     const entry = getOrCreateEntry(cleanSlug);
     setRemoteStars(entry.remoteStars);
-    setLocalBaseline(readLocalStarredBaseline(cleanSlug));
+    setOptimisticStar(readOptimisticStar(cleanSlug));
 
     const syncFromStore = () => {
       setRemoteStars(entry.remoteStars);
-      setLocalBaseline(readLocalStarredBaseline(cleanSlug));
+      setOptimisticStar(readOptimisticStar(cleanSlug));
     };
     entry.listeners.add(syncFromStore);
-    void fetchSharedStars(cleanSlug, false);
+    void fetchSharedStars(cleanSlug, true);
 
     const onFocusOrVisible = () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") {
         return;
       }
       const now = Date.now();
-      if (now - lastFocusFetchRef.current > 5000) {
+      if (now - lastFocusFetchRef.current >= FOCUS_THROTTLE_MS) {
         lastFocusFetchRef.current = now;
         void fetchSharedStars(cleanSlug, true);
       }
     };
 
+    const pollId = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
+      void fetchSharedStars(cleanSlug, true);
+    }, LIVE_POLL_INTERVAL_MS);
+
     window.addEventListener("focus", onFocusOrVisible);
+    window.addEventListener("pageshow", onFocusOrVisible);
     document.addEventListener("visibilitychange", onFocusOrVisible);
     return () => {
       entry.listeners.delete(syncFromStore);
+      window.clearInterval(pollId);
       window.removeEventListener("focus", onFocusOrVisible);
+      window.removeEventListener("pageshow", onFocusOrVisible);
       document.removeEventListener("visibilitychange", onFocusOrVisible);
     };
   }, [cleanSlug]);
@@ -364,18 +480,26 @@ export const GitHubRepoActions: React.FC<GitHubRepoActionsProps> = ({
     }
 
     fireGoldenStarBurst();
+    setRecentlyClicked(true);
 
-    const existing = readLocalStarredBaseline(cleanSlug);
+    const existing = readOptimisticStar(cleanSlug);
     if (existing === null) {
       const base = remoteStars ?? 0;
-      writeLocalStarredBaseline(cleanSlug, base);
-      setLocalBaseline(base);
+      const record = writeOptimisticStar(cleanSlug, base);
+      setOptimisticStar(record);
       const entry = getOrCreateEntry(cleanSlug);
       notifyStarListeners(entry);
     }
+
+    // Reconcile against live GitHub REST API after user completes starring in the opened tab
+    followupTimersRef.current.forEach((id) => window.clearTimeout(id));
+    followupTimersRef.current = [4_000, 10_000, 22_000, 46_000].map((delayMs) =>
+      window.setTimeout(() => {
+        void fetchSharedStars(cleanSlug, true);
+      }, delayMs)
+    );
   };
 
-  const hasLocallyStarred = localBaseline !== null;
   const formattedCount =
     displayedStars !== null ? displayedStars.toLocaleString("en-US") : null;
 
@@ -449,7 +573,7 @@ export const GitHubRepoActions: React.FC<GitHubRepoActionsProps> = ({
             href={stargazersHref}
             target="_blank"
             rel="noreferrer"
-            className={`wk-gh-star-count ${hasLocallyStarred ? "is-starred" : ""}`}
+            className={`wk-gh-star-count ${recentlyClicked ? "is-starred" : ""}`}
             data-star-count={displayedStars}
             aria-label={`${formattedCount} stargazers on GitHub`}
           >
