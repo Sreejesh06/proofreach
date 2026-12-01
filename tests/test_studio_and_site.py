@@ -220,9 +220,9 @@ def test_warm_palette_scroll_choreography_and_zero_crud_tabs(tmp_path: Path):
                 ".wk-footer-monument",
             ):
                 assert token in css_text, f"Missing expected design/choreography token {token!r} in {css_file}"
-            for removed_selector in (".wk-triage-grid", ".wk-kanban-grid", ".wk-studio-wrap", ".wk-cursor"):
+            for removed_selector in (".wk-triage-grid", ".wk-kanban-grid", ".wk-studio-wrap", ".wk-cursor", ".wk-workbench-dialog"):
                 assert removed_selector not in css_text
-            for added_selector in (".wk-gh-repo-actions", ".wk-motion-copy-btn", ".wk-workbench-dialog"):
+            for added_selector in (".wk-gh-repo-actions", ".wk-motion-copy-btn"):
                 assert added_selector in css_text
             assert re.search(r"prefers-reduced-motion:\s*reduce", css_text) is not None
 

@@ -34,7 +34,7 @@ const BEATS: Beat[] = [
     pose: "scan",
     kicker: "✕ Gets archived",
     title: "Generic subject & group inbox",
-    body: "founders@turso.tech gets hundreds of vague inquiries a week. Nobody owns the reply, and the subject looks mass-mailed.",
+    body: "careers@kestrel.dev gets hundreds of vague inquiries a week. Nobody owns the reply, and the subject looks mass-mailed.",
   },
   {
     chapter: 0,
@@ -53,8 +53,8 @@ const BEATS: Beat[] = [
     tone: "good",
     pose: "knock",
     kicker: "✓ Gets read",
-    title: "Named founder + open 0-PR issue (#819)",
-    body: "Sent directly to glauber@turso.tech and cites libSQL #819, an open replication bottleneck with zero competing pull requests.",
+    title: "Named founder + open 0-PR issue (#142)",
+    body: "Sent directly to kiran@kestrel.dev and cites kestrel-hq/core #142, an open bug with zero competing pull requests.",
   },
   {
     chapter: 1,
@@ -63,8 +63,8 @@ const BEATS: Beat[] = [
     tone: "good",
     pose: "deliver",
     kicker: "✓ Gets read",
-    title: "Measured prototype + 1-page PDF brief",
-    body: "Brings a concrete Rust WAL benchmark (1.9s to 610ms) alongside an attached 1-page PDF note and an easy 15-minute ask.",
+    title: "Working repro + 1-page PDF brief",
+    body: "Brings a clean local reproduction alongside an attached 1-page PDF note and an easy 15-minute ask.",
   },
   {
     chapter: 2,
@@ -75,7 +75,7 @@ const BEATS: Beat[] = [
     pose: "stamp",
     kicker: "✓ Staged & replied",
     title: "Saved to Gmail Drafts · Founder replied in 4h",
-    body: "0 filler cliches · 76 words · 2 repo citations. Saved to Gmail Drafts for your manual review. Outcome: Glauber replied in 4h.",
+    body: "0 filler cliches · 72 words · 2 repo citations. Saved to Gmail Drafts for your manual review. Outcome: Kiran replied in 4h.",
   },
 ];
 
@@ -163,9 +163,7 @@ const Mark: React.FC<{
   );
 };
 
-export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
-  onOpenDraftCheck,
-}) => {
+export const DraftAnatomyReel: React.FC = () => {
   const sectionRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -634,15 +632,6 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
                   </button>
                 </>
               )}
-              {onOpenDraftCheck && (
-                <button
-                  type="button"
-                  className="wk-test-draft-btn"
-                  onClick={onOpenDraftCheck}
-                >
-                  Test your own draft →
-                </button>
-              )}
             </div>
           </div>
         </div>
@@ -682,7 +671,7 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
                     <div>
                       <strong>To</strong>
                       <Mark id="cold-to" tone="bad" on={current.anchors} seen={seenCold}>
-                        founders@turso.tech
+                        careers@kestrel.dev
                       </Mark>
                     </div>
                     <div>
@@ -717,35 +706,34 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
                     <div>
                       <strong>To</strong>
                       <Mark id="proof-to" tone="good" on={current.anchors} seen={seenProof}>
-                        glauber@turso.tech
+                        kiran@kestrel.dev
                       </Mark>
                     </div>
                     <div>
                       <strong>Subject</strong>
                       <Mark id="proof-subject" tone="good" on={current.anchors} seen={seenProof}>
-                        Turso WAL frame batching on high-RTT links
+                        Duplicate webhook callback on 502 retry (#142)
                       </Mark>
                     </div>
                   </div>
-                  <p>Hi Glauber,</p>
+                  <p>Hi Kiran,</p>
                   <p>
-                    Benchmarked{" "}
+                    Tested{" "}
                     <Mark id="proof-issue" tone="good" on={current.anchors} seen={seenProof}>
-                      libSQL embedded replica sync (issue #819)
+                      kestrel-hq/core issue #142
                     </Mark>{" "}
-                    from Bengaluru to us-east today and noticed frame acknowledgements serialize
-                    every 64 pages over 120ms RTT links. Built a{" "}
+                    locally today and noticed webhook workers fire a duplicate callback whenever an
+                    upstream endpoint times out with a 502. Built a{" "}
                     <Mark id="proof-build" tone="good" on={current.anchors} seen={seenProof}>
-                      Rust WAL shipping prototype that pipelines 4 batches and cuts cold sync time
-                      from 1.9s to 610ms.
+                      small idempotency lease check in Python that keeps retries at zero duplicates.
                     </Mark>
                   </p>
                   <p>
                     Put together a{" "}
                     <Mark id="proof-note" tone="good" on={current.anchors} seen={seenProof}>
-                      1-page PDF brief with the flamegraph
+                      1-page PDF brief with the repro test
                     </Mark>{" "}
-                    for a systems intern role.{" "}
+                    for a backend intern role.{" "}
                     <Mark id="proof-call" tone="good" on={current.anchors} seen={seenProof}>
                       Open to a 15-min call next week?
                     </Mark>
@@ -769,9 +757,9 @@ export const DraftAnatomyReel: React.FC<{ onOpenDraftCheck?: () => void }> = ({
                 </div>
                 {[
                   ["Style", "0 filler cliches"],
-                  ["Length", "76 words"],
+                  ["Length", "72 words"],
                   ["Proof", "2 repo citations"],
-                  ["Outcome", "Glauber replied in 4h"],
+                  ["Outcome", "Founder replied in 4h"],
                 ].map(([label, value], i) => (
                   <div
                     key={label}

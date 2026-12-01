@@ -12,14 +12,13 @@ export interface BrandLogoSpec {
   depth: number;
   rotate: number;
   mobileArc?: boolean;
-  targetDomain?: string;
 }
 
 export const HERO_BRAND_LOGOS: BrandLogoSpec[] = [
-  // Left wing (7)
+  // Left wing (7): Coding agents & dev sources
   {
     id: "github",
-    label: "GitHub Issues & PRs",
+    label: "GitHub Open Issues",
     src: "./logos/github.svg",
     left: "2.2%",
     top: "8%",
@@ -29,7 +28,7 @@ export const HERO_BRAND_LOGOS: BrandLogoSpec[] = [
   },
   {
     id: "claude",
-    label: "Claude Code Agent",
+    label: "Claude Code",
     src: "./logos/claude.svg",
     left: "9.5%",
     top: "23%",
@@ -38,19 +37,18 @@ export const HERO_BRAND_LOGOS: BrandLogoSpec[] = [
     mobileArc: true,
   },
   {
-    id: "linear",
-    label: "Linear",
-    src: "./logos/linear.svg",
+    id: "gemini",
+    label: "Gemini CLI",
+    src: "./logos/gemini.svg",
     left: "1.8%",
     top: "40%",
     depth: 0.028,
     rotate: -3,
     mobileArc: true,
-    targetDomain: "linear.app",
   },
   {
     id: "cursor",
-    label: "Cursor MCP",
+    label: "Cursor",
     src: "./logos/cursor.svg",
     left: "10.8%",
     top: "56%",
@@ -59,18 +57,18 @@ export const HERO_BRAND_LOGOS: BrandLogoSpec[] = [
     mobileArc: true,
   },
   {
-    id: "stripe",
-    label: "Stripe RFC Theme",
-    src: "./logos/stripe.svg",
+    id: "openai",
+    label: "OpenAI Codex",
+    src: "./logos/openai.svg",
     left: "3.2%",
     top: "71%",
     depth: 0.026,
     rotate: -4,
   },
   {
-    id: "cloudflare",
-    label: "Cloudflare Workers",
-    src: "./logos/cloudflare.svg",
+    id: "vscode",
+    label: "VS Code",
+    src: "./logos/vscode.svg",
     left: "12.4%",
     top: "83%",
     depth: 0.036,
@@ -78,7 +76,7 @@ export const HERO_BRAND_LOGOS: BrandLogoSpec[] = [
   },
   {
     id: "notion",
-    label: "Notion Research Notes",
+    label: "Notion Notes",
     src: "./logos/notion.svg",
     left: "16.5%",
     top: "11%",
@@ -86,10 +84,10 @@ export const HERO_BRAND_LOGOS: BrandLogoSpec[] = [
     rotate: -4,
   },
 
-  // Right wing (7)
+  // Right wing (7): Agents, launch feeds & output workspaces
   {
     id: "gmail",
-    label: "Gmail Draft-Only",
+    label: "Gmail Safe Drafts",
     src: "./logos/gmail.svg",
     right: "2.4%",
     top: "9%",
@@ -99,7 +97,7 @@ export const HERO_BRAND_LOGOS: BrandLogoSpec[] = [
   },
   {
     id: "ycombinator",
-    label: "YC Startup Launches",
+    label: "YC Launch Feeds",
     src: "./logos/ycombinator.svg",
     right: "10.2%",
     top: "24%",
@@ -108,40 +106,37 @@ export const HERO_BRAND_LOGOS: BrandLogoSpec[] = [
     mobileArc: true,
   },
   {
-    id: "turso",
-    label: "Turso",
-    src: "./logos/turso.svg",
+    id: "windsurf",
+    label: "Windsurf",
+    src: "./logos/windsurf.svg",
     right: "1.8%",
     top: "41%",
     depth: 0.03,
     rotate: 4,
     mobileArc: true,
-    targetDomain: "turso.tech",
   },
   {
-    id: "posthog",
-    label: "PostHog",
-    src: "./logos/posthog.svg",
+    id: "copilot",
+    label: "GitHub Copilot",
+    src: "./logos/copilot.svg",
     right: "10.6%",
     top: "57%",
     depth: 0.04,
     rotate: -5,
-    targetDomain: "posthog.com",
   },
   {
-    id: "raycast",
-    label: "Raycast",
-    src: "./logos/raycast.svg",
+    id: "zed",
+    label: "Zed Editor",
+    src: "./logos/zed.svg",
     right: "3.0%",
     top: "72%",
     depth: 0.028,
     rotate: 4,
-    targetDomain: "raycast.com",
   },
   {
-    id: "vercel",
-    label: "Vercel Edge",
-    src: "./logos/vercel.svg",
+    id: "cloudflare",
+    label: "Local-First & Zero Cloud Lock",
+    src: "./logos/cloudflare.svg",
     right: "12.2%",
     top: "84%",
     depth: 0.035,
@@ -149,7 +144,7 @@ export const HERO_BRAND_LOGOS: BrandLogoSpec[] = [
   },
   {
     id: "gdocs",
-    label: "Google Docs Briefs",
+    label: "Google Docs Call Prep",
     src: "./logos/gdocs.svg",
     right: "16.4%",
     top: "11%",
@@ -158,11 +153,7 @@ export const HERO_BRAND_LOGOS: BrandLogoSpec[] = [
   },
 ];
 
-interface HeroSquirclesProps {
-  onPickDomain: (domain: string) => void;
-}
-
-export const HeroSquircles: React.FC<HeroSquirclesProps> = ({ onPickDomain }) => {
+export const HeroSquircles: React.FC = () => {
   const wingsRef = useRef<HTMLDivElement | null>(null);
   const { reducedMotion, freezeSeconds } = useMotion();
 
@@ -209,12 +200,7 @@ export const HeroSquircles: React.FC<HeroSquirclesProps> = ({ onPickDomain }) =>
             <div data-mouse-depth={brand.depth}>
               <div data-velocity-item="0.85">
                 <div data-squircle-float style={{ transform: `rotate(${brand.rotate}deg)` }}>
-                  <div
-                    className="wk-squircle"
-                    onClick={() => {
-                      if (brand.targetDomain) onPickDomain(brand.targetDomain);
-                    }}
-                  >
+                  <div className="wk-squircle">
                     <img
                       src={brand.src}
                       alt={brand.label}
@@ -234,17 +220,9 @@ export const HeroSquircles: React.FC<HeroSquirclesProps> = ({ onPickDomain }) =>
       </div>
 
       {/* Mobile & tablet (<1180px) centered 7-logo arc */}
-      <div className="wk-squircle-mobile-arc" aria-label="Integrated developer tools and startups">
+      <div className="wk-squircle-mobile-arc" aria-label="Integrated coding agents and workspace tools">
         {mobileArcLogos.map((brand) => (
-          <button
-            key={brand.id}
-            type="button"
-            className="wk-squircle"
-            aria-label={brand.label}
-            onClick={() => {
-              if (brand.targetDomain) onPickDomain(brand.targetDomain);
-            }}
-          >
+          <div key={brand.id} className="wk-squircle" aria-label={brand.label}>
             <img
               src={brand.src}
               alt={brand.label}
@@ -254,7 +232,7 @@ export const HeroSquircles: React.FC<HeroSquirclesProps> = ({ onPickDomain }) =>
               decoding="sync"
               fetchPriority="high"
             />
-          </button>
+          </div>
         ))}
       </div>
     </>

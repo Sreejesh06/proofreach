@@ -7,72 +7,74 @@ import { PdfThemeId } from "../lib/studioApi";
 
 gsap.registerPlugin(ScrollTrigger);
 
-interface FriendlyExample {
-  id: string;
-  domain: string;
-  companyName: string;
+export type BuilderGoalId = "roles" | "oss" | "freelance" | "campus";
+
+interface GoalStorySpec {
+  id: BuilderGoalId;
+  pillLabel: string;
   logo: string;
   themeId: PdfThemeId;
+  defaultRepoTag: string;
   issueNumber: string;
   plainProblem: string;
   yourPastProject: string;
   simpleIdea: string;
   emailSubject: string;
-  founderRole: string;
+  recipientLabel: string;
 }
 
-const EXAMPLES: FriendlyExample[] = [
+const GOAL_STORIES: GoalStorySpec[] = [
   {
-    id: "turso",
-    domain: "turso.tech",
-    companyName: "Turso",
-    logo: "./logos/turso.svg",
-    themeId: "linear_minimal",
-    issueNumber: "Issue #819",
-    plainProblem: "Database sync slows down on weak Wi-Fi",
-    yourPastProject: "Built a fast file-sync tool in class",
-    simpleIdea: "Send updates in small bundles instead of one by one",
-    emailSubject: "Quick idea for Turso issue #819",
-    founderRole: "Founder at Turso",
-  },
-  {
-    id: "linear",
-    domain: "linear.app",
-    companyName: "Linear",
-    logo: "./logos/linear.svg",
+    id: "roles",
+    pillLabel: "Startup Roles",
+    logo: "./logos/ycombinator.svg",
     themeId: "stripe_rfc",
-    issueNumber: "Issue #312",
-    plainProblem: "App pauses for a moment when waking an old tab",
-    yourPastProject: "Sped up a slow React dashboard",
+    defaultRepoTag: "your-startup/web-app",
+    issueNumber: "Issue #142",
+    plainProblem: "Dashboard pauses for a moment when waking an old tab",
+    yourPastProject: "Sped up a slow React dashboard in a class project",
     simpleIdea: "Load saved items in the background so clicks stay instant",
-    emailSubject: "Tested a small fix for Linear tab wake-up (#312)",
-    founderRole: "Eng Lead at Linear",
+    emailSubject: "Tested a small fix for tab wake-up (#142) + 1-page note",
+    recipientLabel: "Engineering Founder",
   },
   {
-    id: "posthog",
-    domain: "posthog.com",
-    companyName: "PostHog",
-    logo: "./logos/posthog.svg",
+    id: "oss",
+    pillLabel: "Open-Source PRs",
+    logo: "./logos/github.svg",
     themeId: "academic_systems",
-    issueNumber: "Issue #24108",
-    plainProblem: "Busy pages use too much memory during recording",
-    yourPastProject: "Fixed memory spikes in a browser side-project",
-    simpleIdea: "Cap the queue size so heavy tabs never freeze",
-    emailSubject: "Reproduced PostHog #24108 locally + 1-page note",
-    founderRole: "Maintainer at PostHog",
+    defaultRepoTag: "open-source/cli",
+    issueNumber: "Issue #89",
+    plainProblem: "Large folders use too much memory during local scan",
+    yourPastProject: "Fixed memory spikes in a side-project file scanner",
+    simpleIdea: "Read files in small chunks so big folders never freeze",
+    emailSubject: "Reproduced issue #89 locally + clean 1-page repro note",
+    recipientLabel: "Repo Maintainer",
   },
   {
-    id: "raycast",
-    domain: "raycast.com",
-    companyName: "Raycast",
-    logo: "./logos/raycast.svg",
+    id: "freelance",
+    pillLabel: "Freelance Audits",
+    logo: "./logos/gdocs.svg",
     themeId: "arch_matrix",
-    issueNumber: "Issue #14902",
-    plainProblem: "Plugins take a beat to open on the first shortcut",
-    yourPastProject: "Made a command-bar launcher open faster",
-    simpleIdea: "Keep common plugin files ready before the first keystroke",
-    emailSubject: "Small startup-speed win for Raycast (#14902)",
-    founderRole: "Team at Raycast",
+    defaultRepoTag: "client-app/storefront",
+    issueNumber: "UX & Speed Check",
+    plainProblem: "Mobile checkout images flash blank on slow Wi-Fi",
+    yourPastProject: "Cut mobile page load time in half for 3 client sites",
+    simpleIdea: "Preload checkout thumbnails so the cart feels instant",
+    emailSubject: "Quick mobile checkout speed win + 1-page visual audit",
+    recipientLabel: "Product Lead",
+  },
+  {
+    id: "campus",
+    pillLabel: "Campus & Grants",
+    logo: "./logos/gmail.svg",
+    themeId: "linear_minimal",
+    defaultRepoTag: "dev-tools/sdk",
+    issueNumber: "Release v2.4",
+    plainProblem: "New SDK launched without a beginner starter template",
+    yourPastProject: "Ran a 60-student weekend build workshop on campus",
+    simpleIdea: "Host a hands-on student build lab + ship a starter repo",
+    emailSubject: "60-builder campus lab idea for your v2.4 SDK launch",
+    recipientLabel: "DevRel Team",
   },
 ];
 
@@ -80,35 +82,37 @@ const USE_CASES = [
   {
     title: "Startup Internships & Roles",
     sub: "Skip the 1,000-resume pile",
-    logos: ["./logos/linear.svg", "./logos/turso.svg", "./logos/ycombinator.svg"],
+    logos: ["./logos/ycombinator.svg", "./logos/github.svg", "./logos/gdocs.svg"],
   },
   {
     title: "First Open-Source PR",
     sub: "Pick issues nobody claimed",
-    logos: ["./logos/github.svg", "./logos/posthog.svg", "./logos/vercel.svg"],
+    logos: ["./logos/github.svg", "./logos/vscode.svg", "./logos/zed.svg"],
   },
   {
     title: "Freelance & Design Audits",
     sub: "Show value before the call",
-    logos: ["./logos/raycast.svg", "./logos/stripe.svg", "./logos/notion.svg"],
+    logos: ["./logos/gdocs.svg", "./logos/notion.svg", "./logos/gmail.svg"],
   },
   {
     title: "Hackathons & Campus Labs",
     sub: "Pitch sponsors with a real plan",
-    logos: ["./logos/cloudflare.svg", "./logos/claude.svg", "./logos/cursor.svg"],
+    logos: ["./logos/claude.svg", "./logos/gemini.svg", "./logos/windsurf.svg"],
   },
 ];
 
 interface LiveShowcaseTrackProps {
   selectedDomain: string;
-  onSelectDomain: (domain: string) => void;
+  selectedGoal: BuilderGoalId;
+  onSelectGoal: (goal: BuilderGoalId) => void;
   repoSlug: string;
   liveStudio: boolean;
 }
 
 export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
   selectedDomain,
-  onSelectDomain,
+  selectedGoal,
+  onSelectGoal,
   repoSlug,
   liveStudio,
 }) => {
@@ -128,13 +132,15 @@ export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
     [repoSlug]
   );
 
-  const cleanSelected = selectedDomain.trim().toLowerCase();
-  const activeExample = useMemo(() => {
-    const found = EXAMPLES.find(
-      (item) => cleanSelected.includes(item.domain) || item.domain.includes(cleanSelected)
-    );
-    return found || EXAMPLES[1];
-  }, [cleanSelected]);
+  const activeStory = useMemo(
+    () => GOAL_STORIES.find((g) => g.id === selectedGoal) || GOAL_STORIES[0],
+    [selectedGoal]
+  );
+
+  const customTargetLabel = useMemo(() => {
+    const trimmed = selectedDomain.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+    return trimmed || activeStory.defaultRepoTag;
+  }, [selectedDomain, activeStory]);
 
   useEffect(() => {
     const grid = gridRef.current;
@@ -167,6 +173,7 @@ export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
   }, [reducedMotion, freezeSeconds]);
 
   const currentCmd = commands[cmdMode];
+  const pdfDomain = selectedDomain.trim() || "kestrel.dev";
 
   return (
     <section
@@ -176,12 +183,12 @@ export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
       aria-label="How WarmKnock works with your favorite tools"
     >
       <div className="wk-container wk-showcase-shell">
-        {/* Plain-English Header + Interactive Startup Picker */}
+        {/* Plain-English Header + Universal Goal Picker */}
         <div className="wk-showcase-top">
           <div className="wk-showcase-heading-col">
             <span className="wk-eyebrow">
               <span className="wk-eyebrow-dot" />
-              How Ember Works For You
+              How Ember Works For Any Target
             </span>
 
             <h2 className="wk-showcase-title">
@@ -189,24 +196,24 @@ export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
             </h2>
 
             <p className="wk-showcase-sub">
-              No cold spam and no scary setup. Pick a company you like, and Ember connects the apps
-              you already use to send one thoughtful note with real proof.
+              Works with any startup domain or public GitHub repo. Pick what you are aiming for,
+              and Ember connects the apps you already use to send one thoughtful note with proof.
             </p>
           </div>
 
           <div className="wk-showcase-controls-col">
             <div className="wk-showcase-picker-label">
-              Click a company to preview the flow:
+              Pick your goal to preview the flow:
             </div>
-            <div className="wk-showcase-filter-pills" role="group" aria-label="Choose example company">
-              {EXAMPLES.map((item) => {
-                const isSelected = item.id === activeExample.id;
+            <div className="wk-showcase-filter-pills" role="group" aria-label="Choose builder goal">
+              {GOAL_STORIES.map((item) => {
+                const isSelected = item.id === activeStory.id;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     className={`wk-target-chip ${isSelected ? "is-active" : ""}`}
-                    onClick={() => onSelectDomain(item.domain)}
+                    onClick={() => onSelectGoal(item.id)}
                   >
                     <img
                       src={item.logo}
@@ -216,7 +223,7 @@ export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
                       loading="eager"
                       decoding="sync"
                     />
-                    <span>{item.companyName}</span>
+                    <span>{item.pillLabel}</span>
                   </button>
                 );
               })}
@@ -245,15 +252,15 @@ export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
 
               <div className="wk-sc-visual-stack">
                 <div className="wk-sc-icon-cluster" aria-label="Sources scanned">
-                  <span className="wk-app-squircle" title="GitHub Issues">
+                  <span className="wk-app-squircle" title="Public GitHub Repos">
                     <img src="./logos/github.svg" alt="GitHub" width={22} height={22} />
                   </span>
-                  <span className="wk-app-squircle" title="Y Combinator Launches">
+                  <span className="wk-app-squircle" title="Startup Launch Feeds">
                     <img src="./logos/ycombinator.svg" alt="Y Combinator" width={22} height={22} />
                   </span>
                   <span className="wk-sc-flow-arrow" aria-hidden="true">→</span>
-                  <span className="wk-app-squircle is-featured" title={activeExample.companyName}>
-                    <img src={activeExample.logo} alt={activeExample.companyName} width={22} height={22} />
+                  <span className="wk-app-squircle is-featured" title={activeStory.pillLabel}>
+                    <img src={activeStory.logo} alt={activeStory.pillLabel} width={22} height={22} />
                   </span>
                 </div>
 
@@ -261,23 +268,23 @@ export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
                   <div className="wk-sc-artifact-top">
                     <span className="wk-sc-open-dot" aria-hidden="true" />
                     <strong>
-                      {activeExample.companyName} · {activeExample.issueNumber}
+                      {customTargetLabel} · {activeStory.issueNumber}
                     </strong>
                     <span className="wk-mini-stamp">Nobody assigned</span>
                   </div>
                   <div className="wk-sc-artifact-body">
-                    &ldquo;{activeExample.plainProblem}&rdquo;
+                    &ldquo;{activeStory.plainProblem}&rdquo;
                   </div>
                 </div>
               </div>
             </div>
 
             <div className="wk-sc-copy">
-              <div className="wk-sc-step-kicker">Step 01 · Find an opening</div>
+              <div className="wk-sc-step-kicker">Step 01 · Any startup or repo</div>
               <h3 className="wk-sc-title">Spots a real problem nobody is fixing yet</h3>
               <p className="wk-sc-desc">
-                Instead of guessing from a careers page, Ember checks public GitHub issues and
-                startup launches to find something small and genuinely helpful you can point out.
+                Drop in any company domain or GitHub link. Ember checks their public issues and
+                launches to find something small and genuinely helpful you can point out.
               </p>
             </div>
           </article>
@@ -307,7 +314,7 @@ export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
                   </span>
                   {liveStudio ? (
                     <a
-                      href={`./api/pdf/${encodeURIComponent(activeExample.domain)}?theme=${activeExample.themeId}`}
+                      href={`./api/pdf/${encodeURIComponent(pdfDomain)}?theme=${activeStory.themeId}`}
                       target="_blank"
                       rel="noreferrer"
                       className="wk-sc-pdf-link"
@@ -323,19 +330,19 @@ export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
                   <li>
                     <span className="wk-sc-bullet is-coral" aria-hidden="true">!</span>
                     <span>
-                      <strong>Problem:</strong> {activeExample.plainProblem}
+                      <strong>Problem:</strong> {activeStory.plainProblem}
                     </span>
                   </li>
                   <li>
                     <span className="wk-sc-bullet is-slate" aria-hidden="true">★</span>
                     <span>
-                      <strong>My past work:</strong> {activeExample.yourPastProject}
+                      <strong>My past work:</strong> {activeStory.yourPastProject}
                     </span>
                   </li>
                   <li>
                     <span className="wk-sc-bullet is-amber" aria-hidden="true">✓</span>
                     <span>
-                      <strong>Fix idea:</strong> {activeExample.simpleIdea}
+                      <strong>Fix idea:</strong> {activeStory.simpleIdea}
                     </span>
                   </li>
                 </ul>
@@ -391,7 +398,7 @@ export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
 
                 <div className="wk-sc-gmail-card">
                   <div className="wk-sc-gmail-top">
-                    <span className="wk-sc-gmail-to">To: {activeExample.founderRole}</span>
+                    <span className="wk-sc-gmail-to">To: {activeStory.recipientLabel}</span>
                     <span className="wk-sc-draft-lock">
                       <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                         <rect x="3" y="7" width="10" height="7" rx="2" stroke="currentColor" strokeWidth="1.6" />
@@ -400,7 +407,7 @@ export const LiveShowcaseTrack: React.FC<LiveShowcaseTrackProps> = ({
                       Saved as Draft
                     </span>
                   </div>
-                  <div className="wk-sc-gmail-subj">{activeExample.emailSubject}</div>
+                  <div className="wk-sc-gmail-subj">{activeStory.emailSubject}</div>
                   <div className="wk-sc-gmail-tags">
                     <span>~75 words</span>
                     <span>·</span>

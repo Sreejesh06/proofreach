@@ -2,28 +2,31 @@ import React, { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { HeroSquircles } from "./HeroSquircles";
+import { BuilderGoalId } from "./LiveShowcaseTrack";
 import { MotionCopyButton } from "./MotionCopyButton";
 import { Magnetic, MouseDepthStage, SplitHeadline, SplitLine } from "../motion/primitives";
 import { useMotion } from "../motion/MotionContext";
 
 gsap.registerPlugin(ScrollTrigger);
 
-interface TargetPreset {
-  domain: string;
+interface GoalPreset {
+  id: BuilderGoalId;
   label: string;
   logo: string;
 }
 
-const TARGET_PRESETS: TargetPreset[] = [
-  { domain: "turso.tech", label: "turso.tech", logo: "./logos/turso.svg" },
-  { domain: "linear.app", label: "linear.app", logo: "./logos/linear.svg" },
-  { domain: "posthog.com", label: "posthog.com", logo: "./logos/posthog.svg" },
-  { domain: "raycast.com", label: "raycast.com", logo: "./logos/raycast.svg" },
+const GOAL_PRESETS: GoalPreset[] = [
+  { id: "roles", label: "Startup Roles", logo: "./logos/ycombinator.svg" },
+  { id: "oss", label: "Open-Source PRs", logo: "./logos/github.svg" },
+  { id: "freelance", label: "Freelance Audits", logo: "./logos/gdocs.svg" },
+  { id: "campus", label: "Campus & Grants", logo: "./logos/gmail.svg" },
 ];
 
 interface HeroSceneProps {
   selectedDomain: string;
   onSelectDomain: (domain: string) => void;
+  selectedGoal: BuilderGoalId;
+  onSelectGoal: (goal: BuilderGoalId) => void;
   onInspectBrief: () => void;
   repoSlug: string;
 }
@@ -31,6 +34,8 @@ interface HeroSceneProps {
 export const HeroScene: React.FC<HeroSceneProps> = ({
   selectedDomain,
   onSelectDomain,
+  selectedGoal,
+  onSelectGoal,
   onInspectBrief,
   repoSlug,
 }) => {
@@ -240,7 +245,7 @@ export const HeroScene: React.FC<HeroSceneProps> = ({
       </div>
 
       <MouseDepthStage className="wk-hero-stage">
-        <HeroSquircles onPickDomain={onSelectDomain} />
+        <HeroSquircles />
 
         <div className="wk-hero-center">
           <div ref={mascotWrapRef} className="wk-mascot-hero-badge" data-ember-bridge>
@@ -350,26 +355,27 @@ export const HeroScene: React.FC<HeroSceneProps> = ({
                   aria-label="Target startup domain"
                   value={selectedDomain}
                   onChange={(e) => onSelectDomain(e.target.value)}
-                  placeholder="turso.tech"
+                  placeholder="any-startup.com or github.com/org/repo"
                 />
                 <Magnetic strength={0.16}>
                   <button type="submit" className="wk-cta-3d">
-                    <span>Inspect brief</span>
+                    <span>See how it works</span>
                     <span aria-hidden="true">↓</span>
                   </button>
                 </Magnetic>
               </div>
             </form>
 
-            <div className="wk-target-chips" role="group" aria-label="Sample startup targets">
-              {TARGET_PRESETS.map((preset) => (
+            <div className="wk-target-chips" role="group" aria-label="Choose your outreach goal">
+              {GOAL_PRESETS.map((preset) => (
                 <button
-                  key={preset.domain}
+                  key={preset.id}
                   type="button"
-                  className={`wk-target-chip ${
-                    selectedDomain.trim().toLowerCase() === preset.domain ? "is-active" : ""
-                  }`}
-                  onClick={() => onSelectDomain(preset.domain)}
+                  className={`wk-target-chip ${selectedGoal === preset.id ? "is-active" : ""}`}
+                  onClick={() => {
+                    onSelectGoal(preset.id);
+                    onInspectBrief();
+                  }}
                 >
                   <img
                     src={preset.logo}
