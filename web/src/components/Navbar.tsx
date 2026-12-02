@@ -1,9 +1,12 @@
 import React from "react";
-import { useMotion } from "../motion/MotionContext";
+import { BookOpen } from "lucide-react";
 import { GitHubRepoActions } from "./GitHubRepoActions";
 
 interface NavbarProps {
   repoSlug: string;
+  activeView: "home" | "docs";
+  onNavigateHome: (sectionHref?: string) => void;
+  onNavigateDocs: () => void;
 }
 
 const SECTION_LINKS: { id: string; label: string; href: string }[] = [
@@ -14,8 +17,13 @@ const SECTION_LINKS: { id: string; label: string; href: string }[] = [
   { id: "faq", label: "FAQ", href: "#faq" },
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ repoSlug }) => {
-  const { scrollToTarget } = useMotion();
+export const Navbar: React.FC<NavbarProps> = ({
+  repoSlug,
+  activeView,
+  onNavigateHome,
+  onNavigateDocs,
+}) => {
+  const isDocs = activeView === "docs";
 
   return (
     <header className="wk-nav-wrap">
@@ -25,7 +33,7 @@ export const Navbar: React.FC<NavbarProps> = ({ repoSlug }) => {
           <button
             type="button"
             className="wk-brand"
-            onClick={() => scrollToTarget("#top")}
+            onClick={() => onNavigateHome()}
             aria-label="WarmKnock home"
           >
             <picture>
@@ -42,7 +50,7 @@ export const Navbar: React.FC<NavbarProps> = ({ repoSlug }) => {
             </picture>
             <span className="wk-brand-name">WarmKnock</span>
           </button>
-          <span className="wk-version-pill">v0.4.0 · MIT</span>
+          <span className="wk-version-pill">v0.5.0 · MIT</span>
         </div>
 
         <nav className="wk-nav-links" aria-label="Page sections">
@@ -51,7 +59,7 @@ export const Navbar: React.FC<NavbarProps> = ({ repoSlug }) => {
               key={item.id}
               type="button"
               className="wk-nav-link"
-              onClick={() => scrollToTarget(item.href)}
+              onClick={() => onNavigateHome(item.href)}
             >
               {item.label}
             </button>
@@ -59,14 +67,15 @@ export const Navbar: React.FC<NavbarProps> = ({ repoSlug }) => {
         </nav>
 
         <div className="wk-nav-actions">
-          <a
-            href={`https://github.com/${repoSlug}#readme`}
-            target="_blank"
-            rel="noreferrer"
-            className="wk-docs-link"
+          <button
+            type="button"
+            className={`wk-docs-btn ${isDocs ? "is-active" : ""}`}
+            aria-current={isDocs ? "page" : undefined}
+            onClick={() => onNavigateDocs()}
           >
-            Docs
-          </a>
+            <BookOpen size={14} aria-hidden="true" />
+            <span>Docs</span>
+          </button>
 
           <GitHubRepoActions repoSlug={repoSlug} variant="navbar" />
         </div>

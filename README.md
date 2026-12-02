@@ -21,6 +21,7 @@
 <p>
   <a href="#install"><strong>Install</strong></a> ·
   <a href="#first-five-minutes"><strong>First 5 min</strong></a> ·
+  <a href="https://github.com/Sreejesh06/warmknock/blob/main/docs/USER_GUIDE.md"><strong>User Guide</strong></a> ·
   <a href="#mcp-setup"><strong>MCP Setup</strong></a> ·
   <a href="#where-data-lives"><strong>Data Folder</strong></a> ·
   <a href="#safety-defaults"><strong>Safety</strong></a> ·
@@ -140,7 +141,7 @@ Preview your compiled Typst PDF, inspect live prose lint highlights, edit the su
 | `profile.json` | `warmknock init` | Verified resume + GitHub URL and metric allowlist (`0600` permissions on POSIX) |
 | `.env` | `warmknock init` | Optional `GEMINI_API_KEY` / `ANTHROPIC_API_KEY`, `--scraper` / `--search` keys, and pipeline settings (`0600` on POSIX) |
 | `outreach.db` | First `research`, `run`, `status`, or `studio` | Local SQLite database tracking contacted domains, stages, drafts, and deduplication |
-| `research/` | `research`, `run`, `target`, MCP | Compiled 1-page Typst briefs (`*.pdf`) and local company research Markdown (`*.md`) |
+| `research/` | `research`, `run`, `target`, MCP | Local company research Markdown (`*.md`) and compiled 1-page Typst briefs (`research/pdfs/*.pdf`) |
 | `fixes/` | `warmknock tiny-fix`, MCP | Unclaimed-issue and broken-docs briefs (`fixes/<slug>/PATCH_BRIEF.md`) |
 | `credentials.json` & `token.json` | User-supplied / OAuth login | Optional Google Cloud OAuth client secret and cached Gmail/Sheets token (`0600` on POSIX) |
 
@@ -346,6 +347,8 @@ warmknock sync-streak --dry-run
 | `--search` | `default` / `hn` *(HN + RSS, 0 keys)* · `tavily` · `serpapi` | Optional search adapter (`TAVILY_API_KEY` / `SERPAPI_API_KEY`) |
 | `--attach-pdf` | `false` *(default)* | Attaches compiled Typst PDF via `multipart/mixed` MIME in `GmailDraftClient` |
 | `--lowercase` | `false` *(default: sentence case)* | Opt-in lowercase email style (preserves case inside URLs) |
+
+For role-by-role walkthroughs with expected console outputs, `--mode` gate details, Typst PDF section layouts, `.env` settings, and exit codes, see [`docs/USER_GUIDE.md`](https://github.com/Sreejesh06/warmknock/blob/main/docs/USER_GUIDE.md).
 
 ---
 

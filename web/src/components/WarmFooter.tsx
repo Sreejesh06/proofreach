@@ -10,11 +10,15 @@ gsap.registerPlugin(ScrollTrigger);
 interface WarmFooterProps {
   repoSlug: string;
   authorName?: string;
+  onNavigateHome?: (sectionHref?: string) => void;
+  onNavigateDocs?: () => void;
 }
 
 export const WarmFooter: React.FC<WarmFooterProps> = ({
   repoSlug,
   authorName = "WarmKnock Contributors",
+  onNavigateHome,
+  onNavigateDocs,
 }) => {
   const footerRef = useRef<HTMLElement | null>(null);
   const wordmarkRef = useRef<HTMLDivElement | null>(null);
@@ -144,20 +148,46 @@ export const WarmFooter: React.FC<WarmFooterProps> = ({
           <div>
             <div className="wk-footer-col-label">Navigate</div>
             <div className="wk-footer-links">
-              <button type="button" onClick={() => scrollToTarget("#why")}>
+              <button
+                type="button"
+                onClick={() => (onNavigateHome ? onNavigateHome("#why") : scrollToTarget("#why"))}
+              >
                 Why Outreach Gets Ignored
               </button>
-              <button type="button" onClick={() => scrollToTarget("#showcase")}>
+              <button
+                type="button"
+                onClick={() =>
+                  onNavigateHome ? onNavigateHome("#showcase") : scrollToTarget("#showcase")
+                }
+              >
                 1-Page Briefs &amp; Playbooks
               </button>
-              <button type="button" onClick={() => scrollToTarget("#architecture")}>
+              <button
+                type="button"
+                onClick={() =>
+                  onNavigateHome
+                    ? onNavigateHome("#architecture")
+                    : scrollToTarget("#architecture")
+                }
+              >
                 Local-First Architecture
               </button>
-              <button type="button" onClick={() => scrollToTarget("#anatomy")}>
+              <button
+                type="button"
+                onClick={() =>
+                  onNavigateHome ? onNavigateHome("#anatomy") : scrollToTarget("#anatomy")
+                }
+              >
                 76-Word Email Anatomy
               </button>
-              <button type="button" onClick={() => scrollToTarget("#faq")}>
+              <button
+                type="button"
+                onClick={() => (onNavigateHome ? onNavigateHome("#faq") : scrollToTarget("#faq"))}
+              >
                 Guardrails &amp; FAQ
+              </button>
+              <button type="button" onClick={() => onNavigateDocs?.()}>
+                Documentation &amp; CLI Manual →
               </button>
             </div>
           </div>
@@ -168,8 +198,12 @@ export const WarmFooter: React.FC<WarmFooterProps> = ({
               <a href={`https://github.com/${repoSlug}`} target="_blank" rel="noreferrer">
                 GitHub Repository ↗
               </a>
-              <a href={`https://github.com/${repoSlug}#readme`} target="_blank" rel="noreferrer">
-                Quickstart &amp; Documentation ↗
+              <a
+                href={`https://github.com/${repoSlug}/blob/main/docs/USER_GUIDE.md`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                GitHub User Guide (MD) ↗
               </a>
               <span className="wk-footer-mono-line">npx skills add {repoSlug}</span>
               <span className="wk-footer-mono-line">uvx --from warmknock warmknock-mcp</span>

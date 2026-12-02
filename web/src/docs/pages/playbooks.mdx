@@ -1,0 +1,160 @@
+This guide explains how to select and run WarmKnock's four `--mode` outreach playbooks so the tone, PDF structure, word count, and closing ask match the person you are writing to.
+
+<LauncherSelect />
+
+## Compare outreach modes
+
+Pass `--mode` to `warmknock research`, `warmknock target`, `warmknock run`, or the `generate_teardown_pdf` and `draft_outreach_email` MCP tools:
+
+| Mode (`--mode`) | Intended scenario | Default PDF theme | Email length | Required closing ask & gates |
+| :--- | :--- | :--- | :--- | :--- |
+| `internship` *(default)* | Engineering roles, new-grad positions, and internships at `<25`-person startups | Deterministic `auto` across all 4 themes | `30–110` words (targets `70–95`w) | Mentions a role, team, internship, or scoped trial |
+| `freelance-audit` | Independent engineers proposing fixed-scope audits, weekend prototypes, or 1-week pilots | `arch_matrix` | `30–115` words | Names a concrete scope, pilot, audit, prototype, or milestone |
+| `oss-first-pr` | Contributors sharing reproduction notes with upstream open-source maintainers | `academic_systems` | `30–135` words | **Requires `--pr-url`** (exits `2` if missing) and appends tool disclosure |
+| `hackathon-sponsor` | Student organizers pitching API prize tracks, workshops, or builder credits to DevRel teams | `arch_matrix` | `30–115` words | Mentions hackathon, track, workshop, SDK, or builders |
+
+## Pitch startup engineering and internship roles
+
+Use `--mode internship` (the default) when reaching out to founders, CTOs, or founding engineers at seed and Series A companies.
+
+To generate a role-focused brief and plain-text draft, run:
+
+<TerminalBlock
+  title="Research a startup for an engineering or internship role"
+  subcommand='research https://kestrel.dev --mode internship --note "reproduced #142 retry race on Python 3.12"'
+  output={[
+    { badge: "RESEARCH", tone: "ok", text: "Kestrel (kestrel.dev)  archetype=changelog_hook" },
+    { badge: "PDF     ", tone: "ok", text: "~/.warmknock/research/pdfs/kestrel-architecture-aarav.pdf (compiled in 78ms)" },
+    { badge: "TIMING  ", tone: "info", text: "Best send window: Tue 8:45 AM PDT / Tue 9:15 PM IST" },
+    { badge: "GMAIL ↗ ", tone: "info", text: "https://mail.google.com/mail/?view=cm&fs=1&to=alex%40kestrel.dev..." },
+  ]}
+  artifact="~/.warmknock/research/pdfs/kestrel-architecture-aarav.pdf"
+  meta="30-day contribution plan PDF"
+/>
+
+The resulting PDF subtitles itself `30-Day <Track> Contribution Plan` and maps the startup's open issues to Week 1–2 and Week 3–4 deliverables backed by your verified GitHub repositories.
+
+## Propose a fixed-scope technical audit
+
+Independent consultants get higher reply rates when pitching a bounded, fixed-deliverable pilot anchored in an observable SDK bug, latency bottleneck, or documentation gap rather than open-ended hourly work.
+
+1. Scan the prospect's public surface first with `warmknock tiny-fix COMPANY_URL` to locate an unclaimed issue or broken `/docs` flow.
+2. Run `target` (or `research`) with `--mode freelance-audit` and pass your technical observation in `--note`:
+
+<TerminalBlock
+  title="Stage a fixed-scope audit proposal"
+  why="Renders the arch_matrix layout mapping each open gap to your proposed pilot milestone and proof repository."
+  subcommand='target https://kestrel.dev --mode freelance-audit --compose-only --note "reproduced webhook DLQ storm (#142) when Retry-After header is absent"'
+  output={[
+    { badge: "DRAFTED ", tone: "ok", text: "kestrel.dev -> alex@kestrel.dev  mailto: high" },
+    { badge: "PDF     ", tone: "ok", text: "kestrel.dev -> ~/.warmknock/research/pdfs/kestrel-architecture-kiran.pdf (arch_matrix)" },
+    { badge: "RESEARCH", tone: "muted", text: "kestrel.dev -> ~/.warmknock/research/kestrel.dev.md" },
+    { badge: "TIMING  ", tone: "info", text: "Best send window: Tue 8:45 AM PDT / Tue 9:15 PM IST" },
+    { badge: "Gmail ↗ ", tone: "info", text: "https://mail.google.com/mail/?view=cm&fs=1&to=alex%40kestrel.dev..." },
+  ]}
+  artifact="~/.warmknock/research/pdfs/kestrel-architecture-kiran.pdf"
+  meta="arch_matrix · <=115 words"
+/>
+
+Example plain-text email staged in `freelance-audit` mode:
+
+```text
+Subject: kestrel webhook dlq backoff (#142)
+
+Hi Alex,
+
+Reproduced issue 142 locally: when a downstream endpoint returns 429 without
+Retry-After, concurrent Kestrel workers retry on identical timestamps and flood
+the dead-letter queue.
+
+Shipped pg-lease-queue in Go for high-volume webhook fanout (14k deliveries/sec
+with jittered lease fencing). Sketched a 1-page audit scoping a 1-week pilot to
+add bounded token-bucket retries and chaos tests.
+
+Want me to send the 1-page scope PDF, or hop on a 15-min call Thursday?
+
+Kiran
+```
+
+## Share context on an upstream pull request
+
+Open-source maintainers spend hours triaging low-effort bug reports and unverified patches. `--mode oss-first-pr` is strictly for sending concise architectural or benchmark context *after* you have already written, tested, and opened a real pull request on GitHub.
+
+WarmKnock enforces two technical safeguards in `oss-first-pr` mode:
+
+1. **Mandatory pull request URL check:** You must pass `--pr-url https://github.com/OWNER/REPO/pull/NUMBER`. Omitting `--pr-url` or passing an `/issues/` URL aborts before any network or model call with exit code `2`:
+
+   <TerminalBlock
+     step="GATE"
+     title="Omitting --pr-url in oss-first-pr mode exits with code 2"
+     subcommand="research https://kestrel.dev --mode oss-first-pr"
+     output={[
+       { badge: "EXIT 2", tone: "warn", text: "Mode 'oss-first-pr' requires a real GitHub pull request URL via" },
+       { badge: "GATE  ", tone: "warn", text: "`--pr-url https://github.com/<org>/<repo>/pull/<N>`." },
+     ]}
+     meta="Exit code 2 · zero network requests made"
+   />
+
+2. **Automatic tool-usage disclosure:** Valid runs render the `academic_systems` layout (`Open-Source First-PR Reproduction & Design Note`) and append a transparent one-line disclosure footer to both the PDF and the plain-text email:
+
+   <TerminalBlock
+     step="OK"
+     title="Generate a maintainer design note linked to an open PR"
+     subcommand='research https://kestrel.dev --mode oss-first-pr --pr-url https://github.com/kestrel-hq/kestrel/pull/148 --note "added jittered Retry-After fallback + 4 unit tests"'
+     output={[
+       { badge: "PDF    ", tone: "ok", text: "~/.warmknock/research/pdfs/kestrel-architecture-aarav.pdf (academic_systems, 81ms)" },
+       { badge: "GMAIL ↗", tone: "info", text: "https://mail.google.com/mail/?view=cm&fs=1&..." },
+     ]}
+     artifact="~/.warmknock/research/pdfs/kestrel-architecture-aarav.pdf"
+     meta="academic_systems · PR #148 linked"
+   />
+
+Example plain-text email with automatic disclosure footer:
+
+```text
+Subject: Context on PR #148 (429 retry jitter)
+
+Hi Alex,
+
+Opened PR 148 to fix the 429 retry stampede in issue 142 when upstream omits
+Retry-After. Added equal-jitter exponential backoff and 4 deterministic clock
+tests in tests/test_retry.py.
+
+Put together a 1-page reproduction note comparing full-jitter vs equal-jitter
+tail latency if helpful during review. Happy to adjust the lease bounds based on
+maintainer feedback.
+
+Aarav
+
+Note: Used WarmKnock to organize repo signals while preparing PR 148; patch and
+tests verified locally by hand.
+```
+
+## Pitch a hackathon prize track or workshop
+
+Student engineering organizations reaching out to Developer Relations leads or technical founders for API credits, workshops, or sponsored prize tracks can run `--mode hackathon-sponsor`:
+
+```bash
+uvx warmknock research https://kestrel.dev \
+  --mode hackathon-sponsor \
+  --note "420 systems and AI builders registered for February 36-hour campus hackathon"
+```
+
+This mode defaults to the `arch_matrix` PDF template (`Developer Adoption & Hackathon Prize-Track Brief`) and structures the brief around concrete builder project ideas that showcase the company's SDK or API.
+
+## Next steps
+
+<NextSteps
+  items={[
+    {
+      slug: "call-prep-and-crm",
+      title: "Prepare for calls and track replies",
+      description: "Build a 15-minute call battlecard with recent repo commits when a founder replies.",
+    },
+    {
+      slug: "typst-briefs",
+      title: "1-page Typst briefs",
+      description: "Compare the four PDF layouts and see what goes into each section.",
+    },
+  ]}
+/>

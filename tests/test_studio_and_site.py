@@ -194,6 +194,10 @@ def test_warm_palette_scroll_choreography_and_zero_crud_tabs(tmp_path: Path):
 
     for bundle_root in (SITE_DIR, ROOT / "docs" / "site", tmp_path / "site"):
         html_doc = (bundle_root / "index.html").read_text(encoding="utf-8")
+        assert (bundle_root / "docs.html").is_file()
+        docs_html_doc = (bundle_root / "docs.html").read_text(encoding="utf-8")
+        assert DISALLOWED_HARSH_BLACK_RE.findall(docs_html_doc) == []
+        assert DISALLOWED_GREEN_RE.findall(docs_html_doc) == []
         assert DISALLOWED_HARSH_BLACK_RE.findall(html_doc) == []
         assert DISALLOWED_GREEN_RE.findall(html_doc) == []
         assert "#FAF6F0" in html_doc
@@ -295,6 +299,15 @@ def test_studio_routes_assets_traversal_csp_csrf_pdf_and_lint(tmp_path: Path):
                 assert boot_json["liveStudio"] is True
                 assert boot_json["csrfToken"] == server.csrf_token
                 assert boot_json["companies"][0]["domain"] == "kestrel.dev"
+
+            # Standalone documentation portal routes
+            for docs_route in ("/docs", "/docs.html"):
+                rd = client.get(f"{base_url}{docs_route}")
+                assert rd.status_code == 200
+                soup_d = BeautifulSoup(rd.text, "html.parser")
+                boot_d_inline = (soup_d.find_all("script")[0].string or "")
+                boot_d_json = json.loads(boot_d_inline[len("window.__WARMKNOCK_BOOT__ = ") : -1])
+                assert boot_d_json["initialView"] == "docs"
 
             # Removed mock CRUD routes cleanly return 404
             for removed_route in ("/triage", "/pipeline", "/lint"):

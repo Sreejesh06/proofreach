@@ -1,0 +1,57 @@
+WarmKnock is an open-source CLI and Model Context Protocol (`warmknock-mcp`) server that helps software engineers, students, open-source contributors, and independent consultants write evidence-backed technical outreach to small engineering teams. Given your resume or GitHub profile and a target company URL, WarmKnock inspects public engineering signals, compiles a 1-page vector PDF brief offline, checks your draft against 19 prose lint rules, and stages an unsent plain-text email for you to review in Gmail.
+
+## Choose your workflow
+
+Select the guide that matches how you plan to run WarmKnock:
+
+<RoleCards />
+
+## How WarmKnock works
+
+Every run follows a four-stage local pipeline on your machine:
+
+1. **Profile verification (`warmknock init`):** Extracts text and link annotations from your PDF resume, cross-checks your public GitHub repositories and merged external pull requests, and saves a provenance-checked `~/.warmknock/profile.json`. Any URL or metric absent from your resume and GitHub history is excluded so generated drafts cannot invent projects.
+2. **Public signal collection (`warmknock tiny-fix` and `warmknock research`):** Reads public product pages, `/docs`, changelogs, Hacker News threads, and GitHub repositories. Issue scans check cross-referenced pull requests so you can focus on open bugs with zero competing PRs.
+3. **1-page Typst brief compilation:** Renders a single-page US Letter vector PDF in roughly 80 milliseconds through the embedded `typst` binary wheel, mapping the company's open engineering gaps to your verified repositories.
+4. **Prose lint and draft staging:** Validates word count, tone, and plain-text formatting across 19 prose rules, then prints a 1-click Gmail Web Compose link or saves an unsent draft to your Gmail Drafts folder.
+
+## Safety guarantees
+
+WarmKnock is designed around strict local-first boundaries so an automated tool never speaks on your behalf without review:
+
+- **Draft-only email lock:** The Gmail client has zero `messages.send` or `drafts.send` calls. Nothing leaves your email account until you read the draft and click Send yourself in Gmail.
+- **No automated GitHub noise:** Issue scans write a local checklist (`~/.warmknock/fixes/DOMAIN/PATCH_BRIEF.md`) on your disk. WarmKnock never opens pull requests, files issues, or posts comments on GitHub.
+- **Local SQLite storage:** Contacted domains, research dossiers, pipeline stages, and run logs live in `~/.warmknock/outreach.db` on your machine, with zero cloud telemetry.
+- **Offline PDF compilation:** PDF generation runs locally without Node.js, headless browsers, or external rendering APIs.
+
+## Credential requirements by workflow
+
+Most commands run without Google Cloud OAuth, and coding-agent workflows require zero external API keys. The following table summarizes what each workflow requires:
+
+| Workflow | LLM API key (`GEMINI_API_KEY` or `ANTHROPIC_API_KEY`) | Google Cloud OAuth (`credentials.json`) |
+| :--- | :--- | :--- |
+| `init`, `tiny-fix`, `lint`, `studio`, `status`, `mark`, `export` | None | None |
+| `warmknock-mcp` in Claude Code, Cursor, VS Code, or Antigravity | None (your coding agent performs synthesis) | None (returns 1-click Gmail Web Compose URLs) |
+| `research`, `target --compose-only`, `run --compose-only`, `prep` | Required in `~/.warmknock/.env` (free Gemini tier supported) | None (prints 1-click Gmail Web Compose URLs) |
+| `target` (default), `run` (default), `track`, `followups`, `sync-sheet` | Required for drafting commands | Required in `~/.warmknock/credentials.json` |
+
+<Callout variant="info" title="When to use research vs. target">
+  Run <code>warmknock research COMPANY_URL</code> when you want to inspect one company, compile a 1-page PDF brief, save the dossier for <code>warmknock studio</code>, and open a 1-click Gmail Web Compose link without configuring Google Cloud OAuth. Run <code>warmknock target COMPANY_URL</code> (with <code>--compose-only</code> or <code>credentials.json</code>) when you want to mark the company as <code>drafted</code> in your outbound pipeline immediately.
+</Callout>
+
+## Next steps
+
+<NextSteps
+  items={[
+    {
+      slug: "installation",
+      title: "Install WarmKnock",
+      description: "Set up WarmKnock on macOS, Linux, or Windows with uv, npx, or pipx.",
+    },
+    {
+      slug: "quickstart",
+      title: "5-minute quickstart",
+      description: "Create your verified profile and generate your first 1-page brief and Gmail draft.",
+    },
+  ]}
+/>

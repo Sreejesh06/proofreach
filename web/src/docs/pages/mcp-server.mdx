@@ -1,0 +1,120 @@
+This guide shows you how to connect `warmknock-mcp` to Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, or Antigravity so your coding agent can discover startups, inspect repositories, compile Typst PDFs, and stage lint-checked Gmail compose links with zero external LLM API keys.
+
+<LauncherSelect />
+
+## How zero-key MCP mode works
+
+In standalone CLI commands (`warmknock research`), WarmKnock calls Gemini or Anthropic directly to synthesize research dossiers and email drafts. When you run `warmknock-mcp` inside an AI editor, **your editor's active model performs all reasoning**, while `warmknock-mcp` executes deterministic local tools over `stdio`:
+
+- SSRF-guarded HTTP scraping and GitHub REST issue inspection
+- Unclaimed `0`-PR starter issue and broken `/docs` link detection
+- Offline ~80ms Typst PDF compilation into `~/.warmknock/research/pdfs/`
+- 19-rule prose lint validation with structured line-by-line rewrite hints
+- Local SQLite deduplication and pipeline tracking (`~/.warmknock/outreach.db`)
+
+All diagnostic logging in `warmknock-mcp` writes strictly to `stderr` so `stdout` carries clean JSON-RPC 2.0 frames.
+
+## Before you begin
+
+1. Ensure `uvx` (or `warmknock-mcp` via `uv tool install warmknock`) is available on your machine. See [Installation](?page=installation).
+2. Initialize `~/.warmknock/profile.json` once so the MCP server can ground drafts in your verified repositories:
+
+   ```bash
+   uvx warmknock init --resume cv.pdf --github GITHUB_USERNAME
+   ```
+
+   Replace `GITHUB_USERNAME` with your GitHub handle. No `GEMINI_API_KEY` or `credentials.json` is needed.
+
+## Step 1: Install the agent skill
+
+Install the `warmknock` skill into your workspace so your coding agent follows the exact verification order (scanning issues, asking for your 1-line testing observation, compiling the PDF, and passing prose lint before staging):
+
+<TerminalBlock
+  step="01"
+  title="Add the WarmKnock workflow skill"
+  rawCommand="npx skills add __REPO__"
+  output={[
+    { badge: "SKILL", tone: "ok", text: "Installed warmknock skill -> .agents/skills/warmknock/SKILL.md" },
+  ]}
+  artifact=".agents/skills/warmknock/SKILL.md"
+  meta="Compatible with Claude Code, Cursor, Codex, and Antigravity"
+/>
+
+## Step 2: Configure your MCP client
+
+Select your editor to copy the exact JSON configuration for your active CLI launcher:
+
+<McpConfigTabs />
+
+If you use **Claude Code** from the terminal, you can also register the server in one command:
+
+```bash
+claude mcp add warmknock -- uvx --from warmknock warmknock-mcp
+```
+
+To isolate data into a custom folder (for example, per client or semester), pass `WARMKNOCK_HOME` inside an `"env"` block in your MCP configuration:
+
+```json
+{
+  "mcpServers": {
+    "warmknock": {
+      "command": "uvx",
+      "args": ["--from", "warmknock", "warmknock-mcp"],
+      "env": {
+        "WARMKNOCK_HOME": "~/outreach/fall-search"
+      }
+    }
+  }
+}
+```
+
+<Callout variant="tip" title="macOS GUI PATH resolution for Claude Desktop">
+  Desktop GUI apps on macOS do not read <code>PATH</code> additions from <code>~/.zshrc</code>. If Claude Desktop reports <code>spawn uvx ENOENT</code>, run <code>which uvx</code> in Terminal (typically <code>$HOME/.local/bin/uvx</code> or <code>/opt/homebrew/bin/uvx</code>) and set <code>"command"</code> to that absolute path.
+</Callout>
+
+## Step 3: Run an outreach workflow from chat
+
+Open a new chat session in your editor and prompt the agent with a concrete target or discovery filter:
+
+```text
+Use warmknock to find 3 developer-tools startups from YC under 20 engineers,
+scan kestrel.dev for unclaimed 0-PR GitHub issues, pause to ask me for a 1-line
+observation after I inspect the issue, compile a stripe_rfc PDF brief, and stage
+a lint-clean Gmail compose link.
+```
+
+When your agent calls `draft_outreach_email`, `warmknock-mcp` runs both playbook constraints and all 19 prose lint rules automatically:
+
+- **If the draft passes:** `draft_outreach_email` records the draft in `outreach.db` and returns `"status": "staged"` alongside `gmail_compose_url` and `send_window`.
+- **If the draft contains filler cliches, markdown characters, or exceeds the word cap:** `draft_outreach_email` refuses to stage it and returns `"status": "rejected"` with `lint_issues` and a concrete `fix_hint` so the agent rewrites the email cleanly before showing you the final link.
+
+## MCP tool reference
+
+`warmknock-mcp` exposes seven tools over `stdio`:
+
+| Tool name | Parameters and defaults | Return payload |
+| :--- | :--- | :--- |
+| `discover_startups` | `source="yc"` (`yc`, `launchhn`, `hn`, `producthunt`, `all`), `regions=""`, `max_team_size=25`, `limit=5` | List of uncontacted `<25`-person leads deduplicated against `outreach.db`. |
+| `inspect_company_signals` | `url`, `scraper=""` (`http`, `firecrawl`, `jina`), `search=""` (`default`, `hn`, `tavily`, `serpapi`) | Sanitized page excerpts, linked GitHub repos and open issues, HN threads, open roles, verified contact email, send window, and your `profile.json` proof anchors. |
+| `find_tiny_fixes` | `url_or_repo`, `write_patch_brief=False` | Ranked `0`-PR open GitHub issues, broken `/docs` `404` links, stale package version pins, and optional `PATCH_BRIEF.md` file path. |
+| `generate_teardown_pdf` | `domain`, `company_name`, `dossier` (`CompanyResearch` object), `theme="auto"`, `mode="internship"`, `founder_name=""`, `company_url=""`, `pr_url=""`, `human_note=""` | Compiles `<research_dir>/pdfs/<domain>-teardown.pdf` offline in ~80ms, writes `<domain>.md`, and stores the dossier in SQLite. |
+| `lint_draft` | `text`, `context="auto"` (`auto`, `short`, `document`) | Structured 19-rule lint report (`clean`, `issue_count`, `issues`, `report`). |
+| `draft_outreach_email` | `domain`, `to_email`, `subject`, `body`, `company_name=""`, `founder_name=""`, `mode="internship"`, `pr_url=""`, `human_note=""`, `pdf_path=""` | Validates daily cap, playbook rules, and prose lint; returns `status: "staged"` + `gmail_compose_url` or `status: "rejected"` + `fix_hint`. |
+| `sync_crm` | `action="status"` (`status`, `mark_stage`, `due_followups`, `export_csv`), `domain=""`, `stage=""`, `csv_path=""` | Reads pipeline counts, updates a company's stage, lists overdue follow-ups (`FOLLOW_UP_AFTER_DAYS`), or writes a formula-escaped CSV inside `$WARMKNOCK_HOME` (defaults to `tracker_export.csv`). |
+
+## Next steps
+
+<NextSteps
+  items={[
+    {
+      slug: "playbooks",
+      title: "Outreach playbooks",
+      description: "See exact guidelines and sample emails for internships, technical audits, OSS PRs, and hackathons.",
+    },
+    {
+      slug: "prose-linter-and-safety",
+      title: "Prose linter and safety guardrails",
+      description: "Inspect all 19 prose lint patterns with before-and-after examples.",
+    },
+  ]}
+/>

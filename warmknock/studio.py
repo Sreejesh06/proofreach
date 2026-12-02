@@ -83,7 +83,7 @@ KNOWN_DOMAIN_LOGOS: dict[str, str] = {
     "cursor.com": "./logos/cursor.svg",
 }
 
-ALLOWED_VIEWS = ("overview",)
+ALLOWED_VIEWS = ("overview", "docs")
 ALLOWED_PIPELINE_STAGES = ("drafted", *STAGES)
 
 
@@ -236,6 +236,15 @@ def export_showcase_site(output_dir: Path) -> Path:
         author_name=author_name,
     )
     index_path.write_text(stamped_html, encoding="utf-8")
+
+    docs_html_path = dest_dir / "docs.html"
+    if docs_html_path.is_file():
+        stamped_docs = _stamp_html_repo_meta(
+            docs_html_path.read_text(encoding="utf-8"),
+            repo_slug=repo_slug,
+            author_name=author_name,
+        )
+        docs_html_path.write_text(stamped_docs, encoding="utf-8")
     return index_path
 
 
@@ -565,12 +574,21 @@ class _StudioHandler(BaseHTTPRequestHandler):
 
         route_views = {
             "/": "overview",
+            "/index.html": "overview",
             "/overview": "overview",
+            "/docs": "docs",
+            "/docs.html": "docs",
         }
-        if path in route_views:
-            requested_view = (qs.get("view") or [route_views[path]])[0].strip().lower()
+        is_docs_subpath = (
+            path.startswith("/docs/")
+            and len(path) > len("/docs/")
+            and bool(re.fullmatch(r"/docs/[a-z0-9-]+/?", path.lower()))
+        )
+        if path in route_views or is_docs_subpath:
+            default_view = "docs" if is_docs_subpath else route_views[path]
+            requested_view = (qs.get("view") or [default_view])[0].strip().lower()
             if requested_view not in ALLOWED_VIEWS:
-                requested_view = route_views[path]
+                requested_view = default_view
             prof = _load_optional_profile()
             companies = _collect_studio_companies(self.server.db, self.server.settings, prof)
             since_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat(timespec="seconds")
