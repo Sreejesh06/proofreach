@@ -13,16 +13,25 @@
     "cf:deploy": "wrangler pages deploy \"$PWD/../docs/site\" --project-name warmknock --branch main --commit-dirty=true --cwd /tmp"
   },
   "dependencies": {
+    "@mdx-js/react": "^3.1.1",
+    "cmdk": "^1.1.1",
     "gsap": "^3.12.7",
     "lenis": "^1.2.3",
+    "lucide-react": "^1.85.0",
+    "minisearch": "^7.2.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-github-btn": "^1.4.0"
   },
   "devDependencies": {
+    "@mdx-js/rollup": "^3.1.1",
+    "@shikijs/rehype": "^4.6.0",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
+    "rehype-slug": "^6.0.0",
+    "remark-gfm": "^4.0.1",
+    "shiki": "^4.6.0",
     "typescript": "~5.7.2",
     "vite": "^6.2.0",
     "wrangler": "^4.169.1"

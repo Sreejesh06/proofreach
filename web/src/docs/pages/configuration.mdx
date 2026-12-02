@@ -1,0 +1,94 @@
+This page documents how WarmKnock resolves its local data directory, every environment variable supported in `.env`, and step-by-step fixes for common setup errors.
+
+<LauncherSelect />
+
+## Data directory precedence
+
+WarmKnock never writes user data inside the installed Python wheel or npm package. On every invocation, the active data folder resolves in the following order:
+
+1. **`$WARMKNOCK_HOME`** when set in your environment (`export WARMKNOCK_HOME=~/work/client-audit`).
+2. **Current working directory (`./`)** when a regular file named `./profile.json` already exists there.
+3. **`~/.warmknock/`** (`%USERPROFILE%\.warmknock\` on Windows), created automatically with `0700` directory permissions on POSIX systems.
+
+### Files inside the data directory
+
+| Path | Permissions | Purpose |
+| :--- | :--- | :--- |
+| `profile.json` | `0600` | Provenance-verified candidate profile and allowlisted GitHub repositories. |
+| `.env` | `0600` | Local API keys and runtime configuration overrides. |
+| `outreach.db` | Local file | SQLite WAL database storing companies, dossiers, stages, and run metrics. |
+| `research/pdfs/` | Directory | Compiled 1-page Typst PDF briefs (`*.pdf`) alongside `research/DOMAIN.md` dossiers. |
+| `fixes/SLUG/` | Directory | Unclaimed-issue reproduction checklists (`PATCH_BRIEF.md`) from `tiny-fix`. |
+| `credentials.json` | `0600` | Optional Google Cloud Desktop OAuth client secret JSON. |
+| `token.json` | `0600` | Optional cached OAuth token written after interactive Google consent. |
+
+## Environment variables
+
+Shell environment variables take precedence over values in `<data_dir>/.env`:
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `WARMKNOCK_HOME` | `~/.warmknock` | Overrides the active data directory for both CLI and `warmknock-mcp`. |
+| `LLM_PROVIDER` | `gemini` | LLM backend for standalone CLI drafting (`gemini` or `anthropic`). |
+| `GEMINI_API_KEY` | `""` | Google Gemini API key (`aistudio.google.com/apikey`). |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model identifier used for research extraction and drafting. |
+| `ANTHROPIC_API_KEY` | `""` | Anthropic API key when `LLM_PROVIDER=anthropic`. |
+| `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Claude model identifier when `LLM_PROVIDER=anthropic`. |
+| `GITHUB_TOKEN` | `""` | Optional GitHub PAT (or `GH_TOKEN`) raising REST quota from 60 to 5,000 req/hr. |
+| `SCRAPER_PROVIDER` | `http` | Default page scraper (`http`, `firecrawl`, or `jina`; pair with `FIRECRAWL_API_KEY` or `JINA_API_KEY`). |
+| `SEARCH_PROVIDER` | `default` | Default signal search (`default`, `hn`, `tavily`, or `serpapi`; pair with `TAVILY_API_KEY` or `SERPAPI_API_KEY`). |
+| `MAX_DRAFTS_PER_DAY` | `10` | Hard rolling 24-hour cap on staged drafts across CLI and MCP. |
+| `YC_MAX_TEAM_SIZE` | `25` | Maximum team size when discovering Y Combinator startups. |
+| `MAX_EMPLOYEES` | `100` | Headcount ceiling applied during company enrichment (override per run with `--include-large`). |
+| `PREFER_REGIONS` | `""` | Comma-separated priority regions for discovery and send windows (for example, `India,Remote`). |
+| `FOLLOW_UP_AFTER_DAYS` | `7` | Days without a reply before `warmknock followups` drafts one follow-up. |
+| `GSHEET_TRACKER_ID` | `""` | Default spreadsheet ID for `warmknock sync-sheet`. |
+| `STREAK_API_KEY` | `""` | Optional Streak REST API v1 key for `warmknock sync-streak`. |
+| `HEADLESS` | `0` | Set to `1` on SSH or CI hosts to fail fast instead of launching a browser for OAuth. |
+
+## Troubleshooting
+
+### `credentials.json not found` when running `target` or `run`
+
+- **Cause:** By default, `target` and `run` attempt to save drafts directly into your Gmail Drafts folder through the Gmail API, which expects a Google Cloud Desktop OAuth file at `~/.warmknock/credentials.json`.
+- **Resolution:** Pass `--compose-only` (or use `warmknock research COMPANY_URL`) to stage locally and generate 1-click Gmail Web Compose links with zero OAuth configuration:
+
+<TerminalBlock
+  step="FIX"
+  title="Run target without Google Cloud OAuth"
+  subcommand="target https://kestrel.dev --compose-only"
+  output={[
+    { badge: "DRAFTED", tone: "ok", text: "kestrel.dev -> alex@kestrel.dev  mailto: high" },
+    { badge: "Gmail ↗", tone: "info", text: "https://mail.google.com/mail/?view=cm&fs=1&to=alex%40kestrel.dev..." },
+  ]}
+  meta="Zero credentials.json required"
+/>
+
+### `[FAIL] LLM API key` in `warmknock doctor`
+
+- **Cause:** `warmknock init` creates `~/.warmknock/.env` with an empty `GEMINI_API_KEY=` placeholder.
+- **Resolution:** Add your API key to `~/.warmknock/.env` and re-run `warmknock doctor` (or use `warmknock-mcp` inside a coding agent, which requires no external LLM key):
+
+```bash
+echo 'GEMINI_API_KEY=API_KEY' >> ~/.warmknock/.env
+uvx warmknock doctor
+```
+
+### GitHub `403 rate limit exceeded` during `init` or `tiny-fix`
+
+- **Cause:** Unauthenticated GitHub REST calls share an IP quota of 60 requests per hour, which fills up quickly on campus Wi-Fi or shared VPNs.
+- **Resolution:** Supply a token from the GitHub CLI (`gh auth token`) or set `GITHUB_TOKEN` in `~/.warmknock/.env` to raise your quota to 5,000 requests per hour:
+
+```bash
+GITHUB_TOKEN="$(gh auth token)" uvx warmknock tiny-fix https://kestrel.dev
+```
+
+### `command not found: warmknock` after installation
+
+- **Cause:** `~/.local/bin` is not yet registered on your shell `PATH`.
+- **Resolution:** Run `uv tool update-shell` (or `pipx ensurepath`) and open a new terminal session.
+
+### `spawn uvx ENOENT` in Claude Desktop on macOS
+
+- **Cause:** macOS GUI apps launch outside your interactive shell and do not inherit `~/.zshrc` `PATH` entries.
+- **Resolution:** Run `which uvx` in Terminal to find the absolute binary path (commonly `$HOME/.local/bin/uvx` or `/opt/homebrew/bin/uvx`) and set `"command"` to that full path in `claude_desktop_config.json`.

@@ -1,0 +1,167 @@
+This tutorial walks you through a complete first session from the terminal: creating a provenance-verified profile, scanning a startup's GitHub repositories for unclaimed issues, compiling a 1-page Typst architecture brief, and opening a plain-text draft in Gmail.
+
+<LauncherSelect />
+
+## Before you begin
+
+Make sure you have the following ready before starting:
+
+- **WarmKnock installed** (or `uvx` available). See [Installation](?page=installation).
+- **Your GitHub username** and, optionally, your **resume as a PDF file** (`cv.pdf`).
+- **A Gemini or Anthropic API key** for standalone CLI drafting. You can generate a free Gemini key at [Google AI Studio](https://aistudio.google.com/apikey). *(If you run WarmKnock through a coding agent via MCP instead, skip the API key and see [Use with coding agents](?page=mcp-server).)*
+
+## Step 1: Create your verified profile
+
+Run `warmknock init` with your PDF resume and GitHub handle to build `~/.warmknock/profile.json`:
+
+<TerminalBlock
+  step="01"
+  title="Initialize your verified candidate profile"
+  why="Extracts visible text and PDF link annotations (/Annots) alongside your public GitHub repositories and merged external PRs."
+  subcommand="init --resume cv.pdf --github GITHUB_USERNAME"
+  output={[
+    { badge: "Candidate   ", tone: "ok", text: "Aarav Sharma <aarav@iitb.ac.in>" },
+    { badge: "Profile File", tone: "info", text: "~/.warmknock/profile.json (0600 permissions)" },
+    { badge: "Proof       ", tone: "ok", text: "✓ 3 merged external PRs · 4 systems verified · 0 unverified URLs" },
+    { badge: "Env         ", tone: "muted", text: "Created ~/.warmknock/.env (add GEMINI_API_KEY for CLI drafting)" },
+  ]}
+  artifact="~/.warmknock/profile.json"
+  meta="0600 permissions · provenance locked"
+/>
+
+Replace `GITHUB_USERNAME` with your GitHub handle and `cv.pdf` with the path to your resume PDF (you can also omit `--resume` to build a profile from GitHub alone).
+
+<Callout variant="warn" title="Academic .edu and .ac.in email safety">
+  If your resume lists a university address, <code>init</code> displays an academic deliverability notice. Campus Google Workspace servers throttle outbound cold mail strictly. Keep sends from university accounts at or below 5 plain-text emails per day, or send from a personal Gmail account while listing your academic email in your signature.
+</Callout>
+
+## Step 2: Configure your API key and run doctor
+
+Add your LLM key to `~/.warmknock/.env`, then run `warmknock doctor` to verify that every required component is ready:
+
+```bash
+# macOS and Linux
+echo 'GEMINI_API_KEY=API_KEY' >> ~/.warmknock/.env
+
+# Windows (PowerShell)
+Add-Content -Path "$env:USERPROFILE\.warmknock\.env" -Value 'GEMINI_API_KEY=API_KEY'
+```
+
+Replace `API_KEY` with your Gemini key (or set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY=API_KEY` to use Claude).
+
+Next, run `doctor` to confirm your setup:
+
+<TerminalBlock
+  step="02"
+  title="Run environment diagnostics"
+  why="Verifies your data folder, profile.json, API key, embedded Typst compiler, and SQLite write access."
+  subcommand="doctor"
+  output={[
+    { badge: "[OK] ", tone: "ok", text: "Data folder     ~/.warmknock (default; override with $WARMKNOCK_HOME)" },
+    { badge: "[OK] ", tone: "ok", text: "Profile         ~/.warmknock/profile.json - Aarav Sharma (4 systems, voice=natural)" },
+    { badge: "[OK] ", tone: "ok", text: "LLM API key     GEMINI_API_KEY present (provider=gemini, model=gemini-3.5-flash-lite)" },
+    { badge: "[OK] ", tone: "ok", text: "Typst compiler  typst 0.14.2 ready (4 built-in themes)" },
+    { badge: "[OK] ", tone: "ok", text: "Database        ~/.warmknock/outreach.db (writable; created on first run)" },
+    { badge: "[OPT]", tone: "muted", text: "Google OAuth    not configured - optional; 1-Click Gmail Web Compose active" },
+  ]}
+  artifact="~/.warmknock/outreach.db"
+  meta="Exit code 0 · all required checks passed"
+/>
+
+## Step 3: Scan for unclaimed 0-PR issues
+
+Before drafting an email, inspect the target startup's public engineering surface with `tiny-fix`. The scanner checks open GitHub issues that have zero cross-referenced pull requests, broken HTTP `404` links in `/docs`, and outdated package version pins in READMEs:
+
+<TerminalBlock
+  step="03"
+  title="Scan public repositories and docs for concrete starter work"
+  why="Writes a local reproduction checklist without opening automated issues or pull requests."
+  subcommand="tiny-fix https://kestrel.dev"
+  output={[
+    { badge: "TINY-FIX", tone: "ok", text: "kestrel.dev  (github=kestrel-hq, found=2)" },
+    { badge: "  1.    ", tone: "info", text: "[unclaimed_issue] Retry race on 429 responses in Python SDK (#142)" },
+    { badge: "  2.    ", tone: "info", text: "[broken_doc_link] /docs/quickstart/webhooks -> HTTP 404" },
+    { badge: "Brief   ", tone: "muted", text: "~/.warmknock/fixes/kestrel.dev/PATCH_BRIEF.md (local only)" },
+  ]}
+  artifact="~/.warmknock/fixes/kestrel.dev/PATCH_BRIEF.md"
+  meta="0 competing PRs · zero API keys required"
+/>
+
+Replace `https://kestrel.dev` with the website or `owner/repo` of the company you want to research. Open the generated `PATCH_BRIEF.md`, test or reproduce one finding locally, and note what you observed in a single sentence.
+
+## Step 4: Compile your 1-page brief and email draft
+
+Pass your one-line observation into `warmknock research` using `--note`:
+
+<TerminalBlock
+  step="04"
+  title="Generate your 1-page Typst PDF and Gmail compose link"
+  why="Compiles a vector PDF in ~80ms, validates the email against 19 prose lint rules, and prints a pre-filled Gmail compose URL."
+  subcommand='research https://kestrel.dev --mode internship --theme stripe_rfc --note "reproduced the 429 retry race in kestrel-python #142 locally"'
+  output={[
+    { badge: "RESEARCH", tone: "ok", text: "Kestrel (kestrel.dev)  archetype=changelog_hook" },
+    { badge: "TO      ", tone: "ok", text: "alex@kestrel.dev" },
+    { badge: "PDF     ", tone: "ok", text: "~/.warmknock/research/pdfs/kestrel-architecture-aarav.pdf (stripe_rfc, 78ms)" },
+    { badge: "Markdown", tone: "muted", text: "~/.warmknock/research/kestrel.dev.md" },
+    { badge: "TIMING  ", tone: "info", text: "Best send window: Tue 8:45 AM PDT / Tue 9:15 PM IST" },
+    { badge: "GMAIL ↗ ", tone: "info", text: "https://mail.google.com/mail/?view=cm&fs=1&to=alex%40kestrel.dev..." },
+  ]}
+  artifact="~/.warmknock/research/pdfs/kestrel-architecture-aarav.pdf"
+  meta="78ms offline compile · plain-text Touch #1"
+/>
+
+WarmKnock prints the complete plain-text email draft to your terminal so you can read it immediately:
+
+```text
+Subject: kestrel-python retry race (#142)
+
+Hi Alex,
+
+Reproduced the 429 retry race in kestrel-python (issue 142) when Retry-After is
+absent. Shared worker leases pile up on the same backoff tick.
+
+Built raft-kv and mcp-trace in Rust and Python, handling jittered lease retries
+across 3 merged upstream PRs. Put together a 1-page note mapping a bounded
+token-bucket fix for Kestrel.
+
+Happy to send the 1-page PDF if useful, or hop on a 15-min call next week.
+
+Aarav
+```
+
+Notice that Touch #1 offers the 1-page PDF in plain text rather than attaching the file uninvited. First-time emails with attachments face stricter spam filtering on Google Workspace; once the recipient replies, attach the compiled PDF from `~/.warmknock/research/pdfs/`.
+
+## Step 5: Review in Studio and send from Gmail
+
+To inspect the rendered PDF side-by-side with live prose lint checks before opening Gmail, start the local review server:
+
+<TerminalBlock
+  step="05"
+  title="Open localhost Studio"
+  why="Serves your compiled PDFs and drafts on 127.0.0.1:7842 with CSRF, Origin, and nonce CSP protection."
+  subcommand="studio"
+  output={[
+    { badge: "STUDIO", tone: "ok", text: "● WarmKnock Studio running at http://127.0.0.1:7842 (Draft-Only · press Ctrl+C to stop)" },
+  ]}
+  artifact="http://127.0.0.1:7842"
+  meta="Loopback 127.0.0.1 only"
+/>
+
+Edit any line you want to personalize, then click `Open in Gmail` to review the pre-filled compose window and send your note.
+
+## Next steps
+
+<NextSteps
+  items={[
+    {
+      slug: "playbooks",
+      title: "Explore outreach playbooks",
+      description: "Switch between internship, freelance-audit, oss-first-pr, and hackathon-sponsor modes.",
+    },
+    {
+      slug: "call-prep-and-crm",
+      title: "Prepare for founder calls",
+      description: "Generate a 15-minute call battlecard when a founder replies and track stages in SQLite.",
+    },
+  ]}
+/>

@@ -43,6 +43,7 @@ jobs:
           warmknock lint docs/ARCHITECTURE.md
           warmknock lint docs/DEPLOYMENT.md
           warmknock lint docs/SPONSORING.md
+          warmknock lint docs/USER_GUIDE.md
           warmknock lint CHANGELOG.md
       - name: Run full offline test suite
         run: pytest -q

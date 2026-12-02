@@ -1,0 +1,152 @@
+Complete command-line reference for `warmknock` (`v0.5.0`). Every command listed here can be invoked as `warmknock ...` (after `uv tool install` or `pipx install`), `uvx warmknock ...`, or `npx warmknock ...`.
+
+<LauncherSelect />
+
+## Global options and exit codes
+
+```bash
+warmknock [--verbose | -v] [--version] [--help] COMMAND [ARGS]...
+```
+
+| Option / Exit code | Meaning |
+| :--- | :--- |
+| `--version` | Prints `warmknock 0.5.0` and exits `0`. |
+| `--verbose`, `-v` | Enables debug logging to the terminal. |
+| `--help` | Prints command synopsis and options and exits `0`. |
+| **Exit code `0`** | Command succeeded (`doctor` passed all required checks; `lint` found `0` issues). |
+| **Exit code `1`** | Runtime check or execution failure (`doctor` missing required config; `lint` found `>=1` warning; network or SQLite error). |
+| **Exit code `2`** | Invalid CLI argument or safety gate violation (for example, `--mode oss-first-pr` without a valid `--pr-url`). |
+
+## Setup and diagnostics
+
+### `warmknock init`
+
+Creates or refreshes a provenance-verified `profile.json` (`0600` permissions) from your PDF resume and public GitHub history, and initializes `~/.warmknock/.env` from the built-in template if absent.
+
+```bash
+warmknock init [--resume PATH] [--github HANDLE] [--email EMAIL] [--voice STYLE] [--output PATH] [--yes]
+```
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--resume`, `-r` | `None` | Path to your PDF resume (extracts visible text and `/Annots` link URIs). |
+| `--github`, `-g` | `""` | GitHub username used to verify public non-fork repos, READMEs, and merged external PRs. |
+| `--email` | `""` | Overrides the candidate email address extracted from your resume. |
+| `--voice` | `natural` | Default writing casing (`natural` sentence case or `lowercase`). |
+| `--output`, `-o` | `~/.warmknock/profile.json` | Custom destination path for `profile.json`. |
+| `--yes`, `-y` | `false` | Overwrites an existing `profile.json` without creating a `.bak` backup. |
+
+### `warmknock doctor`
+
+Verifies your active data directory, `profile.json` schema, LLM API key, embedded Typst compiler, SQLite write access, and optional Google OAuth files.
+
+```bash
+warmknock doctor [--json]
+```
+
+- Pass `--json` to print a machine-readable JSON report (`ok`, `version`, `data_dir`, `failed_required`, `checks`) to `stdout`.
+
+## Research and outreach
+
+### `warmknock research`
+
+Scrapes a single company's public pages and GitHub surface, compiles a 1-page Typst PDF brief into `<research_dir>/pdfs/`, saves local Markdown and SQLite dossier records, and prints a 1-click Gmail Web Compose URL without requiring Google OAuth.
+
+```bash
+warmknock research URL [OPTIONS]
+```
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--mode` | `internship` | Playbook (`internship`, `freelance-audit`, `oss-first-pr`, `hackathon-sponsor`). |
+| `--pr-url` | `""` | Canonical `https://github.com/OWNER/REPO/pull/NUMBER` URL (required for `oss-first-pr`). |
+| `--theme` | `auto` | Typst template (`auto`, `stripe_rfc`, `linear_minimal`, `academic_systems`, `arch_matrix`). |
+| `--note`, `-m` | `""` | One-line observation from testing the company's product or repository. |
+| `--scraper` | `http` | Page scraper backend (`http`, `firecrawl`, `jina`). |
+| `--search` | `default` | Signal search backend (`default`, `hn`, `tavily`, `serpapi`). |
+| `--lowercase` | `false` | Uses lowercase phrasing for this run while preserving URL casing. |
+| `--attach-pdf` | `false` | Phrases the Touch #1 draft for direct PDF attachment. |
+| `--gdoc` | `false` | Also creates a Google Doc brief when Google Docs credentials are configured. |
+| `--open-compose` | `false` | Opens the generated Gmail Web Compose link in your default browser immediately. |
+
+### `warmknock tiny-fix`
+
+Scans a startup URL or `owner/repo` for unclaimed open GitHub issues (`0` competing open PRs), HTTP `404` links in `/docs`, and outdated package pins in READMEs, writing a local checklist to `~/.warmknock/fixes/SLUG/PATCH_BRIEF.md`.
+
+```bash
+warmknock tiny-fix TARGET [--output-dir DIR] [--max-links 20]
+```
+
+### `warmknock target`
+
+Runs the full outbound pipeline for one startup URL, resolving verified founder contact addresses, checking MX records, compiling the Typst PDF, and saving a Gmail draft (or emitting a compose URL when `--compose-only` is passed).
+
+```bash
+warmknock target URL [--compose-only] [--dry-run] [--force] [--include-large] [--mode MODE] [--theme THEME] [--note TEXT]
+```
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--compose-only` | `false` | Stages locally in SQLite and prints a 1-click Gmail Web Compose link without `credentials.json`. |
+| `--dry-run` | `false` | Prints the generated draft and skips both Gmail API calls and database writes. |
+| `--force` | `false` | Retries a domain that was previously marked `skipped`. |
+| `--include-large` | `false` | Processes companies above the `MAX_EMPLOYEES` headcount filter. |
+| `--attach-pdf` | `false` | Attaches the compiled Typst PDF to the Gmail draft via `multipart/mixed` MIME. |
+
+### `warmknock add-target` and `warmknock run`
+
+`add-target` queues URLs or imports a CSV (`url` or `website` column) into `outreach.db`. `run` processes queued companies first, then discovers uncontacted `<25`-person leads from public sources up to `--limit`:
+
+```bash
+warmknock add-target [URLS...] [--csv PATH]
+warmknock run [--limit 5] [--source all|yc|launchhn|hn|producthunt] [--compose-only] [--dry-run] [--digest PATH] [--briefs DIR]
+```
+
+### `warmknock lint`
+
+Scans inline text or a file (up to 2 MB) against all 19 prose lint rules.
+
+```bash
+warmknock lint PATH_OR_TEXT [--context auto|short|document] [--json]
+```
+
+### `warmknock studio`
+
+Starts the loopback review UI bound strictly to `127.0.0.1` (`http://127.0.0.1:7842` by default) with `Host`, `Origin`, CSRF token, and per-request nonce CSP headers.
+
+```bash
+warmknock studio [--port 7842] [--no-browser]
+```
+
+## Tracking, call prep, and CRM
+
+| Command | Synopsis | Description |
+| :--- | :--- | :--- |
+| `prep` | `warmknock prep DOMAIN [--reply TEXT] [-o PATH]` | Generates a 5-section 15-minute founder call battlecard with GitHub commits pushed since send. |
+| `brief` | `warmknock brief DOMAIN [--new]` | Prints or regenerates the saved reply brief for a drafted company. |
+| `status` | `warmknock status [--events 10]` | Displays tracked company totals, stage breakdown, recent runs, and event logs. |
+| `mark` | `warmknock mark DOMAIN STAGE` | Manually sets a company's stage (`draft gone`, `sent`, `bounced`, `replied`, `interview`, `offer`, `closed`). |
+| `track` | `warmknock track [--auth-read] [--briefs DIR]` | Reconciles sent drafts, replies, and bounces from Gmail (requires `credentials.json`). |
+| `followups` | `warmknock followups [--after-days 7] [-n LIMIT] [--dry-run]` | Drafts a single threaded follow-up in Gmail for unanswered sends past `--after-days`. |
+| `linkedin` | `warmknock linkedin [DOMAIN] [-n 10]` | Prints short connection notes to copy by hand (WarmKnock never automates LinkedIn). |
+| `export` | `warmknock export --csv PATH` | Exports all drafted companies and timestamps to a UTF-8 CSV file. |
+| `sync-sheet` | `warmknock sync-sheet [--sheet-id ID] [--create] [--reconcile-gmail] [--dry-run]` | Syncs `outreach.db` to a private 2-tab Google Sheet (`Pipeline Tracker` + `Dashboard & KPIs`). |
+| `sync-streak` | `warmknock sync-streak [--csv PATH] [--json-payload PATH] [--pipeline-name NAME] [--api-sync/--no-api-sync] [--dry-run]` | Exports Streak CRM boxes CSV/JSON payloads and syncs through Streak REST API v1 when `STREAK_API_KEY` is set. |
+| `export-site` | `warmknock export-site [--output-dir docs/site]` | Exports the compiled static showcase and documentation bundle (`index.html`, `docs.html`, and offline SIL OFL `.woff2` fonts). |
+
+## Next steps
+
+<NextSteps
+  items={[
+    {
+      slug: "configuration",
+      title: "Configuration and troubleshooting",
+      description: "View $WARMKNOCK_HOME directory resolution, .env variables, and error fixes.",
+    },
+    {
+      slug: "mcp-server",
+      title: "MCP tool reference",
+      description: "Inspect parameters and return values for all 7 warmknock-mcp tools.",
+    },
+  ]}
+/>

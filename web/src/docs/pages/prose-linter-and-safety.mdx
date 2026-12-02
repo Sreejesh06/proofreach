@@ -1,0 +1,78 @@
+Founders spot templated outreach within three words. This page explains the local guardrails that protect your sender reputation and the 19 prose lint patterns that `warmknock lint` checks on every draft.
+
+<LauncherSelect />
+
+## Outbound safety guardrails
+
+WarmKnock enforces four hard constraints across both the CLI and `warmknock-mcp`:
+
+1. **Zero auto-send capability:** The Gmail integration creates drafts (`users.drafts.create`) or generates pre-filled `mail.google.com/mail/?view=cm` compose links. No send endpoint exists in the codebase.
+2. **Provenance-locked candidate claims:** `warmknock init` builds an allowlist of URLs, repositories, and metrics verified from your PDF resume and public GitHub account. Unverified URLs or numbers cannot enter generated emails.
+3. **Plain-text Touch #1 formatting:** Cold emails containing Markdown (`**bold**`, `#` headings, backticks), HTML styling, or em-dashes look automated in Gmail mobile previews. Draft validation strips formatting clutter and enforces plain text.
+4. **Daily cap and recipient send windows:** `MAX_DRAFTS_PER_DAY` defaults to `10` across CLI and MCP sessions, and every staged draft displays a recommended Tuesday–Thursday morning send window in the founder's local timezone alongside yours.
+
+## How the 19-rule prose linter works
+
+Every draft staged by `research`, `target`, `run`, `studio`, or `draft_outreach_email` runs through a linear-time `O(N)` prose scanner (`warmknock lint`). Fenced code blocks, inline code spans, and URLs are masked before scanning so technical identifiers never trigger false positives.
+
+The following table shows key lint rules alongside concrete rewrites:
+
+| Rule ID | Pattern caught | Before (flagged) | After (clean) |
+| :--- | :--- | :--- | :--- |
+| `banned_words` | Hype vocabulary (`delve`, `foster`, `robust`, `seamless`, `streamline`, `supercharge`, `leverage`, `utilize`) | `Built a robust pipeline to streamline webhook retries.` | `Built a Go queue that retries failed webhooks with equal jitter.` |
+| `empty_phrases` | Throat-clearing filler (`it is worth noting`, `when it comes to`, `in order to`, `at its core`) | `When it comes to retries, leases collide on 429s.` | `Shared worker leases collide when upstream returns 429.` |
+| `empty_adverbs` | Empty intensifiers (`fundamentally`, `crucially`, `importantly`, `inherently`, `inevitably`) | `Crucially, the worker drops batches on timeout.` | `The worker drops batches when the 5s read timeout fires.` |
+| `binary_contrast` | `Not X, it's Y` / `Not just X, but Y` rhetorical frames | `Reliability isn't about retries, it's about backpressure.` | `Bounded backpressure prevents retry storms under load.` |
+| `negative_listing` | `Not a X. Not a Y.` stacked negations | `Not a wrapper. Not a toy. A real queue.` | `A Postgres-backed job queue with lease fencing.` |
+| `colon_reveal` | Dramatic lowercase reveal after a colon | `The root cause: workers share one static timer.` | `Workers share one static timer, so retries fire together.` |
+| `superficial_ing` | Superficial `-ing` commentary (`highlighting`, `underscoring`, `showcasing`) | `Shipped PR #148, highlighting our focus on stability.` | `Shipped PR #148 to cap retry backoff at 30 seconds.` |
+| `importance_puffery` | Self-congratulatory framing (`plays a vital role`, `marks a pivotal moment`) | `Lease fencing plays a vital role in queue safety.` | `Lease fencing stops two workers from running one job.` |
+| `fake_strong_verbs` | Padded verbs (`serves as a`, `acts as a centralized`, `boasts a`) | `The table serves as a ledger for webhook leases.` | `The table tracks active webhook leases by worker ID.` |
+| `em_dash_overuse` | Decorative em-dash clusters in short emails | `Tested kestrel-python — issue #142 — on Python 3.12.` | `Tested kestrel-python (issue #142) on Python 3.12.` |
+
+In addition to the ten rules above, the scanner checks `throat_clearing` openers, `faux_insight` setups, `interpretive_metadiscourse`, `weasel_attribution`, `rhetorical_setup`, `dramatic_fragment`, `summary_ending`, `heading_emoji` (in `document` mode), and `decorative_bold` clusters.
+
+## Lint drafts and Markdown files from the CLI
+
+You can run `warmknock lint` standalone on outreach emails, READMEs, or documentation files in CI pipelines and pre-commit hooks.
+
+To check a short email draft or inline string:
+
+<TerminalBlock
+  title="Lint an email draft file"
+  why="Exits 0 when clean, or exits 1 with line numbers, rule IDs, and suggested fixes."
+  subcommand="lint draft.txt"
+  output={[
+    { badge: "WARN", tone: "warn", text: "Flagged 2 lint warning(s):" },
+    { badge: "L3  ", tone: "info", text: "[banned_words] -> Cut the filler word or cliche and state a concrete fact." },
+    { badge: "L5  ", tone: "info", text: "[binary_contrast] -> State what it IS directly instead of 'not X, it is Y'." },
+  ]}
+  meta="Exit code 1 when warnings are found"
+/>
+
+To lint long-form Markdown documentation (`--context document` relaxes single-em-dash caps while checking prose, heading emojis, and mid-sentence bold clusters) or emit machine-readable JSON:
+
+```bash
+# Lint a Markdown guide
+uvx warmknock lint docs/USER_GUIDE.md --context document
+
+# Emit structured JSON for CI scripts
+uvx warmknock lint draft.txt --json
+```
+
+## Next steps
+
+<NextSteps
+  items={[
+    {
+      slug: "cli-reference",
+      title: "CLI reference",
+      description: "Browse complete syntax and flags for every WarmKnock command.",
+    },
+    {
+      slug: "configuration",
+      title: "Configuration and troubleshooting",
+      description: "Inspect $WARMKNOCK_HOME paths, .env settings, and common error fixes.",
+    },
+  ]}
+/>

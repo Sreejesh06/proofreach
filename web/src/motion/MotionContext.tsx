@@ -8,7 +8,7 @@ gsap.defaults({ ease: "power3.out", duration: 0.85 });
 
 interface MotionContextValue {
   reducedMotion: boolean;
-  scrollToTarget: (target: string | HTMLElement) => void;
+  scrollToTarget: (target: string | HTMLElement, immediate?: boolean) => void;
   refreshScroll: () => void;
   freezeSeconds: number | null;
 }
@@ -139,8 +139,15 @@ export const MotionProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
   }, [reducedMotion, freezeSeconds]);
 
-  const scrollToTarget = (target: string | HTMLElement) => {
+  const scrollToTarget = (target: string | HTMLElement, immediate = false) => {
     if (target === "#top") {
+      if (immediate) {
+        if (lenisRef.current) {
+          lenisRef.current.scrollTo(0, { immediate: true });
+        }
+        window.scrollTo(0, 0);
+        return;
+      }
       if (lenisRef.current && !reducedMotion) {
         lenisRef.current.scrollTo(0, { duration: 1.0 });
       } else {
@@ -152,16 +159,17 @@ export const MotionProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const rawEl = typeof target === "string" ? document.querySelector<HTMLElement>(target) : target;
     if (!rawEl) return;
     const anchorEl = (rawEl.closest(".pin-spacer") as HTMLElement | null) || rawEl;
-    const navOffset = -60;
-    if (lenisRef.current && !reducedMotion) {
+    const navOffset = -68;
+    if (lenisRef.current && !reducedMotion && !immediate) {
       lenisRef.current.scrollTo(anchorEl, { offset: navOffset, duration: 1.05 });
     } else {
       const top = anchorEl.getBoundingClientRect().top + window.scrollY + navOffset;
-      window.scrollTo({ top, behavior: reducedMotion ? "auto" : "smooth" });
+      window.scrollTo({ top, behavior: reducedMotion || immediate ? "auto" : "smooth" });
     }
   };
 
   const refreshScroll = () => {
+    lenisRef.current?.resize();
     ScrollTrigger.sort();
     ScrollTrigger.refresh();
   };

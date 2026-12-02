@@ -28,6 +28,7 @@ interface HeroSceneProps {
   selectedGoal: BuilderGoalId;
   onSelectGoal: (goal: BuilderGoalId) => void;
   onInspectBrief: () => void;
+  onOpenDocs: () => void;
   repoSlug: string;
 }
 
@@ -37,6 +38,7 @@ export const HeroScene: React.FC<HeroSceneProps> = ({
   selectedGoal,
   onSelectGoal,
   onInspectBrief,
+  onOpenDocs,
   repoSlug,
 }) => {
   const heroRef = useRef<HTMLElement | null>(null);
@@ -430,6 +432,14 @@ export const HeroScene: React.FC<HeroSceneProps> = ({
                 <span>✓ ~80ms offline Typst</span>
                 <span aria-hidden="true">·</span>
                 <span>✓ Draft-only Gmail lock</span>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  className="wk-hero-docs-inline"
+                  onClick={onOpenDocs}
+                >
+                  Read the docs →
+                </button>
               </div>
             </div>
           </div>

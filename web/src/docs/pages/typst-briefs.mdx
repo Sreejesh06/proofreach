@@ -1,0 +1,62 @@
+WarmKnock compiles 1-page US Letter (`8.5in x 11in`) vector PDFs offline in roughly 75–85 milliseconds through the embedded `typst` binary wheel. This page explains what goes into each brief, how the four `--theme` layouts differ, and how untrusted web content is sandboxed during compilation.
+
+## Why a 1-page technical brief works
+
+Founders and staff engineers rarely read multi-page resumes from cold senders, yet they regularly read concise internal design docs and RFCs. A single-page brief lets you show concrete homework on their public SDK, documentation, or open GitHub issues paired directly with systems you have already shipped.
+
+<Callout variant="tip" title="Offer the PDF on Touch #1, attach on reply">
+  First-time cold emails carrying file attachments face stricter spam filtering on Google Workspace and Microsoft 365. By default, CLI commands save your compiled PDF under <code>~/.warmknock/research/pdfs/COMPANY-architecture-FIRSTNAME.pdf</code> (and MCP <code>generate_teardown_pdf</code> saves <code>DOMAIN-teardown.pdf</code>) while offering it in plain text on Touch #1. Attach the PDF once the founder replies, or pass <code>--attach-pdf</code> when sending a warm introduction.
+</Callout>
+
+## Anatomy of a 1-page brief
+
+Every compiled brief fits strictly onto a single page and contains six structured sections:
+
+1. **Header and verified links:** Target company name, domain, linked GitHub organization, open role URL (if public), recipient name, and allowlisted links from your `profile.json` (`Portfolio`, `GitHub`, `LinkedIn`, `Resume`).
+2. **Architectural summary and testing note:** A 2–3 sentence technical summary of the product's surface, plus your `--note` observation and clickable `--pr-url` reference when present.
+3. **Public engineering signals:** Up to four dated facts gathered from `/docs`, changelogs, open GitHub issues, Hacker News threads, or release notes.
+4. **Detected stack and edge cases:** Languages, protocols, and storage layers paired with 2–3 concrete reliability, DX, or latency bottlenecks.
+5. **First 30 days and shipped proof:** A phased Week 1–2 and Week 3–4 contribution plan mapped to verified repositories and metrics from your `profile.json`.
+6. **Intro call questions:** Three specific architectural questions for a 15-minute engineering conversation.
+
+If long signal descriptions push the layout past one page, the renderer automatically tightens vertical spacing and list density and recompiles so the output never spills onto a stray second page.
+
+## Available `--theme` templates
+
+Pass `--theme` to `warmknock research`, `warmknock target`, `warmknock run`, or `generate_teardown_pdf`:
+
+| Theme ID | Layout and typography | Default mode / best fit |
+| :--- | :--- | :--- |
+| `stripe_rfc` | Sans-serif engineering RFC memo with a 4-column metadata header table, left-bordered summary callout, numbered `ISSUE 1..N` cards, and timeline pills. | Default aesthetic for developer tools, APIs, infrastructure, and fintech teams. |
+| `linear_minimal` | Two-column Swiss grid (`92pt` terracotta `01..06` index rail on the left, high-contrast prose column on the right) separated by hairline rules. | Product SaaS, AI applications, design engineering, and full-stack startups. |
+| `academic_systems` | Justified `Libertinus Serif` systems-paper layout with a centered abstract block, bracketed `[1]..[N]` citations, `§1–§6` section headers, and a booktabs table. | Default for `--mode oss-first-pr`; suited to compilers, databases, distributed systems, and ML infrastructure. |
+| `arch_matrix` | Dark masthead banner with key metric pills, side-by-side Company and Author cards, and a 4-column `Open Gap -> First 30 Days -> Shipped Proof` matrix. | Default for `--mode freelance-audit` and `--mode hackathon-sponsor`. |
+
+### Deterministic `auto` theme selection
+
+When `--theme auto` (the default) is active in `internship` mode, WarmKnock selects one of the four templates deterministically using `sha256("<candidate_email_or_name>:<company_domain>")[0] % 4`. Two candidates researching the same company get distinct visual layouts, while your own repeated runs for that company stay consistent.
+
+## Sandboxed compilation
+
+Because brief payloads include text scraped from external startup websites and GitHub issues, WarmKnock isolates Typst compilation against template injection and local file reads:
+
+- **Isolated root directory:** Only the static `.typ` template is copied into a fresh `tempfile.TemporaryDirectory` passed as `root=` to `typst.compile`. Typst cannot read files outside that temporary directory.
+- **Structured JSON data channel:** Scraped strings are never interpolated into `.typ` source code. All dynamic fields pass through `sys_inputs={"payload": json.dumps(...)}` and decode inside Typst as inert data (`json(bytes(sys.inputs.at("payload")))`), neutralizing `#include "/etc/passwd"` or `$` math/code directives.
+- **Protocol allowlist on links:** Every clickable hyperlink inside the template passes a `safe-link` check that permits only `http://` and `https://` targets and renders `javascript:`, `file:`, or `data:` strings as plain non-clickable text.
+
+## Next steps
+
+<NextSteps
+  items={[
+    {
+      slug: "prose-linter-and-safety",
+      title: "Prose linter and safety guardrails",
+      description: "See how the 19-rule O(N) prose linter catches AI-sounding filler before you send.",
+    },
+    {
+      slug: "cli-reference",
+      title: "CLI reference",
+      description: "Check flags for research, target, and studio.",
+    },
+  ]}
+/>

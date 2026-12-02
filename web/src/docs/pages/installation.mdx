@@ -1,0 +1,124 @@
+This page shows you how to install WarmKnock on macOS, Linux, or Windows, verify your installation, and keep the CLI up to date.
+
+<LauncherSelect />
+
+## System requirements
+
+- **Operating system:** macOS (Apple Silicon and Intel), Linux (`x86_64` and `aarch64`), or Windows 10/11.
+- **Python runtime:** Python 3.11, 3.12, or 3.13. If you use `uv` (`uvx` or `uv tool`), you do not need Python pre-installed because `uv` downloads an isolated Python 3.11+ runtime automatically.
+- **Optional Node.js:** Node.js 18 or later if you prefer launching through `npx warmknock` or installing the agent skill with `npx skills add`.
+
+## Install with uv (recommended)
+
+[uv](https://docs.astral.sh/uv/) is the fastest way to install or run WarmKnock because it manages both the Python runtime and isolated CLI virtual environments in a single binary.
+
+1. If you do not have `uv` installed yet, install it for your platform:
+
+   ```bash
+   # macOS and Linux
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+
+   # Windows (PowerShell)
+   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+   ```
+
+2. Choose whether to install `warmknock` permanently onto your `PATH` or run it on demand with `uvx`:
+
+   ```bash
+   # Option A: Install warmknock and warmknock-mcp permanently on PATH
+   uv tool install warmknock
+
+   # Option B: Run ephemeral commands with zero global installation
+   uvx warmknock --version
+   ```
+
+3. If your shell reports `command not found: warmknock` after `uv tool install`, add `~/.local/bin` to your shell configuration and open a new terminal tab:
+
+   ```bash
+   uv tool update-shell
+   ```
+
+## Run with npx or pipx
+
+If your environment already standardizes on Node.js or `pipx`, both launchers run the exact same PyPI release and expose both `warmknock` and `warmknock-mcp`:
+
+```bash
+# Node.js 18+ wrapper (delegates to uvx or pipx pinned to the matching version)
+npx warmknock --version
+
+# Isolated Python 3.11+ environment with pipx
+pipx install warmknock
+warmknock --version
+```
+
+## Install from source
+
+To run WarmKnock from a local Git checkout for development or contribution:
+
+<TerminalBlock
+  title="Clone and run from source with uv"
+  rawCommand="git clone https://github.com/__REPO__.git && cd warmknock && uv sync && uv run warmknock --version"
+  output={[
+    { badge: "SYNC   ", tone: "info", text: "Resolved dependencies into .venv" },
+    { badge: "VERSION", tone: "ok", text: "warmknock 0.5.0" },
+  ]}
+  meta="Requires Git + uv"
+/>
+
+## Verify the installation
+
+Run `--version` to confirm the binary resolves cleanly on your `PATH`:
+
+<TerminalBlock
+  title="Check installed CLI version"
+  subcommand="--version"
+  output={[
+    { badge: "VERSION", tone: "ok", text: "warmknock 0.5.0" },
+  ]}
+  meta="Python 3.11+ · embedded Typst 0.14.2"
+/>
+
+Once you initialize a profile in the [Quickstart](?page=quickstart), run `warmknock doctor` at any time to verify your data directory, `profile.json`, Typst compiler, and SQLite database.
+
+## Upgrade and uninstall
+
+Uninstalling the CLI removes only the executable environment. Your local data directory (`~/.warmknock/`, containing `profile.json`, `.env`, `outreach.db`, and compiled PDFs) stays intact unless you delete it explicitly.
+
+To upgrade to the latest release, run the command for your package manager:
+
+```bash
+# uv tool
+uv tool upgrade warmknock
+
+# uvx (force refresh cached package)
+uvx --refresh warmknock --version
+
+# pipx
+pipx upgrade warmknock
+```
+
+To uninstall the CLI binary:
+
+```bash
+uv tool uninstall warmknock
+# or: pipx uninstall warmknock
+```
+
+Optional: To delete all local profiles, cached research, and SQLite tracking data as well, remove `~/.warmknock` (or `%USERPROFILE%\.warmknock` on Windows).
+
+## Next steps
+
+<NextSteps
+  items={[
+    {
+      slug: "quickstart",
+      title: "Complete the 5-minute quickstart",
+      description: "Build your verified profile, scan a startup repo, and stage your first Gmail draft.",
+    },
+    {
+      slug: "mcp-server",
+      title: "Use with coding agents (MCP)",
+      description: "Connect warmknock-mcp to Claude Code, Cursor, VS Code, or Antigravity with zero API keys.",
+    },
+  ]}
+/>

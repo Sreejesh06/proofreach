@@ -1,0 +1,137 @@
+This guide covers what happens after you send an initial email: generating a 15-minute call sheet when a founder replies, updating pipeline stages, drafting a single threaded follow-up, and syncing your pipeline to CSV, Google Sheets, or Streak CRM.
+
+<LauncherSelect />
+
+## Generate a 15-minute call battlecard
+
+Weeks can pass between sending an email and booking an intro call. When a founder replies, run `warmknock prep` to recall your exact pitch from `outreach.db` and fetch new GitHub commits pushed to the company's repositories *after* your send timestamp:
+
+<TerminalBlock
+  title="Build a 15-minute founder call sheet"
+  why="Prints a 5-section Rich panel recalling your saved pitch + live GitHub commits pushed since send, and writes Markdown to -o."
+  subcommand='prep kestrel.dev --reply "Free Thursday 10am PT, curious how you would scope the retry pilot." -o ~/.warmknock/research/kestrel-prep.md'
+  output={[
+    { badge: "PANEL", tone: "info", text: "╭─ 15-Min Call Battlecard · Kestrel (kestrel.dev) ─────────────────╮" },
+    { badge: "     ", tone: "muted", text: "│ # 15-Minute Founder Call Prep: Kestrel (`kestrel.dev`)           │" },
+    { badge: "     ", tone: "muted", text: "│ ## 1. What You Pitched ... ## 5. Closing on a 48-Hour Trial PR   │" },
+    { badge: "     ", tone: "info", text: "╰──────────────────────────────────────────────────────────────────╯" },
+    { badge: "SAVED", tone: "ok", text: "Saved battlecard -> ~/.warmknock/research/kestrel-prep.md" },
+  ]}
+  artifact="~/.warmknock/research/kestrel-prep.md"
+  meta="5-section call battlecard"
+/>
+
+The generated Markdown file organizes your 15-minute call into five concrete sections:
+
+```markdown
+# 15-Minute Founder Call Prep: Kestrel (`kestrel.dev`)
+
+- **Founder / Contact:** Alex Rivera
+- **Original Outreach:** `kestrel webhook dlq backoff (#142)` (sent/staged: `2026-11-24T16:15:00+00:00`)
+- **Founder Reply Context:** "Free Thursday 10am PT, curious how you would scope the retry pilot."
+
+## 1. What You Pitched
+- Your personal observation hook: "reproduced webhook DLQ storm (#142) when Retry-After header is absent"
+- Bottleneck cited: Workers retry 429 responses on identical backoff ticks without jitter.
+- 30-day deliverable promised: Week 1-2: Add equal-jitter exponential backoff + chaos tests.
+
+## 2. What Changed Since You Wrote
+- Recent commit `kestrel-hq/kestrel@9f3a1c2`: Add lease heartbeat Prometheus counter
+- Live open GitHub issue: kestrel-hq/kestrel#151 Webhook delivery latency spikes on 10k-event bursts
+
+## 3. Know Your Own Code Cold
+- **pg-lease-queue** (https://github.com/kiran/pg-lease-queue): Be ready to explain your key architectural
+  trade-off, failure-mode handling, and benchmark methodology (High-throughput Postgres job queue in Go)
+
+## 4. Questions Worth Asking
+1. Are webhook workers stateless processes today, or partitioned by tenant ID?
+2. How do you replay dead-letter batches without triggering duplicate downstream side effects?
+3. Which reliability bottleneck is costing the team the most on-call time this month?
+
+## 5. Closing on a 48-Hour Trial PR
+"Before we wrap, instead of a generic take-home, I'd be glad to ship a scoped 48-hour PR or prototype
+around (Workers retry 429 responses on identical backoff ticks without jitter.) so you can review my
+code directly. Would that be useful?"
+```
+
+## Update pipeline stages
+
+You can track where every company stands either manually (zero Google OAuth needed) or automatically against your Gmail mailbox.
+
+To inspect pipeline totals, stage counts, and recent runs, run `status`:
+
+```bash
+uvx warmknock status --events 5
+```
+
+To record a stage update manually without connecting Google OAuth, run `mark` with one of the seven built-in stages (`draft gone`, `sent`, `bounced`, `replied`, `interview`, `offer`, or `closed`):
+
+```bash
+uvx warmknock mark kestrel.dev interview
+```
+
+Optional: If you configured `~/.warmknock/credentials.json`, run `track --auth-read` to reconcile sent messages, replies, and bounces directly from Gmail:
+
+```bash
+uvx warmknock track --auth-read
+```
+
+## Queue batches and draft follow-ups
+
+To queue a curated list of startups and process them in a controlled daily batch (`MAX_DRAFTS_PER_DAY` defaults to `10`):
+
+```bash
+# Queue specific URLs or import a CSV with a 'url' or 'website' column
+uvx warmknock add-target https://kestrel.dev https://orbitdb.dev
+uvx warmknock add-target --csv ./seed-list.csv
+
+# Process up to 5 leads in zero-OAuth compose mode
+uvx warmknock run --limit 5 --compose-only
+```
+
+If a recipient has not replied after 7 days (configurable through `FOLLOW_UP_AFTER_DAYS` or `--after-days`), `followups` drafts **at most one** short follow-up inside the same Gmail thread and never sends a third touch:
+
+```bash
+# Preview due follow-ups without writing drafts
+uvx warmknock followups --after-days 7 --dry-run
+```
+
+## Export to CSV, Google Sheets, or Streak CRM
+
+All export files contain email addresses and should stay out of public Git repositories.
+
+To export every drafted company to a flat spreadsheet CSV:
+
+```bash
+uvx warmknock export --csv ./pipeline.csv
+```
+
+To sync your SQLite database to a private two-tab Google Sheet (`Pipeline Tracker` + `Dashboard & KPIs`) or Streak CRM:
+
+```bash
+# Preview Google Sheets sync without mutating remote cells
+uvx warmknock sync-sheet --dry-run
+
+# Create and sync a new private Google Sheet
+uvx warmknock sync-sheet --create
+
+# Export Streak CRM boxes CSV and MCP payload
+uvx warmknock sync-streak --csv ./streak-boxes.csv --json-payload ./streak-mcp.json
+```
+
+## Next steps
+
+<NextSteps
+  items={[
+    {
+      slug: "cli-reference",
+      title: "Full CLI reference",
+      description: "Look up every command, flag, argument type, and exit code.",
+    },
+    {
+      slug: "configuration",
+      title: "Configuration and .env variables",
+      description: "Customize daily caps, follow-up delays, regions, and CRM credentials.",
+    },
+  ]}
+/>
